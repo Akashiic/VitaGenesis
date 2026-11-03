@@ -123,7 +123,7 @@ tools/clienttest.sh                                         # cliente headless (
 tools/crucibletest.sh <cópia do servidor>                   # self-test no servidor real (Crucible + pack), linha de comando de produção
 ```
 
-CI: cada push na `main` (e cada pull request para ela) compila contra a `main` do Below Core, roda os testes
+CI: cada push (em qualquer branch) e cada pull request compila contra a `main` do Below Core, roda os testes
 unitários e publica, sem zip, o jar do mod e o `VitaGenesis-<versão>-api.jar` como artefatos da execução, em Actions
 (`.github/workflows/build.yml`; versão `0.1.0-beta.7-<commit>`).
 
