@@ -13,6 +13,7 @@ import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.feature.FluidActivation;
 import com.akashiic.vitagenesis.layer.DeepLayer;
+import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.XoroshiroRandom;
 import com.akashiic.vitagenesis.terrain.CaveNoise;
@@ -63,6 +64,22 @@ final class VitaGenerator implements IDeepGenerator {
             + " fade="
             + s.fade
             + Ores.describe();
+    }
+
+    /** Only {@link LayerConfig#dimensions}: other dimensions may have an underground of their own. */
+    @Override
+    public boolean appliesTo(WorldServer world) {
+        int dim = world.provider.dimensionId;
+        if (LayerConfig.dimensions != null) {
+            for (int d : LayerConfig.dimensions) {
+                if (d == dim) return true;
+            }
+        }
+        VitaGenesis.LOG.info(
+            "Not generating the deep layer of dimension {} (layer.dimensions = {})",
+            dim,
+            java.util.Arrays.toString(LayerConfig.dimensions));
+        return false;
     }
 
     @Override

@@ -34,6 +34,12 @@ de o VitaGenesis existir nunca chegam a ele, então ele não escava onde jogador
 chunk que chega ao `generateTerrain` (retrogen), só é escavado o bloco de preenchimento do Below Core e a pedra base
 (`BellowAPI.isDeepFill`/`isBaseStone`); o resto foi posto por jogadores ou mods.
 
+**Dimensões.** O VitaGenesis só gera nas dimensões de `layer.dimensions` (padrão: 0), pelo `appliesTo`. Uma
+dimensão com subsolo próprio (a Mining e a The Other do Akashic ATM Family) é reclamada pelo mod dono com o
+`BellowAPI.claimDimension` (Below Core API 5), e nela o VitaGenesis nem é consultado; uma dimensão que um admin
+habilite à mão em `general.dimensions` fica com a camada provisória do Below Core, a menos que esteja na lista.
+O `appliesTo` é lido uma vez por mundo: mudar a lista só afeta chunks gerados depois.
+
 O `version()` do gerador leva a configuração do terreno: o Below Core grava a versão por dimensão e avisa no log quando
 ela muda entre sessões (chunks novos não casariam com os antigos nas bordas).
 

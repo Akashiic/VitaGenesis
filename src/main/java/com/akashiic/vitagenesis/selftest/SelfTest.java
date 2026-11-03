@@ -193,6 +193,7 @@ public final class SelfTest {
         this.seamSetup(world);
         this.notOurs(world);
         this.emptyLayer(world, minY);
+        this.otherDimension();
         this.line(GenStats.report() + " (fluids: onLit, per lit chunk; the light stage itself is Below Core's)");
         world.theChunkProviderServer.saveChunks(true, null);
         StringBuilder sums = new StringBuilder();
@@ -257,6 +258,43 @@ public final class SelfTest {
      * deep layer of one chunk is emptied (as Below Core will hand it over), two blocks a player could have placed are
      * put in it, and the layer stage runs again. Everything else must be the fill or the 1.18 bedrock floor.
      */
+    /**
+     * A dimension Below Core gives a deep layer to but that is not in {@code layer.dimensions} (the test enables the
+     * Nether): VitaGenesis must not be asked there, so nothing of its layer appears (no deepslate, no stage records).
+     */
+    private void otherDimension() {
+        WorldServer nether = net.minecraftforge.common.DimensionManager.getWorld(-1);
+        if (nether == null || BellowAPI.getMinY(nether) >= 0) {
+            this.line("other dimension skipped: the Nether has no deep layer in this run");
+            return;
+        }
+        int minY = BellowAPI.getMinY(nether);
+        load(nether, new int[] { 3, 3 }, 3);
+        Chunk c = nether.getChunkFromChunkCoords(3, 3);
+        int stages = BellowAPI.getGeneratorStages(c, VitaGenesis.GENERATOR_ID);
+        int deepslate = 0;
+        int blocks = 0;
+        for (int y = minY; y < 0; y++) {
+            ExtendedBlockStorage ebs = BellowAPI.getDeepSection(c, y >> 4);
+            if (ebs == null) continue;
+            for (int i = 0; i < 256; i++) {
+                Block b = ebs.getBlockByExtId(i & 15, y & 15, i >> 4);
+                if (b.getMaterial() != Material.air) blocks++;
+                if (b == DeepLayer.fill && DeepLayer.fill != Blocks.stone) deepslate++;
+            }
+        }
+        this.check(
+            stages == 0 && deepslate == 0,
+            "dimension not in layer.dimensions (Nether, floor " + minY
+                + ") left to others: VitaGenesis stages "
+                + stages
+                + ", its fill blocks "
+                + deepslate
+                + " (deep blocks there: "
+                + blocks
+                + ")");
+    }
+
     private void emptyLayer(WorldServer world, int minY) {
         int[] g = { 200, 200 };
         load(world, g, 0);

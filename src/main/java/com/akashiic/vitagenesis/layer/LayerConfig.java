@@ -9,6 +9,13 @@ import com.gtnewhorizon.gtnhlib.config.Config;
     "the whole layer; Below Core only stores it. Changes apply to chunks generated afterwards." })
 public class LayerConfig {
 
+    @Config.Comment({ "Dimensions VitaGenesis generates the deep layer of. Below Core may give deep layers to more",
+        "dimensions (general.dimensions, or a mod that claims its own): those with an underground of their own are",
+        "left alone (Below Core's provisional layer, or the generator that claimed them). Read once per world:",
+        "a change applies to chunks generated afterwards." })
+    @Config.DefaultIntList({ 0 })
+    public static int[] dimensions;
+
     @Config.Comment({ "Block that fills the deep layer, as modid:name[:meta].",
         "'auto' = etfuturum:deepslate when Et Futurum Requiem provides it, otherwise minecraft:stone.",
         "Ores replace only stone, Et Futurum's deepslate and tuff: in another fill block no ore is placed." })

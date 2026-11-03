@@ -23,6 +23,8 @@ set_bellow() {
   [ -f "$BELLOW_CFG" ] || return 0
   sed -i "/^worldgen {/,/^}/ s/B:enabled=.*/B:enabled=$1/" "$BELLOW_CFG"
   sed -i "s/I:minY=.*/I:minY=$FLOOR/" "$BELLOW_CFG"
+  # the Nether gets a deep layer too: VitaGenesis must leave it alone (layer.dimensions is 0 by default)
+  perl -0pi -e 's/I:dimensions <\s*[^>]*>/I:dimensions <\n        0\n        -1\n     >/' "$BELLOW_CFG"
 }
 # Et Futurum's moss/azalea and dripstone are experiments, off by default: on for the test (the pack decides for itself)
 efr_experiments() {
