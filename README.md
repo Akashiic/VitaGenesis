@@ -123,6 +123,10 @@ tools/clienttest.sh                                         # cliente headless (
 tools/crucibletest.sh <cópia do servidor>                   # self-test no servidor real (Crucible + pack), linha de comando de produção
 ```
 
+CI: cada push na `main` (e cada pull request para ela) compila contra a `main` do Below Core, roda os testes
+unitários e publica, sem zip, o jar do mod e o `VitaGenesis-<versão>-api.jar` como artefatos da execução, em Actions
+(`.github/workflows/build.yml`; versão `0.1.0-beta.7-<commit>`).
+
 O self-test cria um mundo "pré-gerado" sem subsolo, liga a geração e verifica a retrogen dele e uma área nova,
 procura uma área verdejante e uma de gotejamento, confere piso, selo, luz e recursos, e relê tudo numa JVM nova.
 Relatórios em `run/server/vitagenesis-selftest-*.txt`. O teste de cliente põe a câmera dentro de uma caverna

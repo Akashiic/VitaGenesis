@@ -1,0 +1,104 @@
+# Builds the mod against Below Core's main branch and publishes the mod jar and the API jar, unzipped, as artifacts
+# of the same run (upload-artifact v7, archive: false: one file per artifact, downloaded as the jar itself). Other
+# mods (Akashic ATM Family) compile against the -api.jar.
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  # every commit on main keeps its jars; only superseded pull request runs are cancelled
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  BASE_VERSION: 0.1.0-beta.7
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # Below Core is not published to a maven: the build uses the jars of a Below Core checkout (dependencies.gradle)
+      - uses: actions/checkout@v4
+        with:
+          repository: Akashiic/BelowCore
+          ref: main
+          path: deps/BelowCore
+
+      # Java 8 runs Minecraft, 17/21 compile, 25 runs the Gradle daemon
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: |
+            8
+            17
+            21
+            25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version
+        run: |
+          echo "VERSION=${BASE_VERSION}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "BELOWCORE_SHA=$(git -C deps/BelowCore rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build Below Core (main)
+        working-directory: deps/BelowCore
+        run: >-
+          VERSION="main-${BELOWCORE_SHA}" ./gradlew assemble --no-daemon
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      - name: Build mod (with unit tests)
+        run: >-
+          ./gradlew build --no-daemon -Pbellow.dir=deps/BelowCore
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
+      - name: Collect jars
+        id: jars
+        run: |
+          mod="build/libs/VitaGenesis-${VERSION}.jar"
+          api="build/libs/VitaGenesis-${VERSION}-api.jar"
+          ls -l "$mod" "$api"
+          unzip -l "$api" | grep -q "com/akashiic/vitagenesis/api/VitaGenesisAPI.class"
+          echo "mod=$mod" >> "$GITHUB_OUTPUT"
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Artifacts (${VERSION})"
+            echo "Built against Below Core main ${BELOWCORE_SHA}."
+            echo "| jar | size | sha256 |"
+            echo "|---|---|---|"
+            for f in "$mod" "$api"; do
+              echo "| $(basename "$f") | $(stat -c %s "$f") | \`$(sha256sum "$f" | cut -c1-64)\` |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.jars.outputs.mod }}
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.jars.outputs.api }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            build/reports/
+            deps/BelowCore/build/reports/
+          if-no-files-found: ignore
