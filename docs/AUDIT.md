@@ -199,3 +199,15 @@ minérios presentes nas 3 áreas medidas. Blocos por chunk (piso −64), medido 
 | urânio | 19–25 | ~23 | | platina, tório, tungstênio, titânio, zinco, magnésio | 10–15 | ~12 |
 
 Custo da decoração com todos os minérios: 2,6 ms por chunk no pack (antes 2,1). `tools/selftest.sh -64`: PASS.
+
+## 8. Rodada 6 — dimensões (issue #1, 0.1.0-beta.6)
+
+O `appliesTo` do VitaGenesis aceita só `layer.dimensions` (padrão 0). Dimensões reclamadas pelo mod dono
+(`claimDimension`, Below Core API 5) nem consultam o VitaGenesis; dimensões habilitadas à mão ficam com a camada
+provisória do Below Core.
+
+| teste | resultado |
+|---|---|
+| `tools/selftest.sh -64` com o Nether habilitado no Below Core | PASS: Nether só com a camada provisória (0 estágios e 0 blocos do VitaGenesis); dimensão 0 normal |
+| controle negativo (Nether em `layer.dimensions`) | reprova: 15 estágios e 13875 blocos de deepslate do VitaGenesis no Nether |
+| pack real (Crucible, Below Core 0.1.0-beta.5) | PASS nas 3 fases; regra de ouro; 27/27 minérios de mod; sem erros no log |
