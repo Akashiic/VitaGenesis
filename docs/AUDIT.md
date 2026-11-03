@@ -211,3 +211,11 @@ provisória do Below Core.
 | `tools/selftest.sh -64` com o Nether habilitado no Below Core | PASS: Nether só com a camada provisória (0 estágios e 0 blocos do VitaGenesis); dimensão 0 normal |
 | controle negativo (Nether em `layer.dimensions`) | reprova: 15 estágios e 13875 blocos de deepslate do VitaGenesis no Nether |
 | pack real (Crucible, Below Core 0.1.0-beta.5) | PASS nas 3 fases; regra de ouro; 27/27 minérios de mod; sem erros no log |
+
+## 9. Rodada 7 — API de features (issue #2, 0.1.0-beta.7)
+
+| teste | resultado |
+|---|---|
+| `tools/selftest.sh -64` | PASS: as 3 features de teste rodaram nos 81 chunks medidos, cada uma no seu passo e na ordem; a que sempre falha (1423 chamadas, 1423 falhas registradas) não interrompeu a decoração; 0 chamadas no Nether |
+| pack real (Crucible, Below Core 0.1.0-beta.5) | PASS nas 3 fases; mesmas verificações das features; regra de ouro; 27/27 minérios de mod |
+| custo das features de teste | 0,01–0,06 ms por chunk cada |
