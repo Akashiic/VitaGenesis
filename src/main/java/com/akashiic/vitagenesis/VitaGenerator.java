@@ -11,6 +11,7 @@ import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.bellow.api.IDeepGenerator;
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.feature.FluidActivation;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
@@ -63,7 +64,8 @@ final class VitaGenerator implements IDeepGenerator {
             + s.seal
             + " fade="
             + s.fade
-            + Ores.describe();
+            + Ores.describe()
+            + ExternalFeatures.describe();
     }
 
     /** Only {@link LayerConfig#dimensions}: other dimensions may have an underground of their own. */
@@ -107,7 +109,10 @@ final class VitaGenerator implements IDeepGenerator {
         long t = System.nanoTime();
         if (!CaveConfig.enabled) {
             this.features.computeIfAbsent(region.seed(), CaveFeatures::new)
-                .decorateOres(region);
+                .decorateOres(
+                    region,
+                    CaveConfig.settings()
+                        .ceiling());
             GenStats.add(GenStats.DECORATION, System.nanoTime() - t);
             return;
         }

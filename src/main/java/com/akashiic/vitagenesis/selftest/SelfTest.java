@@ -194,6 +194,7 @@ public final class SelfTest {
         this.notOurs(world);
         this.emptyLayer(world, minY);
         this.otherDimension();
+        this.externalFeatures();
         this.line(GenStats.report() + " (fluids: onLit, per lit chunk; the light stage itself is Below Core's)");
         world.theChunkProviderServer.saveChunks(true, null);
         StringBuilder sums = new StringBuilder();
@@ -262,6 +263,48 @@ public final class SelfTest {
      * A dimension Below Core gives a deep layer to but that is not in {@code layer.dimensions} (the test enables the
      * Nether): VitaGenesis must not be asked there, so nothing of its layer appears (no deepslate, no stage records).
      */
+    /** Self test only: the features of {@link TestFeatures}, through the public API. */
+    public static void registerFeatures() {
+        TestFeatures.register();
+    }
+
+    /**
+     * The features registered through the public API ran once per decorated chunk of area A, each in its step (the
+     * one in UNDERGROUND_ORES before the one in VEGETAL_DECORATION), the failing one between them did not stop the
+     * decoration, none ran in the Nether (not in layer.dimensions), and they are part of the generator's version.
+     */
+    private void externalFeatures() {
+        int chunks = 0;
+        int inOrder = 0;
+        for (int dx = -MEASURED; dx <= MEASURED; dx++) {
+            for (int dz = -MEASURED; dz <= MEASURED; dz++) {
+                String k = TestFeatures.key(0, AREA_A[0] + dx, AREA_A[1] + dz);
+                chunks++;
+                Long ores = TestFeatures.ORES_SEQ.get(k);
+                Long vegetal = TestFeatures.VEGETAL_SEQ.get(k);
+                if (ores != null && vegetal != null && ores < vegetal) inOrder++;
+            }
+        }
+        int nether = 0;
+        for (String k : TestFeatures.ORES_SEQ.keySet()) if (k.startsWith("-1/")) nether++;
+        for (String k : TestFeatures.VEGETAL_SEQ.keySet()) if (k.startsWith("-1/")) nether++;
+        String version = BellowAPI.getGeneratorIds()
+            .toString();
+        this.check(
+            inOrder == chunks && nether == 0,
+            "features of other mods ran in their steps despite a failing one: " + inOrder
+                + "/"
+                + chunks
+                + " chunks in order, "
+                + nether
+                + " calls in the Nether");
+        for (String line : com.akashiic.vitagenesis.feature.ExternalFeatures.report()) this.line(line);
+        this.check(
+            com.akashiic.vitagenesis.feature.ExternalFeatures.describe()
+                .contains("+feature:" + TestFeatures.ORES + "@1"),
+            "registered features are part of the generator's version " + version);
+    }
+
     private void otherDimension() {
         WorldServer nether = net.minecraftforge.common.DimensionManager.getWorld(-1);
         if (nether == null || BellowAPI.getMinY(nether) >= 0) {

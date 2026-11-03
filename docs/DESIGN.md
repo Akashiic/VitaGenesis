@@ -96,6 +96,19 @@ Os veios passam pelo `placeOre` do Below Core, de modo que estanho de qualquer m
 Et Futurum; o minério original escolhido pelo nome do dicionário é um que o registro do Et Futurum conhece. Tudo é
 ajustável em `layer.packOres` + `layer.extraOres` e pelo multiplicador geral.
 
+### 2.2 API de features para outros mods
+
+`com.akashiic.vitagenesis.api` (o `-api.jar`) deixa outros mods registrarem features na decoração da camada
+(`VitaGenesisAPI.registerFeature(id, version, Step, IDeepFeature)`, até o servidor iniciar). O motivo é a fidelidade: um
+gerador separado do Below Core decora depois de todos os passos do VitaGenesis, e uma feature de minério com
+`environment_scan` (o Allthemodium do Akashic ATM Family) encontraria glow lichen e cipós onde a 1.18, que põe os
+minérios no passo 6 e as decorações no 7, ainda vê ar. Registrada, ela roda no seu passo, depois das features do
+VitaGenesis desse passo e entre as outras pela ordem do id, com um `Random` próprio (seed, chunk e hash FNV-1a do id),
+só nas dimensões do VitaGenesis e com a escrita só pelo `IDeepRegion`. Cada chamada passa por um invólucro que conta os
+blocos colocados; uma exceção é registrada e a decoração segue. Os ids e versões entram no `version()` do gerador. O
+self-test registra três features (uma em `UNDERGROUND_ORES`, uma que sempre falha em `UNDERGROUND_DECORATION`, uma em
+`VEGETAL_DECORATION`) e confere a ordem em cada chunk, o isolamento da falha e a ausência no Nether.
+
 ## 3. Pilha de ruído (porte da 1.18)
 
 `XoroshiroRandom` (Xoroshiro128++, `RandomSupport.upgradeSeedTo128bit`, fábrica posicional com `fromHashOf` por MD5 e

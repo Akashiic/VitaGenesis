@@ -27,6 +27,8 @@ public final class GenStats {
                 String
                     .format(" %s %.2f ms (%d)", STAGES[i], CALLS[i] == 0 ? 0.0D : NANOS[i] / 1e6 / CALLS[i], CALLS[i]));
         }
+        for (String line : com.akashiic.vitagenesis.feature.ExternalFeatures.report()) s.append("; ")
+            .append(line);
         return s.toString();
     }
 }

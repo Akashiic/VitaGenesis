@@ -8,7 +8,7 @@ com os blocos do **Et Futurum Requiem**. O Below Core é o core e a API (armazen
 VitaGenesis. Em um mundo já explorado, cada chunk antigo recebe o subsolo e as
 cavernas quando é carregado. **Nada acima de Y 0 é alterado.**
 
-Status: **beta** (`0.1.0-beta.6`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
+Status: **beta** (`0.1.0-beta.7`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## O que gera abaixo de Y 0
 
@@ -91,11 +91,32 @@ Below Core grava a versão do gerador (com essas opções) por dimensão e avisa
 Com piso −16, a lava global da 1.18 (piso + 10) ocupa quase toda a camada; o comportamento pensado é para −64 ou mais
 fundo. Auditoria, testes no pack real e a checklist de limitações do Below Core: [docs/AUDIT.md](docs/AUDIT.md).
 
+## API para outros mods
+
+Outros mods podem pôr features na decoração da camada profunda, no passo certo da 1.18, compilando contra o
+`VitaGenesis-<versão>-api.jar` (pacote `com.akashiic.vitagenesis.api`, versão lida por `VitaGenesisAPI.apiVersion()`):
+
+```java
+// até o postInit; o VitaGenesis precisa estar presente (dependência "after:vitagenesis")
+VitaGenesisAPI.registerFeature("meumod:meu_minerio", "1", Step.UNDERGROUND_ORES, (region, random, context) -> {
+    // origens no chunk central; escrita só pelo IDeepRegion do Below Core (minY..-1, região 3x3)
+});
+```
+
+- As features de um passo rodam depois das do próprio VitaGenesis nesse passo, entre si pela ordem do id.
+- Cada uma tem o seu `Random`, derivado da seed, do chunk e de um hash do id: incluir ou tirar uma feature não muda as
+  outras.
+- `IDeepContext` dá o teto da camada (o selo abaixo de Y 0) e o bioma de caverna da coluna.
+- Só rodam nas dimensões de `layer.dimensions` (e o `appliesTo` da feature filtra mais). Uma exceção numa feature é
+  registrada no log e não interrompe a decoração.
+- Os ids e versões entram na versão do gerador: o Below Core avisa quando o conjunto muda num mundo. O relatório do
+  self-test lista cada feature com tempo e blocos colocados.
+
 ## Compilar e testar
 
 ```bash
 (cd ../BelowCore && VERSION=0.1.0-beta.4 ./gradlew build)   # o build usa os jars do Below Core ao lado
-VERSION=0.1.0-beta.6 ./gradlew build                        # jar em build/libs (com testes unitários)
+VERSION=0.1.0-beta.7 ./gradlew build                        # jar em build/libs (com testes unitários)
 tools/selftest.sh -64                                       # servidor dedicado, 3 fases, piso -64
 tools/selftest.sh -128                                      # idem, piso -128
 tools/clienttest.sh                                         # cliente headless (xvfb-run; EGL/Mesa: libegl1 libegl-mesa0 libgles2)

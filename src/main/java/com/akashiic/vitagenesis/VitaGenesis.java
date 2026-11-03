@@ -4,6 +4,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
@@ -55,6 +56,7 @@ public class VitaGenesis {
             .isClient() && Boolean.getBoolean("vitagenesis.clienttest")) {
             com.akashiic.vitagenesis.client.ClientSelfTest.register();
         }
+        if (Boolean.getBoolean("vitagenesis.selftest")) com.akashiic.vitagenesis.selftest.SelfTest.registerFeatures();
     }
 
     @Mod.EventHandler
@@ -80,12 +82,14 @@ public class VitaGenesis {
     @Mod.EventHandler
     public void serverStopped(FMLServerStoppedEvent event) {
         this.generator.clearCaches();
+        ExternalFeatures.clearWorlds();
     }
 
     @Mod.EventHandler
     public void serverAboutToStart(FMLServerAboutToStartEvent event) {
         // every mod registered its ores by now; before the first chunk of the world is generated
         Ores.resolve();
+        ExternalFeatures.freeze();
     }
 
     /** Headless verification: {@code -Dvitagenesis.selftest=true [-Dvitagenesis.selftest.exit=true]}. */

@@ -2,6 +2,7 @@ package com.akashiic.vitagenesis.feature;
 
 import java.util.Arrays;
 import java.util.Random;
+import java.util.function.LongFunction;
 
 import net.minecraft.init.Blocks;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -11,6 +12,8 @@ import net.minecraftforge.common.util.ForgeDirection;
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.FeatureConfig;
+import com.akashiic.vitagenesis.api.IDeepContext;
+import com.akashiic.vitagenesis.api.Step;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.Noises;
 import com.akashiic.vitagenesis.noise.NormalNoise;
@@ -101,17 +104,45 @@ public final class CaveFeatures {
         return new Random(h);
     }
 
+    /** The random of a feature of another mod: its salt is a hash of its id. */
+    private Random random(int cx, int cz, long salt) {
+        long h = mix(this.seed ^ salt * 0x9E3779B97F4A7C15L ^ 0x7F4A7C159E3779B9L);
+        h = mix(h ^ cx * 0x9E3779B97F4A7C15L);
+        h = mix(h ^ cz * 0xC2B2AE3D27D4EB4FL);
+        return new Random(h);
+    }
+
+    /** What a feature of another mod sees of the region. */
+    private static IDeepContext context(BiomeMap biomes, int ceiling) {
+        return new IDeepContext() {
+
+            @Override
+            public int ceiling() {
+                return ceiling;
+            }
+
+            @Override
+            public String caveBiome(int x, int z) {
+                int b = biomes.at(x, z);
+                return b == CaveBiomes.LUSH ? CAVE_LUSH : b == CaveBiomes.DRIPSTONE ? CAVE_DRIPSTONE : CAVE_NORMAL;
+            }
+        };
+    }
+
     private static long mix(long z) {
         z = (z ^ z >>> 30) * 0xBF58476D1CE4E5B9L;
         z = (z ^ z >>> 27) * 0x94D049BB133111EBL;
         return z ^ z >>> 31;
     }
 
-    /** Only the ores of the layer: the cave generator is switched off. */
-    public void decorateOres(IDeepRegion region) {
+    /** Only the ores of the layer (and the features of other mods): the cave generator is switched off. */
+    public void decorateOres(IDeepRegion region, int ceiling) {
         int cx = region.centerChunkX();
         int cz = region.centerChunkZ();
         Ores.place(region, salt -> this.random(cx, cz, salt));
+        if (!ExternalFeatures.any()) return;
+        IDeepContext context = context(new BiomeMap(region), ceiling);
+        for (Step step : Step.values()) ExternalFeatures.run(step, region, context, salt -> this.random(cx, cz, salt));
     }
 
     public void decorate(IDeepRegion region, DeepCaves.Settings settings) {
@@ -123,6 +154,8 @@ public final class CaveFeatures {
         int bz = cz << 4;
         int minY = lv.minY;
         int top = Placement.MAX_TERRAIN_HEIGHT;
+        IDeepContext context = context(biomes, lv.ceiling);
+        LongFunction<Random> external = salt -> this.random(cx, cz, salt);
 
         // LOCAL_MODIFICATIONS: amethyst geode, large dripstone
         if (FeatureConfig.geodes && CaveBlocks.geodes) {
@@ -148,6 +181,8 @@ public final class CaveFeatures {
             }
         }
 
+        ExternalFeatures.run(Step.LOCAL_MODIFICATIONS, region, context, external);
+
         // UNDERGROUND_STRUCTURES: monster_room_deep
         if (FeatureConfig.monsterRooms) {
             Random r = this.random(cx, cz, 2);
@@ -158,6 +193,8 @@ public final class CaveFeatures {
                 MonsterRoom.place(lv, r, x, y, z);
             }
         }
+
+        ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, region, context, external);
 
         // UNDERGROUND_ORES: the ores of the layer (1.18 list and modded), underwater magma, ore_clay
         Ores.place(region, salt -> this.random(cx, cz, salt));
@@ -183,6 +220,8 @@ public final class CaveFeatures {
                 if (y < 0 && biomes.at(x, z) == CaveBiomes.LUSH) region.placeBlob(r, x, y, z, 33, 0.0F, Blocks.clay, 0);
             }
         }
+
+        ExternalFeatures.run(Step.UNDERGROUND_ORES, region, context, external);
 
         // UNDERGROUND_DECORATION: glow lichen, dripstone clusters, pointed dripstone
         if (FeatureConfig.glowLichen && CaveBlocks.glowLichen != null) {
@@ -224,6 +263,8 @@ public final class CaveFeatures {
             }
         }
 
+        ExternalFeatures.run(Step.UNDERGROUND_DECORATION, region, context, external);
+
         // FLUID_SPRINGS
         if (FeatureConfig.springs) {
             Random r = this.random(cx, cz, 7);
@@ -242,8 +283,11 @@ public final class CaveFeatures {
             }
         }
 
+        ExternalFeatures.run(Step.FLUID_SPRINGS, region, context, external);
+
         // VEGETAL_DECORATION: lush caves
         if (FeatureConfig.lushCaves && CaveBlocks.lush) this.lush(lv, biomes, cx, cz, bx, bz, minY, top);
+        ExternalFeatures.run(Step.VEGETAL_DECORATION, region, context, external);
     }
 
     private void lush(Level lv, BiomeMap biomes, int cx, int cz, int bx, int bz, int minY, int top) {
