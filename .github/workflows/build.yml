@@ -1,18 +1,16 @@
-# Builds the mod against Below Core's main branch and publishes the mod jar and the API jar, unzipped, as artifacts
-# of the same run (upload-artifact v7, archive: false: one file per artifact, downloaded as the jar itself). Other
-# mods (Akashic ATM Family) compile against the -api.jar.
+# Builds VitaGenesis against Below Core (main, built in the same run) and publishes the mod jar and its API jar,
+# unzipped, as artifacts of the run (upload-artifact v7, archive: false: one file per artifact, downloaded as the jar
+# itself).
 name: Build
 
 on:
   push:
-    branches: [ main ]
   pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 concurrency:
   group: build-${{ github.ref }}
-  # every commit on main keeps its jars; only superseded pull request runs are cancelled
+  # every pushed commit keeps its jars; only superseded pull request runs are cancelled
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -26,15 +24,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      # Below Core is not published to a maven: the build uses the jars of a Below Core checkout (dependencies.gradle)
+      # compiled against Below Core's -api.jar (dependencies.gradle: -Pbellow.dir)
       - uses: actions/checkout@v4
         with:
           repository: Akashiic/BelowCore
           ref: main
-          path: deps/BelowCore
+          path: BelowCore
 
-      # Java 8 runs Minecraft, 17/21 compile, 25 runs the Gradle daemon
+      # Java 8 runs Minecraft, 17/21 compile, 25 runs the Gradle daemon (as in Below Core)
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
@@ -46,20 +46,20 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Build Below Core
+        working-directory: BelowCore
+        run: >-
+          ./gradlew build -x test --no-daemon
+          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
+
       - name: Version
         run: |
           echo "VERSION=${BASE_VERSION}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-          echo "BELOWCORE_SHA=$(git -C deps/BelowCore rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+          echo "BELLOW_SHA=$(git -C BelowCore rev-parse --short HEAD)" >> "$GITHUB_ENV"
 
-      - name: Build Below Core (main)
-        working-directory: deps/BelowCore
+      - name: Build VitaGenesis (with unit tests)
         run: >-
-          VERSION="main-${BELOWCORE_SHA}" ./gradlew assemble --no-daemon
-          -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
-
-      - name: Build mod (with unit tests)
-        run: >-
-          ./gradlew build --no-daemon -Pbellow.dir=deps/BelowCore
+          ./gradlew build --no-daemon -Pbellow.dir=BelowCore
           -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64,JAVA_HOME_21_X64,JAVA_HOME_25_X64
 
       - name: Collect jars
@@ -72,8 +72,7 @@ jobs:
           echo "mod=$mod" >> "$GITHUB_OUTPUT"
           echo "api=$api" >> "$GITHUB_OUTPUT"
           {
-            echo "### Artifacts (${VERSION})"
-            echo "Built against Below Core main ${BELOWCORE_SHA}."
+            echo "### Artifacts (${VERSION}, built against Below Core ${BELLOW_SHA})"
             echo "| jar | size | sha256 |"
             echo "|---|---|---|"
             for f in "$mod" "$api"; do
@@ -98,7 +97,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: |
-            build/reports/
-            deps/BelowCore/build/reports/
+          path: build/reports/
           if-no-files-found: ignore
