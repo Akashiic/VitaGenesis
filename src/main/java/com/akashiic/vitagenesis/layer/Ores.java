@@ -132,7 +132,8 @@ public final class Ores {
             double scale = LayerConfig.oreCountMultiplier;
             if (LayerConfig.scaleBottomAnchoredCounts && minY != -64 && !this.triangle && this.min.isBottom()) {
                 int top = this.max.resolve(minY);
-                scale *= (double) (top - minY + 1) / (top + 64 + 1);
+                // the same range at the 1.18 floor: one that ends above the bottom keeps its size on every floor
+                scale *= (double) (top - minY + 1) / (this.max.resolve(-64) + 64 + 1);
             }
             double expected = n * scale;
             int whole = (int) Math.floor(expected);
