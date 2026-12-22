@@ -219,3 +219,21 @@ provisória do Below Core.
 | `tools/selftest.sh -64` | PASS: as 3 features de teste rodaram nos 81 chunks medidos, cada uma no seu passo e na ordem; a que sempre falha (1423 chamadas, 1423 falhas registradas) não interrompeu a decoração; 0 chamadas no Nether |
 | pack real (Crucible, Below Core 0.1.0-beta.5) | PASS nas 3 fases; mesmas verificações das features; regra de ouro; 27/27 minérios de mod |
 | custo das features de teste | 0,01–0,06 ms por chunk cada |
+
+## 10. Rodada 8 — pack completo com piso −128 (2026-12-22)
+
+Cópia do servidor (Crucible, todos os mods, piso −128, teto 320), Below Core API 8.
+
+| achado | correção |
+|---|---|
+| o draconium não nascia com piso abaixo de −64: `scaleBottomAnchoredCounts` comparava a faixa `bottom+0..bottom+16` com a do piso −64 usando o topo já resolvido no piso do mundo, o que dava escala negativa em −128 (nenhum veio) e escala errada nos outros pisos | a faixa de referência é resolvida no piso −64; uma faixa inteira relativa ao piso mantém a contagem (`OresTest`) |
+
+As rodadas anteriores mediram o draconium com piso −64, onde a escala não se aplica. Chunks já gerados com piso −128 ficam sem ele.
+
+| teste | resultado |
+|---|---|
+| pack real, piso −128 | PASS nas etapas `bootstrap` e `full` com a correção; 27/27 minérios de mod, draconium 4,0–4,4 blocos por chunk; regra de ouro (121 chunks, 0 alterados) |
+| pack real, `reload` | PASS (rodado antes da correção, que só muda a contagem de um minério) |
+
+A geração do pack pode travar em floresta mágica com `fixTreeGenWorldLeak=true` do Salis Arcana (docs/DESIGN.md §10.9 do
+Below Core); o teste rodou com a opção em `false`.
