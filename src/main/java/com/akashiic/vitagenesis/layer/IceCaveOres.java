@@ -13,8 +13,8 @@ import com.akashiic.vitagenesis.noise.Mth;
 /**
  * What the {@code ice_cave_ore_*} features of 26.4 do differently: packed ice and calcite do not host ores, so each ore
  * first gets a blob of deepslate (size 20) in the ice and its vein goes into that; gravel replaces the ice itself.
- * Below Core's {@link IDeepRegion#placeBlob} knows neither host, so the geometry of the 1.18 {@code OreFeature} (without
- * its air check, which these blobs do not use) is repeated here.
+ * Below Core's {@link IDeepRegion#placeBlob} knows neither host, so the geometry of the 1.18 {@code OreFeature}
+ * (without its air check, which these blobs do not use) is repeated here.
  */
 final class IceCaveOres {
 

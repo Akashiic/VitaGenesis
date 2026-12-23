@@ -19,7 +19,8 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean lushCaves;
 
-    @Config.Comment({ "Dripleaves on the clay of lush caves and spore blossoms on their ceilings (26.4 placement), when the",
+    @Config.Comment({
+        "Dripleaves on the clay of lush caves and spore blossoms on their ceilings (26.4 placement), when the",
         "installed Et Futurum has the blocks (Et Futurum Chrono)." })
     @Config.DefaultBoolean(true)
     public static boolean lushPlants;
@@ -29,7 +30,8 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean sulfurCaves;
 
-    @Config.Comment({ "Ice caves of 26.4: packed ice and calcite, icicles, snow, ice crystals, crevasses under brittle ice",
+    @Config.Comment({
+        "Ice caves of 26.4: packed ice and calcite, icicles, snow, ice crystals, crevasses under brittle ice",
         "(Et Futurum Chrono: enableIceCaveBlocks)." })
     @Config.DefaultBoolean(true)
     public static boolean iceCaves;
@@ -74,7 +76,8 @@ public class FeatureConfig {
     @Config.RangeDouble(min = -1.0, max = 2.0)
     public static double dripstoneContinentalness;
 
-    @Config.Comment({ "How far outside their 26.4 climate range sulfur caves still appear. Minecraft gives a place to the",
+    @Config.Comment({
+        "How far outside their 26.4 climate range sulfur caves still appear. Minecraft gives a place to the",
         "biome with the nearest climate, which is about 0.25 in the middle of the layer.",
         "0.25: ~0.7% of the world; 0.3: ~1.1%; 0: only inside the range (~0.03%)." })
     @Config.DefaultDouble(0.25)

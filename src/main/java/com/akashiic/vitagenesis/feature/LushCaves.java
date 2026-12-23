@@ -176,9 +176,9 @@ final class LushCaves {
     }
 
     /**
-     * {@code lush_caves_clay}: a clay patch (dripleaves on 5% of it) or a clay pool (10%). In 1.18 those of a pool stand
-     * in its water; 1.7.10 has no waterlogged blocks and a plant would leave a hole in the water, so they stand on the
-     * dry rim of the pool instead.
+     * {@code lush_caves_clay}: a clay patch (dripleaves on 5% of it) or a clay pool (10%). In 1.18 those of a pool
+     * stand in its water; 1.7.10 has no waterlogged blocks and a plant would leave a hole in the water, so they stand
+     * on the dry rim of the pool instead.
      */
     static void clay(Level lv, Random r, int x, int y, int z, boolean dripleaves) {
         Vegetation vegetation = dripleaves ? LushCaves::dripleaf : null;

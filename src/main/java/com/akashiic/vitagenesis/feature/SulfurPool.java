@@ -77,8 +77,7 @@ final class SulfurPool {
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 for (int y = 0; y < 8; y++) {
-                    if (lake[index(x, y, z)])
-                        lv.set(ox + x, oy + y, oz + z, y >= 4 ? Blocks.air : Blocks.water, 0);
+                    if (lake[index(x, y, z)]) lv.set(ox + x, oy + y, oz + z, y >= 4 ? Blocks.air : Blocks.water, 0);
                 }
             }
         }

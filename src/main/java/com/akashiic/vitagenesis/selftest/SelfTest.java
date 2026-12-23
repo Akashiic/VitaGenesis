@@ -482,9 +482,10 @@ public final class SelfTest {
         // the decoration of the next chunk puts the discs of sand, gravel and clay beside water under plants that are
         // already there, vanilla flowers too
         int discs = 0;
-        for (Map.Entry<String, Integer> e : lost.entrySet())
-            if (e.getKey().endsWith(" on minecraft:sand") || e.getKey().endsWith(" on minecraft:gravel")
-                || e.getKey().endsWith(" on minecraft:clay")) discs += e.getValue();
+        for (Map.Entry<String, Integer> e : lost.entrySet()) {
+            if (e.getKey()
+                .matches(".* on minecraft:(sand|gravel|clay)")) discs += e.getValue();
+        }
         this.check(
             lost.isEmpty() || fromY >= 0 && discs * 20 < total
                 && discs == lost.values()
@@ -516,8 +517,7 @@ public final class SelfTest {
                 if (before && SurfacePlants.isNew(c)) this.fail("chunk from before taken for new");
                 before = !SurfacePlants.isNew(c); // generating area A touched some chunks around it
                 int n = 0;
-                for (int i = 0; i < 1 << 16; i++)
-                    if (plants.contains(c.getBlock(i & 15, i >> 8, i >> 4 & 15))) n++;
+                for (int i = 0; i < 1 << 16; i++) if (plants.contains(c.getBlock(i & 15, i >> 8, i >> 4 & 15))) n++;
                 if (before) {
                     old++;
                     inOld += n;

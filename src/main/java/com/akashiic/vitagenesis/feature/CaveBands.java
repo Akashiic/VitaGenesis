@@ -10,10 +10,10 @@ import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.akashiic.vitagenesis.terrain.SectionTerrain;
 
 /**
- * The rock of the sulfur and ice caves of 26.4 (its {@code SurfaceRuleData}): in the columns of these biomes, bands of a
- * 3D noise turn the deepslate into cinnabar and sulfur, or into packed ice and calcite. As there, iron veins and the
- * bedrock floor stay, and the bands do not depend on whether there is a cave. Below the ceiling of the caves only: the
- * seal under Y 0 stays what it is.
+ * The rock of the sulfur and ice caves of 26.4 (its {@code SurfaceRuleData}): in the columns of these biomes, bands
+ * of a 3D noise turn the deepslate into cinnabar and sulfur, or into packed ice and calcite. As there, iron veins and
+ * the bedrock floor stay, and the bands do not depend on whether there is a cave. Below the ceiling of the caves only:
+ * the seal under Y 0 stays what it is.
  */
 final class CaveBands {
 

@@ -90,8 +90,8 @@ public final class SurfacePlants implements IWorldGenerator {
         shelfMushroom = efr("shelf_mushroom");
         paleOakLog = efr("pale_oak_log");
         poplarLog = efr("poplar_log");
-        Block[] all = { bush, fireflyBush, shortDryGrass, tallDryGrass, cactusFlower, leafLitter, wildflowers,
-            redShrub, eyeblossom, paleMoss, paleMossCarpet, paleHangingMoss, resinClump, shelfMushroom };
+        Block[] all = { bush, fireflyBush, shortDryGrass, tallDryGrass, cactusFlower, leafLitter, wildflowers, redShrub,
+            eyeblossom, paleMoss, paleMossCarpet, paleHangingMoss, resinClump, shelfMushroom };
         List<Block> found = new ArrayList<>();
         for (Block b : all) if (b != null) found.add(b);
         plants = Collections.unmodifiableList(found);
@@ -220,9 +220,14 @@ public final class SurfacePlants implements IWorldGenerator {
             if (!jungle && (forest || is(biome, Type.PLAINS) || is(biome, Type.RIVER)) && r.nextInt(4) == 0)
                 this.patch(x, z, 24, 5, (a, b, c) -> this.plant(a, b, c, bush, 0));
             if (r.nextInt(is(biome, Type.SWAMP) ? 2 : 3) == 0) {
-                this.patch(x, z, 40, MAX_SPREAD, (a, b, c) -> {
-                    if (this.besideWater(a, b - 1, c) && r.nextInt(3) != 0) this.plant(a, b, c, fireflyBush, 0);
-                });
+                this.patch(
+                    x,
+                    z,
+                    40,
+                    MAX_SPREAD,
+                    (a, b, c) -> {
+                        if (this.besideWater(a, b - 1, c) && r.nextInt(3) != 0) this.plant(a, b, c, fireflyBush, 0);
+                    });
             }
             if (forest && !is(biome, Type.CONIFEROUS)) {
                 boolean dense = is(biome, Type.SPOOKY);
@@ -313,9 +318,12 @@ public final class SurfacePlants implements IWorldGenerator {
                     Block ground = this.world.getBlock(a, b - 1, c);
                     if (ground == Blocks.grass || ground == Blocks.dirt) this.set(a, b - 1, c, paleMoss, 0);
                 });
-                this.patch(x, z, 40, 5, (a, b, c) -> {
-                    if (this.world.getBlock(a, b - 1, c) == paleMoss) this.carpet(a, b, c);
-                });
+                this.patch(
+                    x,
+                    z,
+                    40,
+                    5,
+                    (a, b, c) -> { if (this.world.getBlock(a, b - 1, c) == paleMoss) this.carpet(a, b, c); });
             }
             this.hangingMoss(x, y, z);
             this.patch(x, z, 24, MAX_SPREAD, (a, b, c) -> this.plant(a, b, c, eyeblossom, 0));

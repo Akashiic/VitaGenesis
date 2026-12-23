@@ -23,10 +23,11 @@ import com.akashiic.vitagenesis.terrain.SectionTerrain;
 /**
  * Decoration stage of one chunk: the 1.18 cave features, and those of the 26.4 sulfur and ice caves, in the order of
  * their generation steps (local modifications, underground structures, ores, underground decoration, fluid springs,
- * vegetal decoration), each with the placement of its version (count, in square, height range, environment scan, random offset, biome filter). Origins are in the centre
- * chunk; Below Core lets the writes reach the 8 neighbours. Heights above the caves' ceiling are drawn as in 1.18 and
- * dropped (that part of the world belongs to the 1.7.10 generators), and counts over {@code uniform(bottom, top)} are
- * scaled for floors other than -64 so the density per block is the 1.18 one.
+ * vegetal decoration), each with the placement of its version (count, in square, height range, environment scan, random
+ * offset, biome filter). Origins are in the centre chunk; Below Core lets the writes reach the 8 neighbours. Heights
+ * above the caves' ceiling are drawn as in 1.18 and dropped (that part of the world belongs to the 1.7.10 generators),
+ * and counts over {@code uniform(bottom, top)} are scaled for floors other than -64 so the density per block is the
+ * 1.18 one.
  * <p>
  * Each feature draws from its own random, seeded from the world seed, the chunk and the feature, so the result does not
  * depend on the order chunks are decorated in. One instance per world seed; main thread only.

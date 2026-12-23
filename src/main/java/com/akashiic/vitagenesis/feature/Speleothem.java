@@ -360,13 +360,8 @@ final class Speleothem {
         float density = Placement.uniform(r, 0.3F, 0.7F);
         for (int i = -6; i <= 6; i++) {
             for (int j = -6; j <= 6; j++) {
-                Placement.Column col = Placement.Column.scan(
-                    x + i,
-                    y,
-                    z + j,
-                    32,
-                    (a, b, c) -> lv.air(a, b, c),
-                    (a, b, c) -> !emptyOrWater(lv, a, b, c));
+                Placement.Column col = Placement.Column
+                    .scan(x + i, y, z + j, 32, (a, b, c) -> lv.air(a, b, c), (a, b, c) -> !emptyOrWater(lv, a, b, c));
                 if (col == null || !col.hasCeiling() || r.nextDouble() >= columnChance(6, 6, i, j)) continue;
                 int limit = col.hasFloor() ? Math.min(height, col.height()) : height;
                 this.grow(lv, x + i, col.ceiling - 1, z + j, -1, columnHeight(r, i, j, density, limit), false);
@@ -380,8 +375,8 @@ final class Speleothem {
         return Mth.clampedMap(edge, 0.0D, 3.0D, 0.1D, 1.0D);
     }
 
-    private void clusterColumn(Level lv, Random r, int x, int y, int z, int dx, int dz, float wetness,
-        double chance, int height, float density) {
+    private void clusterColumn(Level lv, Random r, int x, int y, int z, int dx, int dz, float wetness, double chance,
+        int height, float density) {
         Placement.Column col = Placement.Column
             .scan(x, y, z, 12, (a, b, c) -> emptyOrWater(lv, a, b, c), (a, b, c) -> !emptyOrWater(lv, a, b, c));
         if (col == null || !col.hasCeiling() && !col.hasFloor()) return;
@@ -435,8 +430,7 @@ final class Speleothem {
     }
 
     private boolean canPlacePool(Level lv, int x, int y, int z) {
-        if (lv.water(x, y, z) || lv.block(x, y, z) == this.block
-            || lv.block(x, y, z) == this.pointed) {
+        if (lv.water(x, y, z) || lv.block(x, y, z) == this.block || lv.block(x, y, z) == this.pointed) {
             return false;
         }
         if (lv.water(x, y + 1, z)) return false;
