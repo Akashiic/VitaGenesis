@@ -7,9 +7,9 @@ como na 1.18: deepslate, piso de bedrock, minérios (também os de outros mods, 
 com os blocos do **Et Futurum Requiem**. O Below Core é o core e a API (armazenamento, luz, pacotes); o conteúdo é do
 VitaGenesis. Em um mundo já explorado, cada chunk antigo recebe o subsolo e as
 cavernas quando é carregado. **Nada acima de Y 0 muda num chunk que já existe**; só chunks novos ganham, na superfície,
-as plantas das versões recentes (com o Et Futurum Chrono; `surface.plants` desliga).
+as plantas e os oceanos das versões recentes (com o Et Futurum Chrono; `surface.plants` e `surface.oceans` desligam).
 
-Status: **beta** (`0.1.0-beta.8`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
+Status: **beta** (`0.1.0-beta.9`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## O que gera abaixo de Y 0
 
@@ -58,13 +58,28 @@ Com o Et Futurum Chrono, por bioma 1.7.10:
 As árvores pale oak e poplar são geradas pelo próprio Et Futurum Chrono; o VitaGenesis só enfeita as que encontra.
 Um chunk que já existia (pré-gerado ou explorado) nunca recebe plantas, nem na borda com chunks novos.
 
+### Oceanos
+
+O bioma continua sendo o oceano da 1.7.10; o ruído de temperatura da 1.18 decide que oceano novo fica em cada lugar, e
+as quantidades são as da 26.4:
+
+| oceano | fundo | o que nasce |
+|---|---|---|
+| quente | areia | recifes de coral (árvore, garra e cogumelo, 5 cores), pepino-do-mar, erva-marinha |
+| morno e morno profundo | areia | alga, muita erva-marinha |
+| comum, frio e as versões profundas | cascalho | alga, erva-marinha (alta nos profundos) |
+| rio e pântano | sem mudança | erva-marinha |
+
+Biomas com neve ficam como estão. O oceano quente é o mais raro, como na 1.18. Com o Neo States ou o LiquidLogged,
+corais e pepinos-do-mar já nascem com água dentro; sem eles, funcionam com um vão de ar em volta.
+
 ## Requisitos
 
 | | versão |
 |---|---|
 | Below Core | API ≥ 4 (`0.1.0-beta.4` ou mais novo: só o core, sem conteúdo próprio) — obrigatório |
 | Et Futurum Requiem | 2.6.59-GTNH testado — recomendado (sem ele: só cavernas, aquíferos, túneis e masmorras) |
-| ou Et Futurum Chrono | `master` de 2026-12-23 (PR 8) ou mais nova — para as cavernas de enxofre e gelo, dripleaf, spore blossom e as plantas de superfície |
+| ou Et Futurum Chrono | `master` de 2026-12-23 (PR 10) ou mais nova — para as cavernas de enxofre e gelo, dripleaf, spore blossom, as plantas de superfície e os oceanos |
 | GTNHLib | 0.11.40+ |
 
 **Só no servidor.** O VitaGenesis não adiciona blocos, itens nem pacotes; os clientes precisam apenas do que o pack já
@@ -101,6 +116,8 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.sulfurCaveReach` / `iceCaveReach` | 0.25 | quanto o clima pode se afastar do ideal de cada uma; maior = mais comum |
 | `features.iceCaveTemperatureWeight` | 1.0 | peso da temperatura do bioma 1.7.10 de cima nas cavernas de gelo (0 = só o ruído) |
 | `surface.plants` | true | plantas das versões recentes na superfície de chunks novos (Et Futurum Chrono) |
+| `surface.oceans` | true | recifes, alga, erva-marinha e pepino-do-mar em chunks novos (Et Futurum Chrono) |
+| `surface.oceanSand` | true | fundo de areia nos oceanos quentes e mornos, em vez de cascalho |
 | `features.flowingFluids` | true | fluidos com lado aberto começam a escorrer |
 | `layer.dimensions` | 0 | dimensões em que o VitaGenesis gera a camada; as outras com camada do Below Core (habilitadas à mão ou reclamadas por outro mod, como a Mining e a The Other do Akashic ATM Family) ficam com o subsolo delas |
 | `layer.fillBlock` | auto | bloco da camada (`auto`: deepslate do EFR, ou pedra) |
@@ -144,7 +161,7 @@ VitaGenesisAPI.registerFeature("meumod:meu_minerio", "1", Step.UNDERGROUND_ORES,
 
 ```bash
 (cd ../BelowCore && VERSION=0.1.0-beta.4 ./gradlew build)   # o build usa os jars do Below Core ao lado
-VERSION=0.1.0-beta.8 ./gradlew build                        # jar em build/libs (com testes unitários)
+VERSION=0.1.0-beta.9 ./gradlew build                        # jar em build/libs (com testes unitários)
 tools/selftest.sh -64                                       # servidor dedicado, 3 fases, piso -64
 tools/selftest.sh -128                                      # idem, piso -128
 tools/selftest.sh -64 -Petfuturum.jar=<etfuturum-...-dev.jar>  # idem, com o Et Futurum Chrono
@@ -154,7 +171,7 @@ tools/crucibletest.sh <cópia do servidor>                   # self-test no serv
 
 CI: cada push (em qualquer branch) e cada pull request compila contra a `main` do Below Core, roda os testes
 unitários e publica, sem zip, o jar do mod e o `VitaGenesis-<versão>-api.jar` como artefatos da execução, em Actions
-(`.github/workflows/build.yml`; versão `0.1.0-beta.8-<commit>`).
+(`.github/workflows/build.yml`; versão `0.1.0-beta.9-<commit>`).
 
 O self-test cria um mundo "pré-gerado" sem subsolo, liga a geração e verifica a retrogen dele e uma área nova,
 procura uma área verdejante e uma de gotejamento (com o Et Futurum Chrono, também uma de enxofre e uma de gelo, e

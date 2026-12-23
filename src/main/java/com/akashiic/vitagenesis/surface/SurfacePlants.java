@@ -10,26 +10,21 @@ import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
-import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.BiomeDictionary;
 import net.minecraftforge.common.BiomeDictionary.Type;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.SurfaceConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.TileData;
-import com.akashiic.vitagenesis.layer.LayerConfig;
 
 import cpw.mods.fml.common.IWorldGenerator;
 import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
  * Plants that newer versions added to old biomes, or to new biomes that have something similar in 1.7.10, with the
- * blocks of Et Futurum Chrono. The only part of VitaGenesis that writes at Y >= 0, so it keeps the golden rule another
- * way: it writes only in chunks that were new when VitaGenesis made their deep layer ({@link #markNew}). The population
- * of a chunk reaches 8 blocks into its neighbours, which may be old and lived in; those keep every block.
+ * blocks of Et Futurum Chrono. Like {@link OceanLife} it writes at Y >= 0, so only in {@link NewChunks}.
  * <p>
  * Runs after the generator of Et Futurum, whose pale oaks and poplars it decorates.
  */
@@ -37,9 +32,6 @@ public final class SurfacePlants implements IWorldGenerator {
 
     /** After Et Futurum's trees (weight 0). */
     public static final int WEIGHT = 100;
-
-    /** Per-chunk data key: the chunk was generated, not loaded from an older save. */
-    private static final String NEW = "N";
 
     private static final int MAX_SPREAD = 7;
     private static final int SHELF_MUSHROOM_GROWN = 4;
@@ -111,30 +103,11 @@ public final class SurfacePlants implements IWorldGenerator {
         return plants;
     }
 
-    /** Terrain stage of a chunk that is not a retrogen one: plants may be put in it, now or by its neighbours later. */
-    public static void markNew(Chunk chunk) {
-        if (plants.isEmpty()) return;
-        BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID)
-            .setBoolean(NEW, true);
-        chunk.setChunkModified();
-    }
-
-    public static boolean isNew(Chunk chunk) {
-        return BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID)
-            .getBoolean(NEW);
-    }
-
     @Override
     public void generate(Random random, int chunkX, int chunkZ, World world, IChunkProvider generator,
         IChunkProvider provider) {
-        if (plants.isEmpty() || !SurfaceConfig.plants || !applies(world) || !BellowAPI.hasDeepLayers(world)) return;
+        if (plants.isEmpty() || !SurfaceConfig.plants || !NewChunks.applies(world)) return;
         new Area(world, new Random(random.nextLong() ^ 0x56697461L), chunkX, chunkZ).generate();
-    }
-
-    private static boolean applies(World world) {
-        if (LayerConfig.dimensions == null) return false;
-        for (int d : LayerConfig.dimensions) if (d == world.provider.dimensionId) return true;
-        return false;
     }
 
     private static boolean is(BiomeGenBase biome, Type type) {
@@ -151,47 +124,14 @@ public final class SurfacePlants implements IWorldGenerator {
         void place(int x, int y, int z);
     }
 
-    /** The four chunks around the corner that the population of a chunk is centred on. */
-    private static final class Area {
-
-        private final World world;
-        private final Random r;
-        private final int chunkX;
-        private final int chunkZ;
-        /** The 16x16 columns that are populated now: 8 blocks from each edge of the four chunks. */
-        private final int minX;
-        private final int minZ;
-        private final boolean[] writable = new boolean[4];
+    private static final class Area extends PopulatedArea {
 
         Area(World world, Random r, int chunkX, int chunkZ) {
-            this.world = world;
-            this.r = r;
-            this.chunkX = chunkX;
-            this.chunkZ = chunkZ;
-            this.minX = (chunkX << 4) + 8;
-            this.minZ = (chunkZ << 4) + 8;
-            for (int i = 0; i < 4; i++)
-                this.writable[i] = isNew(world.getChunkFromChunkCoords(chunkX + (i & 1), chunkZ + (i >> 1)));
-        }
-
-        /** Inside the four chunks (which are loaded), and in one that was not there before. */
-        private boolean writable(int x, int z) {
-            int dx = (x >> 4) - this.chunkX;
-            int dz = (z >> 4) - this.chunkZ;
-            return dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1 && this.writable[dz << 1 | dx];
-        }
-
-        private boolean set(int x, int y, int z, Block block, int meta) {
-            return y >= 0 && this.writable(x, z) && this.world.setBlock(x, y, z, block, meta, 2);
-        }
-
-        /** Sets a plant where it could be planted; a missing block is skipped. */
-        private void plant(int x, int y, int z, Block block, int meta) {
-            if (block != null && block.canPlaceBlockAt(this.world, x, y, z)) this.set(x, y, z, block, meta);
+            super(world, r, chunkX, chunkZ);
         }
 
         void generate() {
-            if (!this.writable[0] && !this.writable[1] && !this.writable[2] && !this.writable[3]) return;
+            if (!this.anyWritable()) return;
             int x = this.minX + this.r.nextInt(16);
             int z = this.minZ + this.r.nextInt(16);
             this.biomePlants(this.world.getBiomeGenForCoords(x, z), x, z);

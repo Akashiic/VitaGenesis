@@ -18,6 +18,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.EnumSkyBlock;
+import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
@@ -29,11 +30,14 @@ import com.akashiic.bellow.api.IDeepChunk;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.GenStats;
+import com.akashiic.vitagenesis.SurfaceConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.Ores;
+import com.akashiic.vitagenesis.surface.NewChunks;
+import com.akashiic.vitagenesis.surface.OceanLife;
 import com.akashiic.vitagenesis.surface.SurfacePlants;
 
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -123,7 +127,16 @@ public final class SelfTest {
                 this.check(
                     ((IDeepChunk) c).bellow$getGenState() == DeepConstants.GEN_NONE,
                     "area A has no deep layer yet");
-                Files.write(new File(SURFACE_FILE).toPath(), surfaceSums(world).getBytes(StandardCharsets.UTF_8));
+                String sums = surfaceSums(world, AREA_A);
+                int[] ocean = findSea(world, "WARM", 0);
+                if (ocean == null) {
+                    this.fail("no warm ocean for the area from before");
+                } else {
+                    load(world, ocean);
+                    world.theChunkProviderServer.saveChunks(true, null);
+                    sums += surfaceSums(world, ocean);
+                }
+                Files.write(new File(SURFACE_FILE).toPath(), sums.getBytes(StandardCharsets.UTF_8));
                 Files.write(new File(ORE_SURVEY_FILE).toPath(), oreSurvey(world).getBytes(StandardCharsets.UTF_8));
                 return;
             case "full":
@@ -159,7 +172,8 @@ public final class SelfTest {
         long t0 = System.nanoTime();
         load(world, AREA_A);
         long t1 = System.nanoTime();
-        this.surfaceUnchanged(world);
+        this.surfaceUnchanged(world, AREA_A, 0);
+        long t1b = System.nanoTime();
         load(world, AREA_B);
         long t2 = System.nanoTime();
         int chunks = (2 * LOADED + 1) * (2 * LOADED + 1);
@@ -167,7 +181,7 @@ public final class SelfTest {
             String.format(
                 "area A (retrogen from disk): %.1f ms per chunk; area B (new): %.1f ms per chunk",
                 (t1 - t0) / 1e6 / chunks,
-                (t2 - t1) / 1e6 / chunks));
+                (t2 - t1b) / 1e6 / chunks));
         this.measure(world, minY, AREA_A, "A retrogen");
         this.measure(world, minY, AREA_B, "B new");
         List<int[]> areas = new ArrayList<>();
@@ -208,6 +222,7 @@ public final class SelfTest {
             areas.add(area);
         }
         this.surfacePlants(world);
+        this.oceans(world);
         this.seamSetup(world);
         this.notOurs(world);
         this.emptyLayer(world, minY);
@@ -514,8 +529,8 @@ public final class SelfTest {
             for (int dz = -LOADED - 2; dz <= LOADED + 2; dz++) {
                 Chunk c = world.getChunkFromChunkCoords(AREA_A[0] + dx, AREA_A[1] + dz);
                 boolean before = Math.max(Math.abs(dx), Math.abs(dz)) <= LOADED;
-                if (before && SurfacePlants.isNew(c)) this.fail("chunk from before taken for new");
-                before = !SurfacePlants.isNew(c); // generating area A touched some chunks around it
+                if (before && NewChunks.isNew(c)) this.fail("chunk from before taken for new");
+                before = !NewChunks.isNew(c); // generating area A touched some chunks around it
                 int n = 0;
                 for (int i = 0; i < 1 << 16; i++) if (plants.contains(c.getBlock(i & 15, i >> 8, i >> 4 & 15))) n++;
                 if (before) {
@@ -556,6 +571,200 @@ public final class SelfTest {
         this.check(
             all.size() == plants.size(),
             "every surface plant generated somewhere: " + all.size() + "/" + plants.size() + " " + all);
+    }
+
+    /**
+     * The oceans of newer versions: an ocean from before gets nothing while the new chunks around it do, a new one gets
+     * nothing while they are switched off, and each kind of ocean has its plants, which stay and are lit.
+     */
+    private void oceans(WorldServer world) throws IOException {
+        List<Block> life = OceanLife.blocks();
+        if (life.isEmpty()) {
+            this.line("oceans skipped: the installed Et Futurum has none of their blocks");
+            return;
+        }
+        int[] old = findSea(world, "WARM", 0);
+        load(world, old, LOADED + 3);
+        int[] inOld = new int[2];
+        int[] inNew = new int[2];
+        for (int dx = -LOADED - 2; dx <= LOADED + 2; dx++) {
+            for (int dz = -LOADED - 2; dz <= LOADED + 2; dz++) {
+                Chunk c = world.getChunkFromChunkCoords(old[0] + dx, old[1] + dz);
+                if (NewChunks.isNew(c) && Math.max(Math.abs(dx), Math.abs(dz)) <= LOADED)
+                    this.fail("ocean chunk from before taken for new");
+                int[] sum = NewChunks.isNew(c) ? inNew : inOld;
+                sum[0]++;
+                for (int i = 0; i < 1 << 16; i++) if (life.contains(c.getBlock(i & 15, i >> 8, i >> 4 & 15))) sum[1]++;
+            }
+        }
+        this.check(
+            inOld[1] == 0 && inNew[1] > 0,
+            "ocean from before at chunk " + old[0]
+                + ","
+                + old[1]
+                + ": "
+                + inOld[1]
+                + " ocean blocks in its "
+                + inOld[0]
+                + " chunks, "
+                + inNew[1]
+                + " in the "
+                + inNew[0]
+                + " new ones around them");
+        int perArea = (2 * SURFACE_RADIUS + 1) * (2 * SURFACE_RADIUS + 1);
+        this.surfaceUnchanged(world, old, perArea);
+        int[] off = findSea(world, "WARM", 1);
+        if (off != null) {
+            SurfaceConfig.oceans = false;
+            try {
+                load(world, off, 3);
+            } finally {
+                SurfaceConfig.oceans = true;
+            }
+            Map<String, Integer> none = this.count(world, off, 2, life);
+            this.check(none.isEmpty(), "surface.oceans=false generates nothing in a warm ocean: " + none);
+        }
+        Map<String, Integer> all = new TreeMap<>();
+        for (String sea : new String[] { "WARM", "LUKEWARM", "DEEP_LUKEWARM", "NORMAL", "DEEP", "COLD", "DEEP_COLD",
+            "RIVER", "SWAMP" }) {
+            int[] area = findSea(world, sea, "WARM".equals(sea) ? 2 : 0);
+            if (area == null) {
+                this.line("oceans: no " + sea + " found");
+                continue;
+            }
+            long t = System.nanoTime();
+            load(world, area, 7);
+            double ms = (System.nanoTime() - t) / 1e6 / 225;
+            Map<String, Integer> here = this.count(world, area, MEASURED, life);
+            for (Map.Entry<String, Integer> e : here.entrySet()) all.merge(e.getKey(), e.getValue(), Integer::sum);
+            Map<String, Integer> floor = this
+                .count(world, area, MEASURED, java.util.Arrays.asList(Blocks.sand, Blocks.gravel));
+            this.line(
+                String.format("oceans, %s at chunk %d,%d (%.1f ms per chunk): ", sea, area[0], area[1], ms) + here
+                    + " floor "
+                    + floor);
+            this.seaPickleLight(world, area);
+            this.waterInBlocks(world, area);
+            this.updateAll(world, area, MEASURED, 0, 255, life, "life of " + sea);
+        }
+        this.check(
+            all.size() == life.size(),
+            "every ocean block generated somewhere: " + all.size() + "/" + life.size() + " " + all);
+    }
+
+    private Map<String, Integer> count(WorldServer world, int[] area, int radius, List<Block> kinds) {
+        Map<String, Integer> out = new TreeMap<>();
+        for (int x = area[0] - radius << 4; x < area[0] + radius + 1 << 4; x++) {
+            for (int z = area[1] - radius << 4; z < area[1] + radius + 1 << 4; z++) {
+                for (int y = 0; y < 128; y++) {
+                    Block b = world.getBlock(x, y, z);
+                    if (!kinds.contains(b)) continue;
+                    String name = Block.blockRegistry.getNameForObject(b);
+                    out.merge(name.substring(name.indexOf(':') + 1), 1, Integer::sum);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Glowing sea pickles have their light, and so has the water above them. */
+    private void seaPickleLight(WorldServer world, int[] area) {
+        Block pickle = GameRegistry.findBlock("etfuturum", "sea_pickle");
+        if (pickle == null) return;
+        int total = 0;
+        int glowing = 0;
+        int off = 0;
+        int dark = 0;
+        for (int x = area[0] - MEASURED << 4; x < area[0] + MEASURED + 1 << 4; x++) {
+            for (int z = area[1] - MEASURED << 4; z < area[1] + MEASURED + 1 << 4; z++) {
+                for (int y = 0; y < 128; y++) {
+                    if (world.getBlock(x, y, z) != pickle) continue;
+                    total++;
+                    int light = pickle.getLightValue(world, x, y, z);
+                    if (light == 0) {
+                        // without a mod for water in blocks a pickle needs water above it, and a coral can be there
+                        if (world.getBlock(x, y + 1, z)
+                            .getMaterial() == Material.water) off++;
+                        continue;
+                    }
+                    glowing++;
+                    int above = world.getSavedLightValue(EnumSkyBlock.Block, x, y + 1, z);
+                    if (world.getSavedLightValue(EnumSkyBlock.Block, x, y, z) < light
+                        || above < light - Math.max(1, world.getBlockLightOpacity(x, y + 1, z))) {
+                        dark++;
+                        this.line(
+                            String.format(
+                                "dark sea pickle at %d %d %d: light %d of %d, %d above in %s",
+                                x,
+                                y,
+                                z,
+                                world.getSavedLightValue(EnumSkyBlock.Block, x, y, z),
+                                light,
+                                above,
+                                Block.blockRegistry.getNameForObject(world.getBlock(x, y + 1, z))));
+                    }
+                }
+            }
+        }
+        if (total > 0) this.check(
+            dark == 0 && off == 0,
+            "sea pickles: " + total
+                + ", "
+                + glowing
+                + " glowing, "
+                + off
+                + " below water that do not, "
+                + dark
+                + " without their light around them");
+    }
+
+    /** With a mod that lets blocks hold water, the corals, fans and sea pickles are full of it. */
+    private void waterInBlocks(WorldServer world, int[] area) {
+        java.lang.reflect.Method isWaterlogged;
+        try {
+            Class<?> water = Class.forName("ganymedes01.etfuturum.compat.CompatWater");
+            if (!(Boolean) water.getMethod("hasWaterlogging")
+                .invoke(null)) return;
+            isWaterlogged = water.getMethod("isWaterlogged", IBlockAccess.class, int.class, int.class, int.class);
+            int total = 0;
+            int dry = 0;
+            for (int x = area[0] - MEASURED << 4; x < area[0] + MEASURED + 1 << 4; x++) {
+                for (int z = area[1] - MEASURED << 4; z < area[1] + MEASURED + 1 << 4; z++) {
+                    for (int y = 0; y < 128; y++) {
+                        Block b = world.getBlock(x, y, z);
+                        if (b.getMaterial() != Material.coral || !OceanLife.blocks()
+                            .contains(b)) continue;
+                        total++;
+                        if (!(Boolean) isWaterlogged.invoke(null, world, x, y, z)) dry++;
+                    }
+                }
+            }
+            if (total > 0) this.check(dry == 0, "corals and sea pickles hold water: " + (total - dry) + "/" + total);
+        } catch (ReflectiveOperationException e) {
+            this.fail("water in blocks: " + e);
+        }
+    }
+
+    /** The n-th area (spaced apart, from the origin) where 9 columns 32 blocks apart are all in this kind of sea. */
+    public static int[] findSea(WorldServer world, String sea, int n) {
+        int spread = "RIVER".equals(sea) ? 1 : 32;
+        List<int[]> found = new ArrayList<>();
+        for (int r = 0; r <= 400; r += 3) {
+            for (int a = -r; a <= r; a += 3) {
+                candidates: for (int[] c : new int[][] { { a, -r }, { a, r }, { -r, a }, { r, a } }) {
+                    for (int i = 0; i < 9; i++) {
+                        int x = (c[0] << 4) + 8 + (i % 3 - 1) * spread;
+                        int z = (c[1] << 4) + 8 + (i / 3 - 1) * spread;
+                        if (!sea.equals(OceanLife.seaName(world, x, z))) continue candidates;
+                    }
+                    for (int[] f : found)
+                        if (Math.max(Math.abs(f[0] - c[0]), Math.abs(f[1] - c[1])) < 24) continue candidates;
+                    if (found.size() == n) return c;
+                    found.add(c);
+                }
+            }
+        }
+        return null;
     }
 
     /** A chunk with this biome near the origin, or null. */
@@ -688,11 +897,11 @@ public final class SelfTest {
         return out.toString();
     }
 
-    private static String surfaceSums(WorldServer world) {
+    private static String surfaceSums(WorldServer world, int[] area) {
         StringBuilder out = new StringBuilder();
         for (int dx = -SURFACE_RADIUS; dx <= SURFACE_RADIUS; dx++) {
             for (int dz = -SURFACE_RADIUS; dz <= SURFACE_RADIUS; dz++) {
-                Chunk c = world.getChunkFromChunkCoords(AREA_A[0] + dx, AREA_A[1] + dz);
+                Chunk c = world.getChunkFromChunkCoords(area[0] + dx, area[1] + dz);
                 CRC32 crc = new CRC32();
                 ExtendedBlockStorage[] sections = c.getBlockStorageArray();
                 for (int sy = 0; sy < sections.length; sy++) {
@@ -719,19 +928,23 @@ public final class SelfTest {
         return out.toString();
     }
 
-    /** The golden rule, measured: the retrogen changed nothing at Y >= 0 of the pre-generated area. */
-    private void surfaceUnchanged(WorldServer world) throws IOException {
+    /**
+     * The golden rule, measured: nothing changed at Y >= 0 of a pre-generated area.
+     *
+     * @param first line of its first chunk in the file of the bootstrap phase
+     */
+    private void surfaceUnchanged(WorldServer world, int[] area, int first) throws IOException {
         File f = new File(SURFACE_FILE);
         if (!f.isFile()) {
             this.fail("no surface checksums from the bootstrap phase");
             return;
         }
         List<String> before = Files.readAllLines(f.toPath(), StandardCharsets.UTF_8);
-        String[] after = surfaceSums(world).split("\n");
+        String[] after = surfaceSums(world, area).split("\n");
         int changed = 0;
         StringBuilder which = new StringBuilder();
         for (int i = 0; i < after.length; i++) {
-            if (i >= before.size() || !before.get(i)
+            if (first + i >= before.size() || !before.get(first + i)
                 .equals(after[i])) {
                 changed++;
                 if (changed <= 5) which.append(' ')
@@ -740,11 +953,7 @@ public final class SelfTest {
         }
         this.check(
             changed == 0,
-            "retrogen left Y >= 0 of " + after.length
-                + " pre-generated chunks unchanged: "
-                + changed
-                + " changed"
-                + which);
+            "Y >= 0 of " + after.length + " pre-generated chunks unchanged: " + changed + " changed" + which);
     }
 
     /** Checksum of blocks, metadata and block light of the measured chunks, below Y 0. */

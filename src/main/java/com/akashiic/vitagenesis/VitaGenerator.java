@@ -17,7 +17,8 @@ import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.XoroshiroRandom;
-import com.akashiic.vitagenesis.surface.SurfacePlants;
+import com.akashiic.vitagenesis.surface.NewChunks;
+import com.akashiic.vitagenesis.surface.OceanLife;
 import com.akashiic.vitagenesis.terrain.CaveNoise;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.akashiic.vitagenesis.terrain.SectionTerrain;
@@ -89,7 +90,7 @@ final class VitaGenerator implements IDeepGenerator {
     @Override
     public void generateTerrain(Chunk chunk, int minY, long seed, boolean retrogen) {
         long t = System.nanoTime();
-        if (!retrogen) SurfacePlants.markNew(chunk);
+        if (!retrogen) NewChunks.mark(chunk);
         // the layer itself, always: VitaGenesis is what the deep layer is made of
         DeepLayer.generate(chunk, minY, this.bedrock.computeIfAbsent(seed, DeepLayer::bedrockRandom));
         if (!CaveConfig.enabled || retrogen && !CaveConfig.retrogen) {
@@ -132,6 +133,7 @@ final class VitaGenerator implements IDeepGenerator {
 
     @Override
     public void onLit(WorldServer world, Chunk chunk) {
+        OceanLife.light(world, chunk);
         if (!CaveConfig.enabled || !FeatureConfig.flowingFluids) return;
         NBTTagCompound data = BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID);
         // decorated while VitaGenesis was off: what is there may be what players built
