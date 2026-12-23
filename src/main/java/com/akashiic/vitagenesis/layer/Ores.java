@@ -151,6 +151,14 @@ public final class Ores {
         return 2 + (int) Math.ceil((size / 16.0F * 2.0F + 1.0F) / 2.0F);
     }
 
+    /** Whether the cave biome of a column is the ice caves. */
+    public interface IceColumns {
+
+        IceColumns NONE = (x, z) -> false;
+
+        boolean at(int x, int z);
+    }
+
     private static List<Feature> vanilla;
     private static List<Feature> modded;
 
@@ -429,14 +437,19 @@ public final class Ores {
 
     /** Places the ores of the centre chunk of {@code region}; {@code random} gives the feature's own random. */
     public static void place(IDeepRegion region, IntFunction<Random> random) {
+        place(region, random, IceColumns.NONE);
+    }
+
+    /** The same, with the ores of the columns of ice caves going into the ice ({@link IceCaveOres}). */
+    public static void place(IDeepRegion region, IntFunction<Random> random, IceColumns ice) {
         if (vanilla == null) resolve();
         int minY = region.minY();
-        if (LayerConfig.ores) placeAll(region, vanilla, SALT_VANILLA, random, minY);
-        placeAll(region, modded, SALT_MODDED, random, minY);
+        if (LayerConfig.ores) placeAll(region, vanilla, SALT_VANILLA, random, minY, ice);
+        placeAll(region, modded, SALT_MODDED, random, minY, ice);
     }
 
     private static void placeAll(IDeepRegion region, List<Feature> features, int salt, IntFunction<Random> random,
-        int minY) {
+        int minY, IceColumns ice) {
         int bx = region.centerChunkX() << 4;
         int bz = region.centerChunkZ() << 4;
         for (int i = 0; i < features.size(); i++) {
@@ -450,6 +463,12 @@ public final class Ores {
                 int y = f.height(r, minY);
                 if (f.mountainsOnly && !mountain(region, x, z)) continue;
                 if (y - reach > -1 || y + reach < minY) continue;
+                if (ice.at(x, z)) {
+                    if (!f.blob) IceCaveOres.rock(region, r, x, y, z);
+                    else if (f.block == Blocks.gravel) {
+                        IceCaveOres.blob(region, r, x, y, z, f.size, f.block, f.meta);
+                    }
+                }
                 if (f.blob) region.placeBlob(r, x, y, z, f.size, f.discardOnAir, f.block, f.meta);
                 else region.placeOre(r, x, y, z, f.size, f.discardOnAir, f.block, f.meta);
             }

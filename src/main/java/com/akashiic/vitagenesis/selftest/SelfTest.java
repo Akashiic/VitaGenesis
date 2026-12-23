@@ -5,8 +5,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TreeMap;
 import java.util.zip.CRC32;
 
@@ -14,8 +16,10 @@ import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
@@ -30,6 +34,7 @@ import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.Ores;
+import com.akashiic.vitagenesis.surface.SurfacePlants;
 
 import cpw.mods.fml.common.registry.GameRegistry;
 
@@ -39,7 +44,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code bootstrap}: Below Core generation off; area A is generated as a 1.7.10 world without deep layer.</li>
  * <li>{@code full}: area A is loaded from disk (retrogen) and area B generated fresh; then the nearest lush area (C)
  * and
- * dripstone area (D) are found and generated. All are measured and checked, and a checksum of their deep layer is
+ * dripstone area (D), and with Et Futurum Chrono a sulfur (G) and an ice area (H), are found and generated, and the
+ * surface plants of new chunks are checked. All are measured and checked, and a checksum of their deep layer is
  * written.</li>
  * <li>{@code reload}: a new JVM reads every area back and compares the checksum (blocks, metadata, block light) and the
  * "lit" marks.</li>
@@ -168,10 +174,15 @@ public final class SelfTest {
         areas.add(AREA_A);
         areas.add(AREA_B);
         CaveFeatures features = new CaveFeatures(world.getSeed());
-        String[] names = { "C lush", "D dripstone" };
-        int[] kinds = { CaveBiomes.LUSH, CaveBiomes.DRIPSTONE };
-        Block[] markers = { CaveBlocks.mossBlock, CaveBlocks.dripstoneBlock };
-        for (int i = 0; i < 2; i++) {
+        String[] names = { "C lush", "D dripstone", "G sulfur", "H ice" };
+        int[] kinds = { CaveBiomes.LUSH, CaveBiomes.DRIPSTONE, CaveBiomes.SULFUR, CaveBiomes.ICE };
+        Block[] markers = { CaveBlocks.mossBlock, CaveBlocks.dripstoneBlock, CaveBlocks.sulfur, CaveBlocks.icicle };
+        // what else each has to contain, as far as the installed Et Futurum has it
+        Block[][] contents = { { CaveBlocks.smallDripleaf, CaveBlocks.bigDripleaf, CaveBlocks.sporeBlossom },
+            { CaveBlocks.pointedDripstone }, { CaveBlocks.cinnabar, CaveBlocks.sulfurSpike, CaveBlocks.potentSulfur },
+            { Blocks.packed_ice, CaveBlocks.calcite, CaveBlocks.brittleIce, CaveBlocks.iceCrystal,
+                Blocks.snow_layer } };
+        for (int i = 0; i < names.length; i++) {
             if (markers[i] == null) {
                 this.line("area " + names[i] + " skipped: its Et Futurum blocks are disabled");
                 continue;
@@ -188,8 +199,15 @@ public final class SelfTest {
             this.check(
                 count > 0,
                 names[i] + " caves generated: " + count + " " + Block.blockRegistry.getNameForObject(markers[i]));
+            for (Block b : contents[i]) {
+                if (b == null) continue;
+                int n = histogramPrefix(histogram, Block.blockRegistry.getNameForObject(b));
+                this.check(n > 0, names[i] + " caves have " + n + " " + Block.blockRegistry.getNameForObject(b));
+            }
+            this.stable(world, minY, area, names[i]);
             areas.add(area);
         }
+        this.surfacePlants(world);
         this.seamSetup(world);
         this.notOurs(world);
         this.emptyLayer(world, minY);
@@ -419,8 +437,138 @@ public final class SelfTest {
                 + ")");
     }
 
+    /**
+     * The blocks of the 1.17+ caves that can fall or pop off must be able to stay where they were generated.
+     */
+    private void stable(WorldServer world, int minY, int[] area, String name) {
+        List<Block> kinds = new ArrayList<>();
+        for (Block b : new Block[] { CaveBlocks.pointedDripstone, CaveBlocks.sulfurSpike, CaveBlocks.potentSulfur,
+            CaveBlocks.icicle, CaveBlocks.brittleIce, CaveBlocks.iceCrystal, CaveBlocks.sporeBlossom,
+            CaveBlocks.smallDripleaf, CaveBlocks.bigDripleaf, CaveBlocks.bigDripleafStem, Blocks.snow_layer })
+            if (b != null) kinds.add(b);
+        this.updateAll(world, area, MEASURED, minY, -1, kinds, "area " + name);
+    }
+
+    /**
+     * Sends every block of these kinds a neighbour update: none may break. Some take another shape, which is how newer
+     * versions generate them too: half of the tips that meet are left unmerged, and two sulfur pools can overlap.
+     */
+    private int updateAll(WorldServer world, int[] area, int radius, int fromY, int toY, List<Block> kinds,
+        String name) {
+        int total = 0;
+        Map<String, Integer> lost = new TreeMap<>();
+        Map<String, Integer> reshaped = new TreeMap<>();
+        for (int x = area[0] - radius << 4; x < area[0] + radius + 1 << 4; x++) {
+            for (int z = area[1] - radius << 4; z < area[1] + radius + 1 << 4; z++) {
+                for (int y = fromY; y <= toY; y++) {
+                    Block b = world.getBlock(x, y, z);
+                    if (!kinds.contains(b)) continue;
+                    int meta = world.getBlockMetadata(x, y, z);
+                    total++;
+                    boolean stays = b.canBlockStay(world, x, y, z);
+                    b.onNeighborBlockChange(world, x, y, z, Blocks.stone);
+                    if (!stays || world.getBlock(x, y, z) != b) {
+                        lost.merge(
+                            Block.blockRegistry.getNameForObject(b) + " on "
+                                + Block.blockRegistry.getNameForObject(world.getBlock(x, y - 1, z)),
+                            1,
+                            Integer::sum);
+                    } else if (world.getBlockMetadata(x, y, z) != meta) {
+                        reshaped.merge(Block.blockRegistry.getNameForObject(b) + ":" + meta, 1, Integer::sum);
+                    }
+                }
+            }
+        }
+        // the decoration of the next chunk puts the discs of sand, gravel and clay beside water under plants that are
+        // already there, vanilla flowers too
+        int discs = 0;
+        for (Map.Entry<String, Integer> e : lost.entrySet())
+            if (e.getKey().endsWith(" on minecraft:sand") || e.getKey().endsWith(" on minecraft:gravel")
+                || e.getKey().endsWith(" on minecraft:clay")) discs += e.getValue();
+        this.check(
+            lost.isEmpty() || fromY >= 0 && discs * 20 < total
+                && discs == lost.values()
+                    .stream()
+                    .mapToInt(Integer::intValue)
+                    .sum(),
+            name + ": " + total + " blocks stay after a neighbour update, lost: " + lost + ", reshaped: " + reshaped);
+        return total;
+    }
+
+    /**
+     * The surface plants: present in new chunks of the biomes they belong to and stable there, and absent from the
+     * chunks of area A, which were there before, even when the chunks next to them are generated and populated now.
+     */
+    private void surfacePlants(WorldServer world) {
+        List<Block> plants = SurfacePlants.plants();
+        if (plants.isEmpty()) {
+            this.line("surface plants skipped: the installed Et Futurum has none of them");
+            return;
+        }
+        load(world, AREA_A, LOADED + 2);
+        int old = 0;
+        int inOld = 0;
+        int inNew = 0;
+        for (int dx = -LOADED - 2; dx <= LOADED + 2; dx++) {
+            for (int dz = -LOADED - 2; dz <= LOADED + 2; dz++) {
+                Chunk c = world.getChunkFromChunkCoords(AREA_A[0] + dx, AREA_A[1] + dz);
+                boolean before = Math.max(Math.abs(dx), Math.abs(dz)) <= LOADED;
+                if (before && SurfacePlants.isNew(c)) this.fail("chunk from before taken for new");
+                before = !SurfacePlants.isNew(c); // generating area A touched some chunks around it
+                int n = 0;
+                for (int i = 0; i < 1 << 16; i++)
+                    if (plants.contains(c.getBlock(i & 15, i >> 8, i >> 4 & 15))) n++;
+                if (before) {
+                    old++;
+                    inOld += n;
+                } else inNew += n;
+            }
+        }
+        this.check(
+            inOld == 0,
+            "no surface plant in the " + old + " chunks from before (" + inNew + " in the new ones around them)");
+        BiomeGenBase[] biomes = { BiomeGenBase.roofedForest, BiomeGenBase.desert, BiomeGenBase.birchForest,
+            BiomeGenBase.forest, BiomeGenBase.plains, BiomeGenBase.swampland, BiomeGenBase.mesaPlateau,
+            BiomeGenBase.icePlains };
+        Map<String, Integer> all = new TreeMap<>();
+        for (BiomeGenBase biome : biomes) {
+            int[] area = findBiome(world, biome);
+            if (area == null) {
+                this.line("surface plants: no " + biome.biomeName + " within 4000 blocks");
+                continue;
+            }
+            load(world, area, 5);
+            Map<String, Integer> here = new TreeMap<>();
+            for (int x = area[0] - 4 << 4; x < area[0] + 5 << 4; x++) {
+                for (int z = area[1] - 4 << 4; z < area[1] + 5 << 4; z++) {
+                    for (int y = 0; y < 256; y++) {
+                        Block b = world.getBlock(x, y, z);
+                        if (!plants.contains(b)) continue;
+                        String name = Block.blockRegistry.getNameForObject(b);
+                        here.merge(name.substring(name.indexOf(':') + 1), 1, Integer::sum);
+                    }
+                }
+            }
+            for (Map.Entry<String, Integer> e : here.entrySet()) all.merge(e.getKey(), e.getValue(), Integer::sum);
+            this.line("surface plants, " + biome.biomeName + " at chunk " + area[0] + "," + area[1] + ": " + here);
+            this.updateAll(world, area, 4, 0, 255, plants, "surface of " + biome.biomeName);
+        }
+        this.check(
+            all.size() == plants.size(),
+            "every surface plant generated somewhere: " + all.size() + "/" + plants.size() + " " + all);
+    }
+
+    /** A chunk with this biome near the origin, or null. */
+    public static int[] findBiome(WorldServer world, BiomeGenBase biome) {
+        ChunkPosition p = world.getWorldChunkManager()
+            .findBiomePosition(0, 0, 4000, Collections.singletonList(biome), new Random(1));
+        return p == null ? null : new int[] { p.chunkPosX >> 4, p.chunkPosZ >> 4 };
+    }
+
     /** The nearest area (from the origin) where at least half of a 5x5 sample of columns has the cave biome. */
     public static int[] findArea(WorldServer world, CaveFeatures features, int kind) {
+        // the sulfur and ice caves are narrower
+        int spacing = kind == CaveBiomes.SULFUR || kind == CaveBiomes.ICE ? 16 : 32;
         for (int r = 0; r <= 600; r += 6) {
             for (int a = -r; a <= r; a += 6) {
                 int[][] candidates = { { a, -r }, { a, r }, { -r, a }, { r, a } };
@@ -428,8 +576,9 @@ public final class SelfTest {
                     int hits = 0;
                     for (int i = -2; i <= 2; i++) {
                         for (int j = -2; j <= 2; j++) {
-                            if (features.caveBiome(world, (c[0] << 4) + 8 + i * 32, (c[1] << 4) + 8 + j * 32) == kind)
-                                hits++;
+                            int x = (c[0] << 4) + 8 + i * spacing;
+                            int z = (c[1] << 4) + 8 + j * spacing;
+                            if (features.caveBiome(world, x, z) == kind) hits++;
                         }
                     }
                     if (hits >= 13) return c;
@@ -706,7 +855,8 @@ public final class SelfTest {
             .append('=')
             .append(e.getValue());
         this.line(h.toString());
-        if (CaveBlocks.glowLichen != null) {
+        // ice caves have none
+        if (CaveBlocks.glowLichen != null && !name.startsWith("H ice")) {
             String lichen = Block.blockRegistry.getNameForObject(CaveBlocks.glowLichen);
             this.check(histogramPrefix(histogram, lichen) > 0, "glow lichen generated");
         }

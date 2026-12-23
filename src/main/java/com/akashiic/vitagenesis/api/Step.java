@@ -7,13 +7,13 @@ package com.akashiic.vitagenesis.api;
  * @since API 1
  */
 public enum Step {
-    /** Amethyst geodes, large dripstone. */
+    /** Sulfur pools, amethyst geodes, large dripstone, large icicles. */
     LOCAL_MODIFICATIONS,
     /** Dungeons. */
     UNDERGROUND_STRUCTURES,
     /** The ores of the layer, underwater magma, ore_clay. */
     UNDERGROUND_ORES,
-    /** Glow lichen, dripstone clusters, pointed dripstone. */
+    /** Glow lichen, dripstone, sulfur spikes, the snow, crystals, icicles and crevasses of the ice caves. */
     UNDERGROUND_DECORATION,
     /** Water and lava springs. */
     FLUID_SPRINGS,

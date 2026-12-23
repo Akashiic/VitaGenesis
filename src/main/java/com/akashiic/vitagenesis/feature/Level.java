@@ -3,7 +3,6 @@ package com.akashiic.vitagenesis.feature;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
-import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.WorldServer;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -101,17 +100,5 @@ final class Level {
 
     TileEntity tile(int x, int y, int z) {
         return this.region.getTileEntity(x, y, z);
-    }
-
-    /**
-     * Sets one integer of a tile entity through its NBT, so generation never calls code that sends updates or touches
-     * the world (the tile entities of Et Futurum mark their block for update when their setters run).
-     */
-    static void setTileInt(TileEntity te, String key, int value) {
-        if (te == null) return;
-        NBTTagCompound tag = new NBTTagCompound();
-        te.writeToNBT(tag);
-        tag.setInteger(key, value);
-        te.readFromNBT(tag);
     }
 }

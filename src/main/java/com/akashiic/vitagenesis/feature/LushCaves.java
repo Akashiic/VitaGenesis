@@ -15,10 +15,9 @@ import com.akashiic.vitagenesis.CaveBlocks;
 /**
  * The lush caves of 1.18 with the blocks Et Futurum has: moss patches on floors (with azalea, flowering azalea, moss
  * carpet and grass) and ceilings (with cave vines), clay patches and clay pools, cave vines with glow berries, and
- * vines.
- * Dripleaves, spore blossoms and rooted azalea trees have no Et Futurum block (the tree also grows on the surface,
- * which
- * belongs to the 1.7.10 world) and are left out; their patches still form.
+ * vines. Et Futurum Chrono adds dripleaves and spore blossoms; without them their patches still form. Rooted azalea
+ * trees (with their rooted dirt and hanging roots) grow up to the surface, which belongs to the 1.7.10 world, and are
+ * left out.
  */
 final class LushCaves {
 
@@ -94,7 +93,8 @@ final class LushCaves {
                 if (!exposed(lv, x, y, z)) water.add(p);
             }
             for (long[] p : water) lv.set((int) p[0], (int) p[1], (int) p[2], Blocks.water, 0);
-            result = water;
+            result = new ArrayList<>(order);
+            result.removeAll(water);
         }
         if (vegetation != null && vegetationChance > 0.0F) {
             for (long[] p : result) {
@@ -175,8 +175,13 @@ final class LushCaves {
             false);
     }
 
-    /** {@code lush_caves_clay}: a clay patch or a clay pool (their dripleaves have no Et Futurum block). */
-    static void clay(Level lv, Random r, int x, int y, int z) {
+    /**
+     * {@code lush_caves_clay}: a clay patch (dripleaves on 5% of it) or a clay pool (10%). In 1.18 those of a pool stand
+     * in its water; 1.7.10 has no waterlogged blocks and a plant would leave a hole in the water, so they stand on the
+     * dry rim of the pool instead.
+     */
+    static void clay(Level lv, Random r, int x, int y, int z, boolean dripleaves) {
+        Vegetation vegetation = dripleaves ? LushCaves::dripleaf : null;
         if (r.nextBoolean()) {
             vegetationPatch(
                 lv,
@@ -191,9 +196,9 @@ final class LushCaves {
                 3,
                 0.8F,
                 2,
-                0.0F,
+                dripleaves ? 0.05F : 0.0F,
                 0.7F,
-                null,
+                vegetation,
                 false);
         } else {
             vegetationPatch(
@@ -209,11 +214,38 @@ final class LushCaves {
                 3,
                 0.8F,
                 5,
-                0.0F,
+                dripleaves ? 0.1F : 0.0F,
                 0.7F,
-                null,
+                vegetation,
                 true);
         }
+    }
+
+    /** {@code dripleaf}: small in one of five cases, else big with a stem of 0..4 (weight 2) or none (weight 1). */
+    static void dripleaf(Level lv, Random r, int x, int y, int z) {
+        boolean small = r.nextInt(5) == 0;
+        int facing = r.nextInt(4);
+        if (small) {
+            if (!lv.air(x, y, z) || !lv.air(x, y + 1, z) || !lv.writable(x, y + 1, z)) return;
+            lv.set(x, y, z, CaveBlocks.smallDripleaf, facing);
+            lv.set(x, y + 1, z, CaveBlocks.smallDripleaf, facing | 8);
+            return;
+        }
+        int stem = Placement.weightedUniform(r, DRIPLEAF_STEMS);
+        // block_column: every block needs air above it, and a column cut short keeps its leaf
+        int free = 0;
+        while (free <= stem && lv.air(x, y + 1 + free, z)) free++;
+        if (free == 0 || !lv.air(x, y, z)) return;
+        if (free <= stem) stem = free - 1;
+        if (!lv.writable(x, y + stem, z)) return;
+        for (int i = 0; i < stem; i++) lv.set(x, y + i, z, CaveBlocks.bigDripleafStem, facing);
+        lv.set(x, y + stem, z, CaveBlocks.bigDripleaf, facing);
+    }
+
+    private static final int[][] DRIPLEAF_STEMS = { { 0, 4, 2 }, { 0, 0, 1 } };
+
+    static void sporeBlossom(Level lv, int x, int y, int z) {
+        if (lv.air(x, y, z)) placePlant(lv, x, y, z, CaveBlocks.sporeBlossom, 0);
     }
 
     /** {@code moss_vegetation}: flowering azalea 4, azalea 7, moss carpet 25, grass 50, tall grass 10. */
@@ -268,7 +300,7 @@ final class LushCaves {
         int berries = r.nextInt(5) == 0 ? 1 : 0;
         int age = Placement.uniform(r, 23, 25);
         if (lv.set(x, yy, z, CaveBlocks.caveVine, berries)) {
-            Level.setTileInt(lv.tile(x, yy, z), "MaxLength", body + 1 + (25 - age));
+            TileData.setInt(lv.tile(x, yy, z), "MaxLength", body + 1 + (25 - age));
         }
     }
 

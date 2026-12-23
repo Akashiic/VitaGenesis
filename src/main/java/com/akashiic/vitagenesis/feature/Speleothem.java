@@ -2,16 +2,21 @@ package com.akashiic.vitagenesis.feature;
 
 import java.util.Random;
 
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
+
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.noise.Mth;
 
 /**
  * The dripstone caves of 1.18: {@code LargeDripstoneFeature}, {@code DripstoneClusterFeature} and
- * {@code PointedDripstoneFeature} with their {@code dripstone_caves} configurations, plus {@code DripstoneUtils}.
- * Pointed dripstone uses the metadata of Et Futurum: 0..4 point down (tip, frustum, middle, base, tip merge), 5..9 the
- * same pointing up. Et Futurum has no waterlogging, so pointed dripstone is only placed in air.
+ * {@code PointedDripstoneFeature} with their {@code dripstone_caves} configurations, plus {@code DripstoneUtils}. 26.4
+ * calls them speleothems and uses the same features for the spikes of its sulfur caves and the icicles of its ice
+ * caves: one instance of this class per material.
+ * Pointed blocks use the metadata of Et Futurum: 0..4 point down (tip, frustum, middle, base, tip merge), 5..9 the
+ * same pointing up. Et Futurum has no waterlogging, so pointed blocks are only placed in air.
  */
-final class Dripstone {
+final class Speleothem {
 
     static final int TIP = 0;
     static final int FRUSTUM = 1;
@@ -20,7 +25,64 @@ final class Dripstone {
     static final int TIP_MERGE = 4;
     static final int UP = 5;
 
-    private Dripstone() {}
+    /** The full block: {@code base_block}. */
+    private final Block block;
+    /** The pointed block. */
+    private final Block pointed;
+    /** {@code replaceable_blocks}: what turns into {@link #block} around the roots, and what a column may stand on. */
+    private final LushCaves.Replaceable replaceable;
+    /** Shortest column whose root is a base: the rule of the block's own neighbour update. */
+    private final int baseFrom;
+    /** Radius limit of the large ones, and whether their wind stops at the edge of the 3x3 region (26.4). */
+    private final int maxRadius;
+    private final boolean clampWind;
+
+    private Speleothem(Block block, Block pointed, LushCaves.Replaceable replaceable, int baseFrom, int maxRadius,
+        boolean clampWind) {
+        this.block = block;
+        this.pointed = pointed;
+        this.replaceable = replaceable;
+        this.baseFrom = baseFrom;
+        this.maxRadius = maxRadius;
+        this.clampWind = clampWind;
+    }
+
+    static Speleothem dripstone() {
+        return new Speleothem(
+            CaveBlocks.dripstoneBlock,
+            CaveBlocks.pointedDripstone,
+            CaveBlocks::isBaseStone,
+            CaveBlocks.dripstoneBaseFrom,
+            19,
+            false);
+    }
+
+    /** {@code #sulfur_spike_replaceable_blocks}: sulfur and cinnabar. */
+    static Speleothem sulfur() {
+        return new Speleothem(
+            CaveBlocks.sulfur,
+            CaveBlocks.sulfurSpike,
+            b -> b == CaveBlocks.sulfur || b == CaveBlocks.cinnabar,
+            3,
+            16,
+            true);
+    }
+
+    /** {@code large_icicle}, {@code #large_icicle_replaceable}: calcite, stone, deepslate, packed ice. */
+    static Speleothem largeIcicle() {
+        return new Speleothem(
+            Blocks.packed_ice,
+            CaveBlocks.icicle,
+            b -> CaveBlocks.isBaseStone(b) || b == CaveBlocks.calcite || b == Blocks.packed_ice,
+            3,
+            16,
+            true);
+    }
+
+    /** {@code icicle_cluster}: hangs from packed ice only and replaces nothing. */
+    static Speleothem icicle() {
+        return new Speleothem(Blocks.packed_ice, CaveBlocks.icicle, b -> false, 3, 16, true);
+    }
 
     // ---------------------------------------------------------------------------------------------- DripstoneUtils
 
@@ -32,33 +94,37 @@ final class Dripstone {
         return lv.airOrFluid(x, y, z);
     }
 
-    static boolean base(Level lv, int x, int y, int z) {
-        return lv.block(x, y, z) == CaveBlocks.dripstoneBlock || lv.baseStone(x, y, z);
+    private boolean base(Level lv, int x, int y, int z) {
+        Block b = lv.block(x, y, z);
+        return b == this.block || this.replaceable.test(b);
     }
 
-    static boolean placeDripstoneBlockIfPossible(Level lv, int x, int y, int z) {
-        if (!lv.baseStone(x, y, z)) return false; // #dripstone_replaceable_blocks
-        return lv.set(x, y, z, CaveBlocks.dripstoneBlock, 0);
+    private boolean placeBlockIfPossible(Level lv, int x, int y, int z) {
+        if (!this.replaceable.test(lv.block(x, y, z))) return false;
+        return lv.set(x, y, z, this.block, 0);
     }
 
     /**
-     * {@code growPointedDripstone}: a column of {@code height} from {@code y} towards {@code dy} (+1 up, -1 down). The
-     * thickness of each block is the one Et Futurum's own update ({@code BlockPointedDripstone.setState}) gives it, so
-     * a
-     * neighbour update never changes it: tip, frustum, then middle by the distance to the tip, the root a base only
-     * when the column is at least 4 tall (1.18 also calls the root of a 3-tall column a base).
+     * {@code growPointedDripstone} ({@code growSpeleothem}): a column of {@code height} from {@code y} towards
+     * {@code dy} (+1 up, -1 down). The thickness of each block is the one Et Futurum's own update gives it, so a
+     * neighbour update does not change it: tip, frustum, then middle by the distance to the tip, the root a base only
+     * when the column is at least {@link #baseFrom} tall (3 as in 1.18, but 4 for the dripstone of Et Futurum Requiem).
+     * Only tips that meet unmerged, as half of them do in 1.18, merge at the first update.
      */
-    static void growPointedDripstone(Level lv, int x, int y, int z, int dy, int height, boolean merge) {
-        if (height <= 0 || !base(lv, x, y - dy, z)) return;
+    private void grow(Level lv, int x, int y, int z, int dy, int height, boolean merge) {
+        if (height <= 0 || !this.base(lv, x, y - dy, z)) return;
         int offset = dy > 0 ? UP : 0;
+        // cut to the air there is (a cave can be half full of water), so a column always ends in its tip
+        int free = 0;
+        while (free < height && lv.air(x, y + free * dy, z)) free++;
+        height = free;
         for (int i = 0; i < height; i++) {
             int yy = y + i * dy;
-            if (!lv.air(x, yy, z)) return;
             int toTip = height - 1 - i;
             int thickness = Math.min(toTip, MIDDLE);
-            if (i == 0 && height >= 4) thickness = BASE;
+            if (i == 0 && height >= this.baseFrom) thickness = BASE;
             if (toTip == 0 && merge) thickness = TIP_MERGE;
-            lv.set(x, yy, z, CaveBlocks.pointedDripstone, thickness + offset);
+            lv.set(x, yy, z, this.pointed, thickness + offset);
         }
     }
 
@@ -86,8 +152,11 @@ final class Dripstone {
 
     // ------------------------------------------------------------------------------------------ LargeDripstoneFeature
 
-    /** {@code large_dripstone}: search range 30, column radius 3..19, height scale 0.4..2, radius/height 0.33. */
-    static void large(Level lv, Random r, int x, int y, int z) {
+    /**
+     * {@code large_dripstone}, {@code large_icicle}: search range 30, column radius 3..{@link #maxRadius}, height scale
+     * 0.4..2, radius/height 0.33.
+     */
+    void large(Level lv, Random r, int x, int y, int z) {
         if (!emptyOrWater(lv, x, y, z)) return;
         Placement.Column col = Placement.Column.scan(
             x,
@@ -95,13 +164,14 @@ final class Dripstone {
             z,
             30,
             (a, b, c) -> emptyOrWater(lv, a, b, c),
-            (a, b, c) -> base(lv, a, b, c) || lv.lava(a, b, c));
+            (a, b, c) -> this.base(lv, a, b, c) || lv.lava(a, b, c));
         if (col == null || !col.hasFloor() || !col.hasCeiling()) return;
         int height = col.height();
         if (height < 4) return;
-        int maxRadius = Mth.clamp((int) (height * 0.33F), 3, 19);
+        int maxRadius = Mth.clamp((int) (height * 0.33F), 3, this.maxRadius);
         int radius = Placement.uniform(r, 3, maxRadius);
         Large stalactite = new Large(
+            this.block,
             x,
             col.ceiling - 1,
             z,
@@ -110,6 +180,7 @@ final class Dripstone {
             Placement.uniform(r, 0.3F, 0.9F),
             Placement.uniform(r, 0.4F, 2.0F));
         Large stalagmite = new Large(
+            this.block,
             x,
             col.floor + 1,
             z,
@@ -117,7 +188,8 @@ final class Dripstone {
             radius,
             Placement.uniform(r, 0.4F, 1.0F),
             Placement.uniform(r, 0.4F, 2.0F));
-        Wind wind = stalactite.suitableForWind() && stalagmite.suitableForWind() ? new Wind(y, r) : Wind.NONE;
+        int maxWind = this.clampWind ? 16 - radius : Integer.MAX_VALUE;
+        Wind wind = stalactite.suitableForWind() && stalagmite.suitableForWind() ? new Wind(y, r, maxWind) : Wind.NONE;
         boolean a = stalactite.settle(lv, wind);
         boolean b = stalagmite.settle(lv, wind);
         if (a) stalactite.place(lv, r, wind);
@@ -126,6 +198,7 @@ final class Dripstone {
 
     private static final class Large {
 
+        final Block block;
         int x;
         int y;
         int z;
@@ -134,7 +207,8 @@ final class Dripstone {
         final double bluntness;
         final double scale;
 
-        Large(int x, int y, int z, boolean up, int radius, double bluntness, double scale) {
+        Large(Block block, int x, int y, int z, boolean up, int radius, double bluntness, double scale) {
+            this.block = block;
             this.x = x;
             this.y = y;
             this.z = z;
@@ -185,7 +259,7 @@ final class Dripstone {
                         int pz = wind.z(this.z + j, yy);
                         if (emptyOrWaterOrLava(lv, px, yy, pz)) {
                             placed = true;
-                            lv.set(px, yy, pz, CaveBlocks.dripstoneBlock, 0);
+                            lv.set(px, yy, pz, this.block, 0);
                         } else if (placed && lv.baseStone(px, yy, pz)) {
                             break;
                         }
@@ -204,14 +278,17 @@ final class Dripstone {
         private final int originY;
         private final double vx;
         private final double vz;
+        /** Farthest a block moves; {@link Integer#MAX_VALUE}: no limit. */
+        private final int max;
         private final boolean active;
 
-        Wind(int originY, Random r) {
+        Wind(int originY, Random r, int max) {
             this.originY = originY;
             float speed = Placement.uniform(r, 0.0F, 0.3F);
             float angle = Placement.uniform(r, 0.0F, (float) Math.PI);
             this.vx = Mth.cos(angle) * speed;
             this.vz = Mth.sin(angle) * speed;
+            this.max = max;
             this.active = true;
         }
 
@@ -219,16 +296,22 @@ final class Dripstone {
             this.originY = 0;
             this.vx = 0.0D;
             this.vz = 0.0D;
+            this.max = 0;
             this.active = false;
         }
 
         // BlockPos.offset(double, double, double) floors each coordinate
         int x(int x, int y) {
-            return this.active ? Mth.floor(x + this.vx * (this.originY - y)) : x;
+            return this.active ? this.move(x, this.vx * (this.originY - y)) : x;
         }
 
         int z(int z, int y) {
-            return this.active ? Mth.floor(z + this.vz * (this.originY - y)) : z;
+            return this.active ? this.move(z, this.vz * (this.originY - y)) : z;
+        }
+
+        private int move(int from, double offset) {
+            if (this.max == Integer.MAX_VALUE) return Mth.floor(from + offset);
+            return from + Mth.clamp(Mth.floor(offset), -this.max, this.max);
         }
     }
 
@@ -238,7 +321,7 @@ final class Dripstone {
      * {@code dripstone_cluster}: search 12, height 3..6, radius 2..8, wetness N(0.1, 0.3) in 0.1..0.9, density
      * 0.3..0.7.
      */
-    static void cluster(Level lv, Random r, int x, int y, int z) {
+    void dripstoneCluster(Level lv, Random r, int x, int y, int z) {
         if (!emptyOrWater(lv, x, y, z)) return;
         int height = Placement.uniform(r, 3, 6);
         float wetness = Placement.clampedNormal(r, 0.1F, 0.3F, 0.1F, 0.9F);
@@ -248,7 +331,45 @@ final class Dripstone {
         for (int i = -rx; i <= rx; i++) {
             for (int j = -rz; j <= rz; j++) {
                 double chance = columnChance(rx, rz, i, j);
-                clusterColumn(lv, r, x + i, y, z + j, i, j, wetness, chance, height, density);
+                this.clusterColumn(lv, r, x + i, y, z + j, i, j, wetness, chance, height, density);
+            }
+        }
+    }
+
+    /** {@code sulfur_spike_cluster}: search 12, height 1..4, radius 2..8, never wet, density 0.3..0.7. */
+    void sulfurCluster(Level lv, Random r, int x, int y, int z) {
+        if (!emptyOrWater(lv, x, y, z)) return;
+        int height = Placement.uniform(r, 1, 4);
+        float density = Placement.uniform(r, 0.3F, 0.7F);
+        int rx = Placement.uniform(r, 2, 8);
+        int rz = Placement.uniform(r, 2, 8);
+        for (int i = -rx; i <= rx; i++) {
+            for (int j = -rz; j <= rz; j++) {
+                this.clusterColumn(lv, r, x + i, y, z + j, i, j, 0.0F, columnChance(rx, rz, i, j), height, density);
+            }
+        }
+    }
+
+    /**
+     * {@code icicle_cluster}: ceilings only and never in water, search 32, height 3..5, radius 6, density 0.3..0.7. The
+     * cluster replaces no block, so icicles hang only where the ceiling is packed ice.
+     */
+    void icicleCluster(Level lv, Random r, int x, int y, int z) {
+        if (!emptyOrWater(lv, x, y, z)) return;
+        int height = Placement.uniform(r, 3, 5);
+        float density = Placement.uniform(r, 0.3F, 0.7F);
+        for (int i = -6; i <= 6; i++) {
+            for (int j = -6; j <= 6; j++) {
+                Placement.Column col = Placement.Column.scan(
+                    x + i,
+                    y,
+                    z + j,
+                    32,
+                    (a, b, c) -> lv.air(a, b, c),
+                    (a, b, c) -> !emptyOrWater(lv, a, b, c));
+                if (col == null || !col.hasCeiling() || r.nextDouble() >= columnChance(6, 6, i, j)) continue;
+                int limit = col.hasFloor() ? Math.min(height, col.height()) : height;
+                this.grow(lv, x + i, col.ceiling - 1, z + j, -1, columnHeight(r, i, j, density, limit), false);
             }
         }
     }
@@ -259,7 +380,7 @@ final class Dripstone {
         return Mth.clampedMap(edge, 0.0D, 3.0D, 0.1D, 1.0D);
     }
 
-    private static void clusterColumn(Level lv, Random r, int x, int y, int z, int dx, int dz, float wetness,
+    private void clusterColumn(Level lv, Random r, int x, int y, int z, int dx, int dz, float wetness,
         double chance, int height, float density) {
         Placement.Column col = Placement.Column
             .scan(x, y, z, 12, (a, b, c) -> emptyOrWater(lv, a, b, c), (a, b, c) -> !emptyOrWater(lv, a, b, c));
@@ -267,14 +388,14 @@ final class Dripstone {
         int ceiling = col.ceiling;
         int floor = col.floor;
         boolean wet = r.nextFloat() < wetness;
-        if (wet && col.hasFloor() && canPlacePool(lv, x, floor, z)) {
-            lv.set(x, floor, z, net.minecraft.init.Blocks.water, 0);
+        if (wet && col.hasFloor() && this.canPlacePool(lv, x, floor, z)) {
+            lv.set(x, floor, z, Blocks.water, 0);
             floor = floor - 1;
         }
         boolean hasFloor = floor != Placement.Column.NONE;
         int stalactite;
         if (col.hasCeiling() && r.nextDouble() < chance && !lv.lava(x, ceiling, z)) {
-            replaceWithDripstoneBlocks(lv, x, ceiling, z, Placement.uniform(r, 2, 4), 1);
+            this.replaceWithBlocks(lv, x, ceiling, z, Placement.uniform(r, 2, 4), 1);
             int limit = hasFloor ? Math.min(height, ceiling - floor) : height;
             stalactite = columnHeight(r, dx, dz, density, limit);
         } else {
@@ -282,7 +403,7 @@ final class Dripstone {
         }
         int stalagmite;
         if (hasFloor && r.nextDouble() < chance && !lv.lava(x, floor, z)) {
-            replaceWithDripstoneBlocks(lv, x, floor, z, Placement.uniform(r, 2, 4), -1);
+            this.replaceWithBlocks(lv, x, floor, z, Placement.uniform(r, 2, 4), -1);
             stalagmite = col.hasCeiling() ? Math.max(0, stalactite + Placement.uniform(r, -1, 1))
                 : columnHeight(r, dx, dz, density, height);
         } else {
@@ -302,8 +423,8 @@ final class Dripstone {
         }
         int columnHeight = col.hasCeiling() && hasFloor ? ceiling - floor - 1 : -1;
         boolean merge = r.nextBoolean() && top > 0 && bottom > 0 && top + bottom == columnHeight;
-        if (col.hasCeiling()) growPointedDripstone(lv, x, ceiling - 1, z, -1, top, merge);
-        if (hasFloor) growPointedDripstone(lv, x, floor + 1, z, 1, bottom, merge);
+        if (col.hasCeiling()) this.grow(lv, x, ceiling - 1, z, -1, top, merge);
+        if (hasFloor) this.grow(lv, x, floor + 1, z, 1, bottom, merge);
     }
 
     private static int columnHeight(Random r, int dx, int dz, float density, int maxHeight) {
@@ -313,9 +434,9 @@ final class Dripstone {
         return (int) Placement.clampedNormal(r, mean, 3.0F, 0.0F, maxHeight);
     }
 
-    private static boolean canPlacePool(Level lv, int x, int y, int z) {
-        if (lv.water(x, y, z) || lv.block(x, y, z) == CaveBlocks.dripstoneBlock
-            || lv.block(x, y, z) == CaveBlocks.pointedDripstone) {
+    private boolean canPlacePool(Level lv, int x, int y, int z) {
+        if (lv.water(x, y, z) || lv.block(x, y, z) == this.block
+            || lv.block(x, y, z) == this.pointed) {
             return false;
         }
         if (lv.water(x, y + 1, z)) return false;
@@ -329,18 +450,18 @@ final class Dripstone {
         return lv.baseStone(x, y, z) || lv.water(x, y, z);
     }
 
-    private static void replaceWithDripstoneBlocks(Level lv, int x, int y, int z, int thickness, int dy) {
+    private void replaceWithBlocks(Level lv, int x, int y, int z, int thickness, int dy) {
         for (int i = 0; i < thickness; i++) {
-            if (!placeDripstoneBlockIfPossible(lv, x, y + i * dy, z)) return;
+            if (!this.placeBlockIfPossible(lv, x, y + i * dy, z)) return;
         }
     }
 
     // ---------------------------------------------------------------------------------------- PointedDripstoneFeature
 
-    /** {@code pointed_dripstone}: taller 0.2, directional spread 0.7, radius 2 / 3 spread 0.5. */
-    static void pointed(Level lv, Random r, int x, int y, int z) {
-        boolean up = base(lv, x, y + 1, z);
-        boolean down = base(lv, x, y - 1, z);
+    /** {@code pointed_dripstone}, {@code sulfur_spike}: taller 0.2, directional spread 0.7, radius 2 / 3 spread 0.5. */
+    void pointed(Level lv, Random r, int x, int y, int z) {
+        boolean up = this.base(lv, x, y + 1, z);
+        boolean down = this.base(lv, x, y - 1, z);
         int dy;
         if (up && down) {
             dy = r.nextBoolean() ? -1 : 1;
@@ -352,29 +473,29 @@ final class Dripstone {
             return;
         }
         int rootY = y - dy;
-        patch(lv, r, x, rootY, z);
+        this.patch(lv, r, x, rootY, z);
         int height = r.nextFloat() < 0.2F && emptyOrWater(lv, x, y + dy, z) ? 2 : 1;
-        growPointedDripstone(lv, x, y, z, dy, height, false);
+        this.grow(lv, x, y, z, dy, height, false);
     }
 
     private static final int[][] HORIZONTAL = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } }; // N, E, S, W
 
-    private static void patch(Level lv, Random r, int x, int y, int z) {
-        placeDripstoneBlockIfPossible(lv, x, y, z);
+    private void patch(Level lv, Random r, int x, int y, int z) {
+        this.placeBlockIfPossible(lv, x, y, z);
         for (int[] d : HORIZONTAL) {
             if (r.nextFloat() > 0.7F) continue;
             int px = x + d[0];
             int pz = z + d[1];
-            placeDripstoneBlockIfPossible(lv, px, y, pz);
+            this.placeBlockIfPossible(lv, px, y, pz);
             if (r.nextFloat() > 0.5F) continue;
             int s = r.nextInt(6);
             int qx = px + Geode.DX[s];
             int qy = y + Geode.DY[s];
             int qz = pz + Geode.DZ[s];
-            placeDripstoneBlockIfPossible(lv, qx, qy, qz);
+            this.placeBlockIfPossible(lv, qx, qy, qz);
             if (r.nextFloat() > 0.5F) continue;
             int t = r.nextInt(6);
-            placeDripstoneBlockIfPossible(lv, qx + Geode.DX[t], qy + Geode.DY[t], qz + Geode.DZ[t]);
+            this.placeBlockIfPossible(lv, qx + Geode.DX[t], qy + Geode.DY[t], qz + Geode.DZ[t]);
         }
     }
 }

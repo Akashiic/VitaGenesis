@@ -10,8 +10,8 @@ O mundo de produção já está pré-gerado de Y 0 a 256. O Below Core acrescent
 chunk quando cada um é carregado (inclusive os antigos, por retrogen). O VitaGenesis dá forma a essa camada como a
 1.18 faz: cavernas, aquíferos, veios, biomas de caverna e seus recursos.
 
-**Nada em Y ≥ 0 é alterado.** Não é só cuidado do VitaGenesis: toda escrita passa pela API do Below Core, que só
-aceita `minY..-1`. As cavernas ainda se fecham antes de Y 0 (§4.4), então nunca se abrem para o mundo 1.7.10 de cima
+**Nada em Y ≥ 0 é alterado num chunk que já existe.** Na camada não é só cuidado do VitaGenesis: toda escrita passa
+pela API do Below Core, que só aceita `minY..-1`. A exceção são as plantas de superfície dos chunks novos (§8.2). As cavernas ainda se fecham antes de Y 0 (§4.4), então nunca se abrem para o mundo 1.7.10 de cima
 (cuja camada Y 0 é sólida: era bedrock e o Below Core a troca pelo bloco profundo).
 
 ## 2. Integração com o Below Core
@@ -211,6 +211,22 @@ Na 1.18 essa umidade é a mesma da superfície: as cavernas verdejantes ficam de
 
 O gotejamento fica com o limiar fiel da 1.18 (só ruído), configurável.
 
+**Enxofre e gelo (26.x, Et Futurum Chrono).** Na versão nova esses biomas não têm um limiar: cada um é um ponto no
+espaço climático (temperatura, umidade, erosão, continentalidade, estranheza) e ganha onde é o mais próximo. Sem os
+outros biomas da 26.x para competir, o porte usa a distância até as faixas do bioma, menor que `sulfurCaveReach` /
+`iceCaveReach`. Só tomam colunas que não são verdejantes nem de gotejamento, então não movem essas duas.
+
+| | colunas |
+|---|---|
+| enxofre, alcance 0,25 (padrão) | ~0,7% |
+| enxofre, alcance 0,30 / 0 | ~1,1% / ~0,03% |
+| gelo, sob bioma nevado | ~4,5% |
+| gelo, sob bioma frio intermediário | ~2,1% |
+| gelo, sem o peso da temperatura | ~0,6% |
+
+Como na terra úmida das verdejantes, a temperatura do bioma 1.7.10 de cima entra na conta do gelo
+(`iceCaveTemperatureWeight`): cavernas de gelo ficam debaixo de terra gelada.
+
 ## 8. Recursos de caverna
 
 Ordem dos passos da 1.18. Cada recurso usa sua própria colocação da 1.18 (contagem, quadrado, faixa de altura,
@@ -227,12 +243,41 @@ diferentes de −64, como o Below Core faz com os minérios.
 | UNDERGROUND_ORES | `underwater_magma` | os minérios são do Below Core |
 | | `ore_clay` (cavernas verdejantes: 46, `uniform(bottom, 256)`, tamanho 33) | pelo `IDeepRegion.placeBlob` do Below Core (o mesmo `OreFeature` dos minérios dele), filtro de bioma na origem |
 | UNDERGROUND_DECORATION | `glow_lichen` | busca de até 20 blocos (a intenção do `searchRange`; a 1.18.2 retesta o vizinho, versões seguintes andam); faces no TileEntity do EFR (`State`, bit `1 << ForgeDirection`); o espalhamento vira uma segunda face no mesmo bloco |
-| | `dripstone_cluster`, `pointed_dripstone` | metas do EFR: 0..4 para baixo (ponta, frustum, meio, base, fusão), 5..9 para cima, pela mesma regra do `setState` do EFR (base só com 4+ de altura), para nenhuma atualização de vizinho trocar a textura; sem waterlogging no EFR, só em ar |
+| | `dripstone_cluster`, `pointed_dripstone` | metas do EFR: 0..4 para baixo (ponta, frustum, meio, base, fusão), 5..9 para cima, pela mesma regra do `setState` do EFR (base só com 4+ de altura), para uma atualização de vizinho não trocar a textura (salvo pontas que se encontram sem fusão, metade delas na 1.18, que o EFR funde); sem waterlogging no EFR, só em ar |
 | FLUID_SPRINGS | `spring_water`, `spring_lava` | a fonte começa a escorrer no `onLit` (§9) |
-| VEGETAL_DECORATION | musgo no teto com cipós, `cave_vines`, `lush_caves_clay`, musgo no chão com vegetação, `vines` | comprimentos dos cipós como os `WeightedListInt` da 1.18 (0..19 ×2, 0..2 ×3, 0..6 ×10; no musgo 0..3 ×5, 1..7 ×1), sempre com um bloco livre embaixo; glow berries em 1/5; `MaxLength` do cipó = comprimento + o que a idade 23..25 de 25 deixa crescer; dripleaf, spore blossom e azaleia enraizada não existem no EFR |
+| VEGETAL_DECORATION | musgo no teto com cipós, `cave_vines`, `lush_caves_clay`, musgo no chão com vegetação, `vines` | comprimentos dos cipós como os `WeightedListInt` da 1.18 (0..19 ×2, 0..2 ×3, 0..6 ×10; no musgo 0..3 ×5, 1..7 ×1), sempre com um bloco livre embaixo; glow berries em 1/5; `MaxLength` do cipó = comprimento + o que a idade 23..25 de 25 deixa crescer; com o Et Futurum Chrono, dripleaf pequena e grande na argila e `spore_blossom` no teto; a azaleia enraizada cresce na superfície e fica fora |
 
-Fora por falta de blocos no EFR 2.6.59: Ancient City, Deep Dark (só há sculk e catalisador), dripleaf, spore blossom,
-raízes pendentes / terra enraizada, axolotl, glow squid.
+Fora: Ancient City, Deep Dark, raízes pendentes / terra enraizada, axolotl, glow squid.
+
+Uma coluna de dripstone (ou de enxofre, ou de gelo) é cortada na altura de ar livre que há, então sempre termina em
+ponta. Antes, numa caverna meio inundada, ela podia acabar num trecho sem ponta encostado na água.
+
+### 8.1 Cavernas de enxofre e de gelo
+
+Porte dos dados e do código da 26.4.1, só com o Et Futurum Chrono (`CaveBlocks` as desliga se faltar um bloco). O
+`version()` do gerador só muda quando estão ativas, então um servidor com o Et Futurum Requiem não vê aviso.
+
+| parte | o que faz |
+|---|---|
+| `CaveBands` | a rocha da coluna, logo depois do estágio de terreno: enxofre e cinábrio, ou gelo compactado e calcita, em faixas do ruído de gradiente de cada bioma |
+| `Speleothem` | o antigo `Dripstone`, uma instância por material: `sulfur_spike(_cluster)`, `large_icicle`, `icicle_cluster` |
+| `SulfurPool` | `sulfur_pool`: lago raso com potent sulfur no fundo |
+| `IceCaves` | neve, ice crystal e fendas com brittle ice |
+| `IceCaveOres` | `ice_cave_ore_*`: minério não nasce em gelo, então cada veio leva antes um bolsão de rocha |
+
+Diferença de propósito: na 26.x a camada de neve pode ficar sobre gelo compactado; na 1.7.10 não pode, e ela só nasce
+onde ficaria de pé.
+
+### 8.2 Plantas de superfície
+
+`SurfacePlants` é um `IWorldGenerator` comum (peso 100, depois das árvores do Et Futurum, peso 0), nas dimensões de
+`layer.dimensions`. A decoração de um chunk avança 8 blocos sobre três vizinhos, que podem ser antigos. Por isso o
+estágio de terreno grava uma marca (`N`, nos dados do VitaGenesis no Below Core) em cada chunk que não é de retrogen, e
+toda escrita confere a marca do chunk de destino. Sem marca, nada muda. O `Random` é próprio, então os geradores
+seguintes sorteiam o mesmo que antes.
+
+As pale oaks e poplars são achadas pelo tronco na área que acabou de ser decorada. Um disco de areia do chunk seguinte
+pode trocar o chão embaixo de uma planta, como faz com as flores do próprio jogo; ela cai na próxima atualização.
 
 ## 9. Luz e fluidos
 
@@ -273,7 +318,10 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
    - em 81 chunks de cada área confere: todos decorados e iluminados, piso de bedrock intacto, selo sólido, volume
      de cavernas plausível, lava presente, toda fonte de luz com a própria luz;
    - reacende com o motor vanilla em volta de centenas de fontes e exige que nada mude;
-   - exige que os recursos típicos de C e D apareçam.
+   - exige que os recursos típicos de C e D apareçam;
+   - com o Et Futurum Chrono, faz o mesmo numa área de enxofre (G) e numa de gelo (H);
+   - manda uma atualização de vizinho a cada bloco que pode cair ou se soltar e exige que nenhum se perca;
+   - procura as plantas de superfície em oito biomas e exige zero nos chunks que já existiam.
 3. `reload`: uma JVM nova relê as quatro áreas e compara o checksum (blocos, metas, luz de bloco) e as marcas de luz.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |

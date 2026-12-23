@@ -19,6 +19,21 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean lushCaves;
 
+    @Config.Comment({ "Dripleaves on the clay of lush caves and spore blossoms on their ceilings (26.4 placement), when the",
+        "installed Et Futurum has the blocks (Et Futurum Chrono)." })
+    @Config.DefaultBoolean(true)
+    public static boolean lushPlants;
+
+    @Config.Comment({ "Sulfur caves of 26.4: bands of sulfur and cinnabar, sulfur spikes, pools over potent sulfur",
+        "(Et Futurum Chrono: enableSulfur, enableCinnabar)." })
+    @Config.DefaultBoolean(true)
+    public static boolean sulfurCaves;
+
+    @Config.Comment({ "Ice caves of 26.4: packed ice and calcite, icicles, snow, ice crystals, crevasses under brittle ice",
+        "(Et Futurum Chrono: enableIceCaveBlocks)." })
+    @Config.DefaultBoolean(true)
+    public static boolean iceCaves;
+
     @Config.Comment("Glow lichen on cave ceilings and walls.")
     @Config.DefaultBoolean(true)
     public static boolean glowLichen;
@@ -58,4 +73,23 @@ public class FeatureConfig {
     @Config.DefaultDouble(0.8)
     @Config.RangeDouble(min = -1.0, max = 2.0)
     public static double dripstoneContinentalness;
+
+    @Config.Comment({ "How far outside their 26.4 climate range sulfur caves still appear. Minecraft gives a place to the",
+        "biome with the nearest climate, which is about 0.25 in the middle of the layer.",
+        "0.25: ~0.7% of the world; 0.3: ~1.1%; 0: only inside the range (~0.03%)." })
+    @Config.DefaultDouble(0.25)
+    @Config.RangeDouble(min = 0.0, max = 2.0)
+    public static double sulfurCaveReach;
+
+    @Config.Comment({ "How far outside their 26.4 climate range ice caves still appear (see sulfurCaveReach).",
+        "0.25: under ~4.5% of snowy land, almost nowhere under temperate and warm land." })
+    @Config.DefaultDouble(0.25)
+    @Config.RangeDouble(min = 0.0, max = 2.0)
+    public static double iceCaveReach;
+
+    @Config.Comment({ "Weight of the temperature of the 1.7.10 biome above in the temperature that ice caves need (as",
+        "lushRainfallWeight for lush caves). 0: 26.4 noise only (~0.6% of the world, under any land)." })
+    @Config.DefaultDouble(1.0)
+    @Config.RangeDouble(min = 0.0, max = 2.0)
+    public static double iceCaveTemperatureWeight;
 }

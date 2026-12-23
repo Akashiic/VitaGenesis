@@ -47,9 +47,9 @@ class PlacementTest {
 
     @Test
     void dripstoneHeightIsHighestAtTheCentreAndZeroAtTheRim() {
-        double centre = Dripstone.dripstoneHeight(0.0D, 10.0D, 1.0D, 0.5D);
-        double middle = Dripstone.dripstoneHeight(5.0D, 10.0D, 1.0D, 0.5D);
-        double rim = Dripstone.dripstoneHeight(10.0D, 10.0D, 1.0D, 0.5D);
+        double centre = Speleothem.dripstoneHeight(0.0D, 10.0D, 1.0D, 0.5D);
+        double middle = Speleothem.dripstoneHeight(5.0D, 10.0D, 1.0D, 0.5D);
+        double rim = Speleothem.dripstoneHeight(10.0D, 10.0D, 1.0D, 0.5D);
         assertTrue(centre > middle && middle > rim, centre + " " + middle + " " + rim);
         assertEquals(0.0D, rim, 0.05D);
     }

@@ -8,6 +8,7 @@ import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
+import com.akashiic.vitagenesis.surface.SurfacePlants;
 import com.gtnewhorizon.gtnhlib.config.ConfigException;
 import com.gtnewhorizon.gtnhlib.config.ConfigurationManager;
 
@@ -16,11 +17,13 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
+import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
  * 1.18+ world generation backported to 1.7.10. This first part shapes the deep layer of Below Core: noise caves,
- * aquifers, carvers, ore veins, lush and dripstone caves, geodes and the smaller cave features, with the blocks of Et
- * Futurum Requiem. Server side only: it adds no block, item or packet.
+ * aquifers, carvers, ore veins, lush, dripstone, sulfur and ice caves, geodes and the smaller cave features, with the
+ * blocks of Et Futurum; new chunks also get the plants of newer versions on the surface. Server side only: it adds no
+ * block, item or packet.
  */
 @Mod(
     modid = VitaGenesis.MODID,
@@ -45,6 +48,7 @@ public class VitaGenesis {
             ConfigurationManager.registerConfig(CaveConfig.class);
             ConfigurationManager.registerConfig(FeatureConfig.class);
             ConfigurationManager.registerConfig(LayerConfig.class);
+            ConfigurationManager.registerConfig(SurfaceConfig.class);
         } catch (ConfigException e) {
             throw new IllegalStateException(e);
         }
@@ -76,6 +80,8 @@ public class VitaGenesis {
         }
         CaveBlocks.resolve();
         DeepLayer.resolve();
+        SurfacePlants.resolve();
+        GameRegistry.registerWorldGenerator(new SurfacePlants(), SurfacePlants.WEIGHT);
         BellowAPI.registerGenerator(GENERATOR_ID, this.generator);
     }
 

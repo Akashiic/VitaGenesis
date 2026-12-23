@@ -6,9 +6,10 @@ Esta primeira parte gera a camada profunda do [Below Core](https://github.com/Ak
 como na 1.18: deepslate, piso de bedrock, minérios (também os de outros mods, em deepslate) e as **cavernas da 1.18**,
 com os blocos do **Et Futurum Requiem**. O Below Core é o core e a API (armazenamento, luz, pacotes); o conteúdo é do
 VitaGenesis. Em um mundo já explorado, cada chunk antigo recebe o subsolo e as
-cavernas quando é carregado. **Nada acima de Y 0 é alterado.**
+cavernas quando é carregado. **Nada acima de Y 0 muda num chunk que já existe**; só chunks novos ganham, na superfície,
+as plantas das versões recentes (com o Et Futurum Chrono; `surface.plants` desliga).
 
-Status: **beta** (`0.1.0-beta.7`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
+Status: **beta** (`0.1.0-beta.8`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## O que gera abaixo de Y 0
 
@@ -23,18 +24,39 @@ Status: **beta** (`0.1.0-beta.7`). Arquitetura, decisões e medições: [docs/DE
 | Veios de ferro | `OreVeinifier` | deepslate iron ore, raw iron block, tufo (EFR) |
 | Geodos de ametista | `GeodeFeature` | ametista, ametista em brotamento, brotos e cristais, calcita, basalto liso (EFR) |
 | Cavernas de gotejamento | `LargeDripstone`, `DripstoneCluster`, `PointedDripstone` | dripstone block, pointed dripstone (EFR) |
-| Cavernas verdejantes | vegetation patches, `cave_vines`, `vines`, `ore_clay` | musgo, tapete de musgo, azaleia (e florida), cipós com glow berries (EFR); argila, água, capim, vinhas |
+| Cavernas verdejantes | vegetation patches, `cave_vines`, `vines`, `ore_clay` | musgo, tapete de musgo, azaleia (e florida), cipós com glow berries (EFR); argila, água, capim, vinhas; dripleaf pequena e grande e spore blossom¹ |
+| Cavernas de enxofre (26.x)¹ | `sulfur_caves`: faixas de superfície, `sulfur_pool`, `sulfur_spike`, `sulfur_spike_cluster` | enxofre, cinábrio, sulfur spike, potent sulfur, água |
+| Cavernas de gelo (26.x)¹ | `ice_caves`: faixas de superfície, `large_icicle`, `icicle_cluster`, fendas, `ice_cave_ore_*` | gelo compactado, calcita, icicle, brittle ice, ice crystal, neve |
 | Líquen brilhante, magma submerso | `MultifaceGrowth`, `UnderwaterMagma` | glow lichen, magma (EFR) |
 | Masmorras profundas | `monster_room_deep` | spawner e baú com os mobs e o loot de masmorra do pack (Forge `DungeonHooks`/`ChestGenHooks`) |
 | Nascentes de água e lava | `SpringFeature` | água, lava |
 
+¹ Blocos do [Et Futurum Chrono](https://github.com/Akashiic/Et-Futurum-Chrono). Com o Et Futurum Requiem comum essas
+partes ficam desligadas e o resto é gerado igual.
+
 Os blocos que emitem luz (lava, líquen, glow berries, ametista, magma) saem iluminados, e os fluidos com lado aberto
 começam a escorrer, como na 1.18.
 
-**Fora, por falta de blocos no Et Futurum 2.6.59:** Ancient City e Deep Dark (o EFR só tem sculk e catalisador:
-faltam veia, sensor, shrieker, deepslate reforçado e Warden), dripleaf, spore blossom, raízes pendentes / terra
-enraizada (e a azaleia enraizada, que cresce na superfície), axolotl e glow squid. Os demais recursos dessas
+**Fora:** Ancient City e Deep Dark, raízes pendentes / terra enraizada (e a azaleia enraizada, que cresce na
+superfície), axolotl e glow squid. Os demais recursos dessas
 cavernas são gerados.
+
+## O que gera na superfície (só em chunks novos)
+
+Com o Et Futurum Chrono, por bioma 1.7.10:
+
+| onde | plantas |
+|---|---|
+| planície, floresta, rio | bush |
+| ao lado da água, fora de biomas frios | firefly bush |
+| deserto, mesa e outros biomas de areia | capim seco baixo e alto, flor de cacto sobre os cactos |
+| florestas de folha larga | folhas caídas (muitas na floresta escura), red shrub |
+| floresta de bétulas | wildflowers |
+| em volta de cada pale oak | musgo pálido, tapete, musgo pendente, eyeblossom, resina no tronco |
+| em volta de cada poplar | folhas caídas, shelf mushroom no tronco |
+
+As árvores pale oak e poplar são geradas pelo próprio Et Futurum Chrono; o VitaGenesis só enfeita as que encontra.
+Um chunk que já existia (pré-gerado ou explorado) nunca recebe plantas, nem na borda com chunks novos.
 
 ## Requisitos
 
@@ -42,6 +64,7 @@ cavernas são gerados.
 |---|---|
 | Below Core | API ≥ 4 (`0.1.0-beta.4` ou mais novo: só o core, sem conteúdo próprio) — obrigatório |
 | Et Futurum Requiem | 2.6.59-GTNH testado — recomendado (sem ele: só cavernas, aquíferos, túneis e masmorras) |
+| ou Et Futurum Chrono | `master` de 2026-12-23 (PR 8) ou mais nova — para as cavernas de enxofre e gelo, dripleaf, spore blossom e as plantas de superfície |
 | GTNHLib | 0.11.40+ |
 
 **Só no servidor.** O VitaGenesis não adiciona blocos, itens nem pacotes; os clientes precisam apenas do que o pack já
@@ -73,6 +96,11 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `caves.seal` | 4 | camadas sólidas sempre mantidas logo abaixo de Y 0 (mínimo 3; com 4 o fogo nas cavernas chega no máximo a Y −2) |
 | `caves.fade` | 8 | blocos abaixo do selo em que as cavernas se fecham suavemente (sem teto plano) |
 | `features.geodes` / `dripstoneCaves` / `lushCaves` / `glowLichen` / `underwaterMagma` / `monsterRooms` / `springs` | true | recursos de caverna |
+| `features.lushPlants` | true | dripleaf e spore blossom nas cavernas verdejantes (Et Futurum Chrono) |
+| `features.sulfurCaves` / `iceCaves` | true | cavernas de enxofre e de gelo (Et Futurum Chrono) |
+| `features.sulfurCaveReach` / `iceCaveReach` | 0.25 | quanto o clima pode se afastar do ideal de cada uma; maior = mais comum |
+| `features.iceCaveTemperatureWeight` | 1.0 | peso da temperatura do bioma 1.7.10 de cima nas cavernas de gelo (0 = só o ruído) |
+| `surface.plants` | true | plantas das versões recentes na superfície de chunks novos (Et Futurum Chrono) |
 | `features.flowingFluids` | true | fluidos com lado aberto começam a escorrer |
 | `layer.dimensions` | 0 | dimensões em que o VitaGenesis gera a camada; as outras com camada do Below Core (habilitadas à mão ou reclamadas por outro mod, como a Mining e a The Other do Akashic ATM Family) ficam com o subsolo delas |
 | `layer.fillBlock` | auto | bloco da camada (`auto`: deepslate do EFR, ou pedra) |
@@ -116,19 +144,21 @@ VitaGenesisAPI.registerFeature("meumod:meu_minerio", "1", Step.UNDERGROUND_ORES,
 
 ```bash
 (cd ../BelowCore && VERSION=0.1.0-beta.4 ./gradlew build)   # o build usa os jars do Below Core ao lado
-VERSION=0.1.0-beta.7 ./gradlew build                        # jar em build/libs (com testes unitários)
+VERSION=0.1.0-beta.8 ./gradlew build                        # jar em build/libs (com testes unitários)
 tools/selftest.sh -64                                       # servidor dedicado, 3 fases, piso -64
 tools/selftest.sh -128                                      # idem, piso -128
+tools/selftest.sh -64 -Petfuturum.jar=<etfuturum-...-dev.jar>  # idem, com o Et Futurum Chrono
 tools/clienttest.sh                                         # cliente headless (xvfb-run; EGL/Mesa: libegl1 libegl-mesa0 libgles2)
 tools/crucibletest.sh <cópia do servidor>                   # self-test no servidor real (Crucible + pack), linha de comando de produção
 ```
 
 CI: cada push (em qualquer branch) e cada pull request compila contra a `main` do Below Core, roda os testes
 unitários e publica, sem zip, o jar do mod e o `VitaGenesis-<versão>-api.jar` como artefatos da execução, em Actions
-(`.github/workflows/build.yml`; versão `0.1.0-beta.7-<commit>`).
+(`.github/workflows/build.yml`; versão `0.1.0-beta.8-<commit>`).
 
 O self-test cria um mundo "pré-gerado" sem subsolo, liga a geração e verifica a retrogen dele e uma área nova,
-procura uma área verdejante e uma de gotejamento, confere piso, selo, luz e recursos, e relê tudo numa JVM nova.
+procura uma área verdejante e uma de gotejamento (com o Et Futurum Chrono, também uma de enxofre e uma de gelo, e
+as plantas de superfície em oito biomas), confere piso, selo, luz e recursos, e relê tudo numa JVM nova.
 Relatórios em `run/server/vitagenesis-selftest-*.txt`. O teste de cliente põe a câmera dentro de uma caverna
 verdejante e de uma de gotejamento, confere que o cliente recebeu os mesmos blocos, luz e faces de líquen que o
 servidor e tira screenshots (`run/client/screenshots/`); rode-o depois do `selftest.sh`, de quem ele copia a

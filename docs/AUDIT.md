@@ -237,3 +237,20 @@ As rodadas anteriores mediram o draconium com piso −64, onde a escala não se 
 
 A geração do pack pode travar em floresta mágica com `fixTreeGenWorldLeak=true` do Salis Arcana (docs/DESIGN.md §10.9 do
 Below Core); o teste rodou com a opção em `false`.
+
+## 11. Rodada 9 — cavernas de enxofre e gelo e plantas de superfície (0.1.0-beta.8, 2026-12-23)
+
+| teste | resultado |
+|---|---|
+| Et Futurum Requiem 2.6.59, −64 e −128, contra a `main` | checksum idêntico nas áreas A, B e C; só a D (gotejamento) muda, pela correção da ponta das colunas; `version()` igual |
+| Et Futurum Chrono (blocos do PR 8), −64 e −128 | PASS nas 3 fases, com as áreas de enxofre (G) e de gelo (H) relidas idênticas |
+| blocos que podem cair, depois de uma atualização de vizinho | 0 perdidos nas cavernas (até 12 912 numa área) |
+| plantas de superfície | 14 de 14 tipos gerados em oito biomas; 0 nos 226 chunks que já existiam, 383 nos novos em volta |
+| cliente headless | cavernas verdejante, de gotejamento, de enxofre e de gelo e três biomas de superfície: mesmos blocos e mesma luz que o servidor |
+
+| achado | correção |
+|---|---|
+| coluna de dripstone em caverna meio inundada podia terminar sem ponta | a altura é cortada no ar livre |
+| o teste de cliente comparava a luz só com a do início; um cipó que crescia no meio reprovava | a célula só conta se também difere do servidor na hora da leitura |
+
+Não testado nesta rodada: o pack real no Crucible com o Et Futurum Chrono.

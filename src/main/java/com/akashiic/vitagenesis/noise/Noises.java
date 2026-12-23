@@ -60,6 +60,15 @@ public final class Noises {
     public static final Params VEGETATION = new Params("vegetation", -8, 1, 1, 0, 0, 0, 0);
     public static final Params CONTINENTALNESS = new Params("continentalness", -9, 1, 1, 2, 2, 2, 1, 1, 1, 1);
 
+    public static final Params TEMPERATURE = new Params("temperature", -10, 1.5, 0, 1, 0, 0, 0);
+    public static final Params EROSION = new Params("erosion", -9, 1, 1, 0, 1, 1);
+    /** Weirdness. */
+    public static final Params RIDGE = new Params("ridge", -7, 1, 2, 1, 0, 0, 0);
+
+    // bands of the sulfur and ice caves (26.4)
+    public static final Params SULFUR_CAVE_GRADIENT = new Params("sulfur_cave_gradient", -5, 1, 0, 1);
+    public static final Params ICE_CAVE_GRADIENT = new Params("ice_cave_gradient", -4, 1, 0, 1);
+
     /** Roughness of geode shells (1.18 makes it from the world seed with first octave -4, amplitude 1). */
     public static final Params GEODE = new Params("vitagenesis/geode", -4, 1);
 

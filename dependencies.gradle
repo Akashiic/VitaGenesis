@@ -21,8 +21,13 @@ dependencies {
     runtimeOnlyNonPublishable("com.falsepattern:chunkapi-mc1.7.10:0.8.4:dev")
     runtimeOnlyNonPublishable("com.falsepattern:falsepatternlib-mc1.7.10:1.12.2:dev")
 
-    // Et Futurum Requiem provides every cave block; it is only looked up by registry name at runtime.
-    runtimeOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.6.59-GTNH:dev")
+    // Et Futurum provides every cave block; it is only looked up by registry name at runtime. Default: Et Futurum
+    // Requiem; -Petfuturum.jar=<dev jar of Et Futurum Chrono> for the sulfur and ice caves and the surface plants.
+    if (project.hasProperty("etfuturum.jar")) {
+        runtimeOnlyNonPublishable(files(project.property("etfuturum.jar")))
+    } else {
+        runtimeOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.6.59-GTNH:dev")
+    }
 
     compileOnly("org.jetbrains:annotations:26.0.2")
 
