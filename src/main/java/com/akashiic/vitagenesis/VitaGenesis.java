@@ -8,6 +8,7 @@ import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
+import com.akashiic.vitagenesis.surface.OceanLife;
 import com.akashiic.vitagenesis.surface.SurfacePlants;
 import com.gtnewhorizon.gtnhlib.config.ConfigException;
 import com.gtnewhorizon.gtnhlib.config.ConfigurationManager;
@@ -22,7 +23,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
 /**
  * 1.18+ world generation backported to 1.7.10. This first part shapes the deep layer of Below Core: noise caves,
  * aquifers, carvers, ore veins, lush, dripstone, sulfur and ice caves, geodes and the smaller cave features, with the
- * blocks of Et Futurum; new chunks also get the plants of newer versions on the surface. Server side only: it adds no
+ * blocks of Et Futurum; new chunks also get the plants and oceans of newer versions on the surface. Server side only:
+ * it adds no
  * block, item or packet.
  */
 @Mod(
@@ -81,7 +83,9 @@ public class VitaGenesis {
         CaveBlocks.resolve();
         DeepLayer.resolve();
         SurfacePlants.resolve();
+        OceanLife.resolve();
         GameRegistry.registerWorldGenerator(new SurfacePlants(), SurfacePlants.WEIGHT);
+        GameRegistry.registerWorldGenerator(new OceanLife(), OceanLife.WEIGHT);
         BellowAPI.registerGenerator(GENERATOR_ID, this.generator);
     }
 
@@ -89,6 +93,7 @@ public class VitaGenesis {
     public void serverStopped(FMLServerStoppedEvent event) {
         this.generator.clearCaches();
         ExternalFeatures.clearWorlds();
+        OceanLife.clearCaches();
     }
 
     @Mod.EventHandler

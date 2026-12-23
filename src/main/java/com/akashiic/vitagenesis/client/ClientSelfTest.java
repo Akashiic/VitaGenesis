@@ -11,6 +11,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
@@ -32,6 +33,7 @@ import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.selftest.SelfTest;
+import com.akashiic.vitagenesis.surface.OceanLife;
 import com.akashiic.vitagenesis.surface.SurfacePlants;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -40,10 +42,10 @@ import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
  * Headless client verification ({@code tools/clienttest.sh}, under Xvfb): a new singleplayer world, then for each kind
- * of cave the camera is put inside one (the spot with the most cave blocks in view), and for the surface plants into a
- * dark oak and a birch forest. The client
- * must hold the same blocks, block light and glow lichen faces as the server (light written by the light stage and
- * resent, tile entity data sent with the chunks); screenshots are taken with the natural light and with night vision.
+ * of cave the camera is put inside one (the spot with the most cave blocks in view), for the surface plants into a dark
+ * oak and a birch forest, and for the oceans under water. The client must hold the same blocks, block light and glow
+ * lichen faces as the server (light written by the light stage and resent, tile entity data sent with the chunks);
+ * screenshots are taken with the natural light and with night vision.
  * Report: {@code run/client/vitagenesis-clienttest.txt}, screenshots in {@code run/client/screenshots/}.
  */
 public final class ClientSelfTest {
@@ -61,6 +63,8 @@ public final class ClientSelfTest {
         final Block[] markers;
         /** For a target on the surface; null in a cave. */
         final BiomeGenBase biome;
+        /** For a target under water: the kind of ocean. */
+        final String sea;
         volatile boolean requested;
         volatile boolean ready;
         volatile String failure;
@@ -72,17 +76,22 @@ public final class ClientSelfTest {
         int[] lichen;
 
         Target(String name, int kind, Block... markers) {
-            this(name, kind, null, markers);
+            this(name, kind, null, null, markers);
         }
 
         Target(String name, BiomeGenBase biome, Block... markers) {
-            this(name, CaveBiomes.NORMAL, biome, markers);
+            this(name, CaveBiomes.NORMAL, biome, null, markers);
         }
 
-        private Target(String name, int kind, BiomeGenBase biome, Block... markers) {
+        static Target inOcean(String name, String sea, Block... markers) {
+            return new Target(name, CaveBiomes.NORMAL, null, sea, markers);
+        }
+
+        private Target(String name, int kind, BiomeGenBase biome, String sea, Block... markers) {
             this.name = name;
             this.kind = kind;
             this.biome = biome;
+            this.sea = sea;
             this.markers = markers;
         }
 
@@ -195,6 +204,13 @@ public final class ClientSelfTest {
                         this.targets.add(new Target("birch-forest", BiomeGenBase.birchForest, plants));
                         this.targets.add(new Target("desert", BiomeGenBase.desert, plants));
                     }
+                    Block[] life = OceanLife.blocks()
+                        .toArray(new Block[0]);
+                    if (life.length > 0) {
+                        this.targets.add(Target.inOcean("reef", "WARM", life));
+                        this.targets.add(Target.inOcean("lukewarm-ocean", "LUKEWARM", life));
+                        this.targets.add(Target.inOcean("deep-ocean", "DEEP", life));
+                    }
                     this.check(!this.targets.isEmpty(), "lush or dripstone blocks registered by Et Futurum");
                     this.next(mc);
                 }
@@ -278,8 +294,9 @@ public final class ClientSelfTest {
 
     private void prepare(WorldServer world, EntityPlayerMP player, Target t) {
         player.removePotionEffect(Potion.nightVision.id);
-        int[] area = t.biome == null ? SelfTest.findArea(world, new CaveFeatures(world.getSeed()), t.kind)
-            : SelfTest.findBiome(world, t.biome);
+        int[] area = t.sea != null ? SelfTest.findSea(world, t.sea, 0)
+            : t.biome == null ? SelfTest.findArea(world, new CaveFeatures(world.getSeed()), t.kind)
+                : SelfTest.findBiome(world, t.biome);
         if (area == null) {
             t.failure = "no area found";
             return;
@@ -291,10 +308,11 @@ public final class ClientSelfTest {
         for (int x = x0; x < x0 + 48; x += 2) {
             for (int z = z0; z < z0 + 48; z += 2) {
                 int ground = world.getTopSolidOrLiquidBlock(x, z);
-                int from = t.biome == null ? minY + 6 : ground + 1;
-                int to = t.biome == null ? -10 : ground + 1;
+                boolean cave = t.biome == null && t.sea == null;
+                int from = cave ? minY + 6 : ground + (t.sea == null ? 1 : 3);
+                int to = cave ? -10 : from;
                 for (int y = from; y <= to; y += 2) {
-                    if (!air(world, x, y, z) || !air(world, x, y + 1, z)) continue;
+                    if (!open(world, x, y, z, t) || !open(world, x, y + 1, z, t)) continue;
                     int score = 0;
                     double sx = 0, sy = 0, sz = 0;
                     for (int dx = -8; dx <= 8; dx += 2) {
@@ -340,7 +358,8 @@ public final class ClientSelfTest {
         t.ready = true;
     }
 
-    private static boolean air(World world, int x, int y, int z) {
+    private static boolean open(World world, int x, int y, int z, Target t) {
+        if (t.sea != null) return world.getBlock(x, y, z) == Blocks.water;
         return world.getBlock(x, y, z)
             .getMaterial() == Material.air;
     }

@@ -12,12 +12,12 @@
   piso, minérios e cavernas). O Below Core é só core/API; o conteúdo abaixo de 0 é do VitaGenesis
   (`docs/BELOWCORE-HANDOFF.md`).
 - Depende do Below Core (API `com.akashiic.bellow.api`, versão ≥ 4) e usa os blocos do Et Futurum Requiem.
-  As cavernas de enxofre e gelo e as plantas de superfície precisam dos blocos do fork Et Futurum Chrono; sem eles
+  As cavernas de enxofre e gelo, as plantas de superfície e os oceanos precisam dos blocos do fork Et Futurum Chrono; sem eles
   ficam desligadas. Só servidor: não adiciona blocos, itens nem pacotes.
 - Regra de ouro: **nada em Y ≥ 0 é alterado num chunk que já existe** (o mundo acima de 0 já está pré-gerado). A
-  geração da camada escreve só pela API do Below Core, que só aceita `minY..-1`. A única exceção acima de 0 são as
-  plantas de superfície (`surface/SurfacePlants`, decisão do dono do projeto em 2026-12-23): só em chunks novos, com a marca
-  gravada no chunk, e desligáveis em `surface.plants`.
+  geração da camada escreve só pela API do Below Core, que só aceita `minY..-1`. A única exceção acima de 0 é o
+  pacote `surface` (plantas e oceanos; decisão do dono do projeto em 2026-12-23): só em chunks novos, com a marca
+  gravada no chunk (`NewChunks`), e desligável em `surface.plants` e `surface.oceans`.
 - Arquitetura e decisões em `docs/DESIGN.md`; uso em `README.md`.
 - Prioridade: qualidade técnica e segurança acima de velocidade; testar com evidência antes de afirmar.
 - Limitações do Below Core ou da API: pare e reporte ao usuário (ele corrige o Below Core); não contorne com
@@ -26,7 +26,7 @@
 ## Build e testes
 - Precisa de um checkout do Below Core compilado ao lado (`../BelowCore`, `./gradlew build` lá) ou
   `-Pbellow.dir=<caminho>`. O código compila contra o `-api.jar` do Below Core: só a API pública é visível.
-- `VERSION=0.1.0-beta.8 ./gradlew build` (não há tag git); `./gradlew test` roda os testes unitários.
+- `VERSION=0.1.0-beta.9 ./gradlew build` (não há tag git); `./gradlew test` roda os testes unitários.
 - `tools/selftest.sh [piso] ` (servidor dedicado, 3 fases: bootstrap → full → reload), por exemplo
   `tools/selftest.sh -64` e `tools/selftest.sh -128`. Com `-Petfuturum.jar=<jar -dev do Et Futurum Chrono>` testa
   também as cavernas de enxofre e gelo e as plantas.

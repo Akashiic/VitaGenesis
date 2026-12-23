@@ -279,6 +279,28 @@ seguintes sorteiam o mesmo que antes.
 As pale oaks e poplars são achadas pelo tronco na área que acabou de ser decorada. Um disco de areia do chunk seguinte
 pode trocar o chão embaixo de uma planta, como faz com as flores do próprio jogo; ela cai na próxima atualização.
 
+### 8.3 Oceanos
+
+`OceanLife` é outro `IWorldGenerator` (peso 110), com a mesma marca de chunk novo (`NewChunks`, `PopulatedArea`) e
+`Random` próprio. As features são portes da 26.4 (`coral_tree`, `coral_claw`, o cuboide do cogumelo, `block_column` da
+alga, `seagrass_*`, `sea_pickle`), com as contagens de cada bioma em `OceanClimate.Sea`. O ruído que conta alga e
+corais tem a mesma semente fixa da vanilla (2345).
+
+| escolha | motivo |
+|---|---|
+| tipo de oceano pelo ruído de temperatura da 1.18, com os limites do `OverworldBiomeBuilder` | a 1.7.10 só tem oceano e oceano profundo; o bioma não muda, então nada que dependa dele muda |
+| oceano congelado da 1.18 conta como frio | a água da 1.7.10 não congela ali, e a 1.18 não tem plantas nele |
+| oceano de outro mod com `HOT` é quente; bioma com `SNOWY` não recebe nada | respeita o bioma de quem o fez |
+| cascalho e terra do fundo só viram areia se houver algo sólido embaixo | areia cairia numa caverna |
+| alga nasce com o crescimento encerrado | na 26.4 a gerada cresce só mais 2 a 5 blocos; sem isso ela iria até a superfície |
+
+A água dentro dos corais é pedida ao `CompatWater.fillWater` do Chrono (por `MethodHandle`: o Chrono só é conhecido em
+tempo de execução). A luz dos pepinos-do-mar não se espalha durante a população, porque o `World` desiste quando falta
+um chunk em volta; o chunk ganha a marca `P`, e o `onLit` espalha a luz depois.
+
+O clima da terra continua o da 1.7.10, então um recife pode ficar perto de uma costa fria. Icebergs, ruínas,
+naufrágios e peixes não são gerados.
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o
@@ -321,7 +343,10 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
    - exige que os recursos típicos de C e D apareçam;
    - com o Et Futurum Chrono, faz o mesmo numa área de enxofre (G) e numa de gelo (H);
    - manda uma atualização de vizinho a cada bloco que pode cair ou se soltar e exige que nenhum se perca;
-   - procura as plantas de superfície em oito biomas e exige zero nos chunks que já existiam.
+   - procura as plantas de superfície em oito biomas e exige zero nos chunks que já existiam;
+   - gera chunks novos em volta de um oceano quente do bootstrap e exige que ele não mude; confere os nove tipos de
+     água, a luz dos pepinos-do-mar e, com um mod de água em blocos, a água nos corais; com `surface.oceans=false`,
+     exige zero.
 3. `reload`: uma JVM nova relê as quatro áreas e compara o checksum (blocos, metas, luz de bloco) e as marcas de luz.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |

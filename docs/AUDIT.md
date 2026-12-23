@@ -254,3 +254,23 @@ Below Core); o teste rodou com a opção em `false`.
 | o teste de cliente comparava a luz só com a do início; um cipó que crescia no meio reprovava | a célula só conta se também difere do servidor na hora da leitura |
 
 Não testado nesta rodada: o pack real no Crucible com o Et Futurum Chrono.
+
+## 12. Rodada 10 — oceanos (0.1.0-beta.9, 2026-12-23)
+
+Piso −64, blocos do Et Futurum Chrono `e3b4e68` (PR 10 de lá).
+
+| teste | resultado |
+|---|---|
+| oceano quente que já existia, com chunks novos gerados em volta | 0 blocos do mar nos 226 chunks sem a marca, 17 709 nos 135 novos; blocos em Y ≥ 0 iguais nos 121 chunks comparados |
+| `surface.oceans=false` | nada gerado num oceano quente |
+| nove tipos de água | 11 de 11 blocos gerados; 0 perdidos depois de uma atualização de vizinho (até 20 998 numa área) |
+| com o LiquidLogged 0.2.3 | PASS; 7 604 de 7 604 corais, leques e pepinos-do-mar com água dentro |
+| com o Neo States `71a57c5` | igual, menos uma reprovação: a água sobre 1 de 419 pepinos-do-mar ficou com luz 5 em vez de 6; a causa não foi apurada |
+| Et Futurum Requiem 2.6.59 | PASS; oceanos desligados por falta dos blocos |
+| cliente headless com o Neo States | recife, oceano morno e profundo: mesma luz que o servidor, até 19 de 5 733 blocos diferentes (tolerância de 1%) |
+| custo | 0,23 ms por chunk populado |
+
+Sem um mod de água em blocos, um pepino-do-mar com um coral em cima não brilha (10 de 419): o Chrono procura água acima
+dele.
+
+Não testado nesta rodada: piso −128, Crucible e o pack real.
