@@ -16,10 +16,12 @@ final class Springs {
 
     private Springs() {}
 
-    /** {@code validBlocks}: stone, granite, diorite, andesite, deepslate, tuff, calcite, dirt. */
+    /** {@code validBlocks}: stone, granite, diorite, andesite, deepslate, tuff, calcite, dirt, packed ice (26.4). */
     private static boolean valid(Level lv, int x, int y, int z) {
         Block b = lv.block(x, y, z);
-        return CaveBlocks.isBaseStone(b) || b == Blocks.dirt || b != null && b == CaveBlocks.calcite;
+        return CaveBlocks.isBaseStone(b) || b == Blocks.dirt
+            || b == Blocks.packed_ice
+            || b != null && b == CaveBlocks.calcite;
     }
 
     static void place(Level lv, int x, int y, int z, Block fluid) {

@@ -22,6 +22,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.WorldSettings;
 import net.minecraft.world.WorldType;
+import net.minecraft.world.biome.BiomeGenBase;
 
 import org.apache.commons.io.FileUtils;
 
@@ -31,14 +32,16 @@ import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.selftest.SelfTest;
+import com.akashiic.vitagenesis.surface.SurfacePlants;
 
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
- * Headless client verification ({@code tools/clienttest.sh}, under Xvfb): a new singleplayer world, then for a lush
- * area and a dripstone area the camera is put inside a cave (the spot with the most cave blocks in view). The client
+ * Headless client verification ({@code tools/clienttest.sh}, under Xvfb): a new singleplayer world, then for each kind
+ * of cave the camera is put inside one (the spot with the most cave blocks in view), and for the surface plants into a
+ * dark oak and a birch forest. The client
  * must hold the same blocks, block light and glow lichen faces as the server (light written by the light stage and
  * resent, tile entity data sent with the chunks); screenshots are taken with the natural light and with night vision.
  * Report: {@code run/client/vitagenesis-clienttest.txt}, screenshots in {@code run/client/screenshots/}.
@@ -56,6 +59,8 @@ public final class ClientSelfTest {
         final String name;
         final int kind;
         final Block[] markers;
+        /** For a target on the surface; null in a cave. */
+        final BiomeGenBase biome;
         volatile boolean requested;
         volatile boolean ready;
         volatile String failure;
@@ -67,8 +72,17 @@ public final class ClientSelfTest {
         int[] lichen;
 
         Target(String name, int kind, Block... markers) {
+            this(name, kind, null, markers);
+        }
+
+        Target(String name, BiomeGenBase biome, Block... markers) {
+            this(name, CaveBiomes.NORMAL, biome, markers);
+        }
+
+        private Target(String name, int kind, BiomeGenBase biome, Block... markers) {
             this.name = name;
             this.kind = kind;
+            this.biome = biome;
             this.markers = markers;
         }
 
@@ -156,6 +170,31 @@ public final class ClientSelfTest {
                                 CaveBlocks.dripstoneBlock,
                                 CaveBlocks.pointedDripstone));
                     }
+                    if (CaveBlocks.sulfurCaves) {
+                        this.targets.add(
+                            new Target(
+                                "sulfur",
+                                CaveBiomes.SULFUR,
+                                CaveBlocks.sulfurSpike,
+                                CaveBlocks.potentSulfur,
+                                CaveBlocks.sulfur));
+                    }
+                    if (CaveBlocks.iceCaves) {
+                        this.targets.add(
+                            new Target(
+                                "ice",
+                                CaveBiomes.ICE,
+                                CaveBlocks.icicle,
+                                CaveBlocks.brittleIce,
+                                CaveBlocks.iceCrystal));
+                    }
+                    Block[] plants = SurfacePlants.plants()
+                        .toArray(new Block[0]);
+                    if (plants.length > 0) {
+                        this.targets.add(new Target("roofed-forest", BiomeGenBase.roofedForest, plants));
+                        this.targets.add(new Target("birch-forest", BiomeGenBase.birchForest, plants));
+                        this.targets.add(new Target("desert", BiomeGenBase.desert, plants));
+                    }
                     this.check(!this.targets.isEmpty(), "lush or dripstone blocks registered by Et Futurum");
                     this.next(mc);
                 }
@@ -239,7 +278,8 @@ public final class ClientSelfTest {
 
     private void prepare(WorldServer world, EntityPlayerMP player, Target t) {
         player.removePotionEffect(Potion.nightVision.id);
-        int[] area = SelfTest.findArea(world, new CaveFeatures(world.getSeed()), t.kind);
+        int[] area = t.biome == null ? SelfTest.findArea(world, new CaveFeatures(world.getSeed()), t.kind)
+            : SelfTest.findBiome(world, t.biome);
         if (area == null) {
             t.failure = "no area found";
             return;
@@ -250,7 +290,10 @@ public final class ClientSelfTest {
         int z0 = (area[1] - 1) << 4;
         for (int x = x0; x < x0 + 48; x += 2) {
             for (int z = z0; z < z0 + 48; z += 2) {
-                for (int y = minY + 6; y <= -10; y += 2) {
+                int ground = world.getTopSolidOrLiquidBlock(x, z);
+                int from = t.biome == null ? minY + 6 : ground + 1;
+                int to = t.biome == null ? -10 : ground + 1;
+                for (int y = from; y <= to; y += 2) {
                     if (!air(world, x, y, z) || !air(world, x, y + 1, z)) continue;
                     int score = 0;
                     double sx = 0, sy = 0, sz = 0;
@@ -277,7 +320,7 @@ public final class ClientSelfTest {
             }
         }
         if (t.score == 0) {
-            t.failure = "no " + t.name + " cave block found around chunk " + area[0] + "," + area[1];
+            t.failure = "no " + t.name + " block found around chunk " + area[0] + "," + area[1];
             return;
         }
         this.snapshot(world, t);
@@ -286,7 +329,7 @@ public final class ClientSelfTest {
         player.playerNetServerHandler.setPlayerLocation(t.x + 0.5D, t.y, t.z + 0.5D, t.yaw, t.pitch);
         this.out.add(
             String.format(
-                "%s: camera at %d %d %d (chunk %d,%d), %d cave blocks in view",
+                "%s: camera at %d %d %d (chunk %d,%d), %d of its blocks in view",
                 t.name,
                 t.x,
                 t.y,
@@ -370,7 +413,8 @@ public final class ClientSelfTest {
             this.out.add(t.name + ": light cells that differ (" + matchNow + " match the server now): " + sample);
         for (int i = 0; i < n; i++) {
             if (blocks[i] != t.blocks[i]) blockDiff++;
-            else if (light[i] != t.light[i]) lightDiff++;
+            // a vine that grew in the meantime changes the light on both sides
+            else if (light[i] != t.light[i] && light[i] != now[i]) lightDiff++;
             if (t.light[i] > 0) lit++;
             if (t.lichen[i] >= 0) {
                 lichenCount++;

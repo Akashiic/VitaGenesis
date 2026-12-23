@@ -17,6 +17,7 @@ import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.XoroshiroRandom;
+import com.akashiic.vitagenesis.surface.SurfacePlants;
 import com.akashiic.vitagenesis.terrain.CaveNoise;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.akashiic.vitagenesis.terrain.SectionTerrain;
@@ -65,6 +66,7 @@ final class VitaGenerator implements IDeepGenerator {
             + " fade="
             + s.fade
             + Ores.describe()
+            + CaveFeatures.describe()
             + ExternalFeatures.describe();
     }
 
@@ -87,6 +89,7 @@ final class VitaGenerator implements IDeepGenerator {
     @Override
     public void generateTerrain(Chunk chunk, int minY, long seed, boolean retrogen) {
         long t = System.nanoTime();
+        if (!retrogen) SurfacePlants.markNew(chunk);
         // the layer itself, always: VitaGenesis is what the deep layer is made of
         DeepLayer.generate(chunk, minY, this.bedrock.computeIfAbsent(seed, DeepLayer::bedrockRandom));
         if (!CaveConfig.enabled || retrogen && !CaveConfig.retrogen) {
@@ -94,13 +97,11 @@ final class VitaGenerator implements IDeepGenerator {
             return;
         }
         CaveNoise noise = this.noises.computeIfAbsent(seed, CaveNoise::new);
-        DeepCaves.generate(
-            noise,
-            chunk.xPosition,
-            chunk.zPosition,
-            minY,
-            CaveConfig.settings(),
-            new SectionTerrain(chunk, minY));
+        DeepCaves.Settings settings = CaveConfig.settings();
+        SectionTerrain terrain = new SectionTerrain(chunk, minY);
+        DeepCaves.generate(noise, chunk.xPosition, chunk.zPosition, minY, settings, terrain);
+        this.features.computeIfAbsent(seed, CaveFeatures::new)
+            .paint(chunk, terrain, minY, settings);
         GenStats.add(GenStats.TERRAIN, System.nanoTime() - t);
     }
 

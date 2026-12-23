@@ -75,7 +75,8 @@ public final class SectionTerrain implements DeepCaves.Chunk {
         return (y - this.minY) << 8 | lz << 4 | lx;
     }
 
-    private void set(int lx, int y, int lz, Block block, int meta) {
+    /** Writes a block; the caller checked {@link #kind}. */
+    public void set(int lx, int y, int lz, Block block, int meta) {
         ExtendedBlockStorage ebs = this.section(y);
         ebs.func_150818_a(lx, y & 15, lz, block);
         ebs.setExtBlockMetadata(lx, y & 15, lz, meta);

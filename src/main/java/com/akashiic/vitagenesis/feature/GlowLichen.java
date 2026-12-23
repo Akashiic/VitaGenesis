@@ -73,7 +73,7 @@ final class GlowLichen {
                     faces |= 1 << other;
                 }
             }
-            if (lv.set(x, y, z, CaveBlocks.glowLichen, d)) Level.setTileInt(lv.tile(x, y, z), "State", faces);
+            if (lv.set(x, y, z, CaveBlocks.glowLichen, d)) TileData.setInt(lv.tile(x, y, z), "State", faces);
             return true;
         }
         return false;

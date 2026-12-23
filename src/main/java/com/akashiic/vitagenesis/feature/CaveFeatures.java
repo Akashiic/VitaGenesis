@@ -18,28 +18,43 @@ import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.Noises;
 import com.akashiic.vitagenesis.noise.NormalNoise;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
+import com.akashiic.vitagenesis.terrain.SectionTerrain;
 
 /**
- * Decoration stage of one chunk: the 1.18 cave features in the order of their generation steps (local modifications,
- * underground structures, ores, underground decoration, fluid springs, vegetal decoration), each with its 1.18
- * placement (count, in square, height range, environment scan, random offset, biome filter). Origins are in the centre
- * chunk; Below Core lets the writes reach the 8 neighbours. Heights above the caves' ceiling are drawn as in 1.18 and
- * dropped (that part of the world belongs to the 1.7.10 generators), and counts over {@code uniform(bottom, top)} are
- * scaled for floors other than -64 so the density per block is the 1.18 one.
+ * Decoration stage of one chunk: the 1.18 cave features, and those of the 26.4 sulfur and ice caves, in the order of
+ * their generation steps (local modifications, underground structures, ores, underground decoration, fluid springs,
+ * vegetal decoration), each with the placement of its version (count, in square, height range, environment scan, random
+ * offset, biome filter). Origins are in the centre chunk; Below Core lets the writes reach the 8 neighbours. Heights
+ * above the caves' ceiling are drawn as in 1.18 and dropped (that part of the world belongs to the 1.7.10 generators),
+ * and counts over {@code uniform(bottom, top)} are scaled for floors other than -64 so the density per block is the
+ * 1.18 one.
  * <p>
  * Each feature draws from its own random, seeded from the world seed, the chunk and the feature, so the result does not
  * depend on the order chunks are decorated in. One instance per world seed; main thread only.
  */
 public final class CaveFeatures {
 
+    // random salts of the features of 26.4; those of 1.18 are 0..13 below
+    private static final int SALT_SULFUR_POOL = 14;
+    private static final int SALT_SULFUR_CLUSTER = 15;
+    private static final int SALT_SULFUR_SPIKE = 16;
+    private static final int SALT_LARGE_ICICLE = 17;
+    private static final int SALT_SNOW = 18;
+    private static final int SALT_ICE_CRYSTAL = 19;
+    private static final int SALT_ICICLE_CLUSTER = 20;
+    private static final int SALT_CREVASSE = 21;
+    private static final int SALT_SPORE_BLOSSOM = 22;
+
     private final long seed;
     private final CaveBiomes biomes;
+    private final CaveBands bands;
     private final NormalNoise geodeNoise;
 
     public CaveFeatures(long seed) {
         this.seed = seed;
         Noises noises = new Noises(seed);
         this.biomes = new CaveBiomes(noises);
+        this.bands = new CaveBands(noises);
         this.geodeNoise = noises.create(Noises.GEODE);
     }
 
@@ -47,13 +62,36 @@ public final class CaveFeatures {
     public int caveBiome(net.minecraft.world.World world, int x, int z) {
         BiomeGenBase biome = world.getWorldChunkManager()
             .getBiomeGenAt(x, z);
-        return this.biomes.at(
-            x,
-            z,
-            biome == null ? 0.5F : biome.rainfall,
-            FeatureConfig.lushRainfallWeight,
-            FeatureConfig.lushHumidity,
-            FeatureConfig.dripstoneContinentalness);
+        return this.biomes.at(x, z, biome, CaveBiomes.Selection.configured());
+    }
+
+    /** For {@code version()}: what the features of the cave biomes of 26.4 add; empty without their blocks. */
+    public static String describe() {
+        return CaveBiomes.describe() + (dripleaves() ? " dripleaves" : "") + (sporeBlossoms() ? " sporeBlossoms" : "");
+    }
+
+    private static boolean dripleaves() {
+        return FeatureConfig.lushCaves && CaveBlocks.lush && FeatureConfig.lushPlants && CaveBlocks.dripleaf;
+    }
+
+    private static boolean sporeBlossoms() {
+        return FeatureConfig.lushCaves && CaveBlocks.lush
+            && FeatureConfig.lushPlants
+            && CaveBlocks.sporeBlossom != null;
+    }
+
+    /** End of the terrain stage of a chunk: the rock of the sulfur and ice caves. Touches this chunk only. */
+    public void paint(Chunk chunk, SectionTerrain terrain, int minY, DeepCaves.Settings settings) {
+        CaveBiomes.Selection selection = CaveBiomes.Selection.configured();
+        if (!selection.ice && !selection.sulfur) return;
+        for (int i = 0; i < 256; i++) {
+            int x = (chunk.xPosition << 4) + (i & 15);
+            int z = (chunk.zPosition << 4) + (i >> 4);
+            BiomeGenBase biome = chunk.getBiomeGenForWorldCoords(i & 15, i >> 4, chunk.worldObj.getWorldChunkManager());
+            int cave = this.biomes.at(x, z, biome, selection);
+            if (cave == CaveBiomes.ICE || cave == CaveBiomes.SULFUR)
+                this.bands.paint(terrain, cave, x, z, minY, settings.ceiling());
+        }
     }
 
     /** Biomes of the 3x3 region, computed on demand. */
@@ -63,6 +101,7 @@ public final class CaveFeatures {
         private final int originX;
         private final int originZ;
         private final byte[] cache = new byte[48 * 48];
+        final CaveBiomes.Selection selection = CaveBiomes.Selection.configured();
 
         BiomeMap(IDeepRegion region) {
             this.region = region;
@@ -84,16 +123,14 @@ public final class CaveFeatures {
                         z & 15,
                         this.region.world()
                             .getWorldChunkManager());
-                float rainfall = biome == null ? 0.5F : biome.rainfall;
-                this.cache[k] = (byte) CaveFeatures.this.biomes.at(
-                    x,
-                    z,
-                    rainfall,
-                    FeatureConfig.lushRainfallWeight,
-                    FeatureConfig.lushHumidity,
-                    FeatureConfig.dripstoneContinentalness);
+                this.cache[k] = (byte) CaveFeatures.this.biomes.at(x, z, biome, this.selection);
             }
             return this.cache[k];
+        }
+
+        /** Without the ice caves (their blocks are missing) this answers at once: no noise is sampled. */
+        boolean ice(int x, int z) {
+            return this.selection.ice && this.at(x, z) == CaveBiomes.ICE;
         }
     }
 
@@ -124,7 +161,18 @@ public final class CaveFeatures {
             @Override
             public String caveBiome(int x, int z) {
                 int b = biomes.at(x, z);
-                return b == CaveBiomes.LUSH ? CAVE_LUSH : b == CaveBiomes.DRIPSTONE ? CAVE_DRIPSTONE : CAVE_NORMAL;
+                switch (b) {
+                    case CaveBiomes.LUSH:
+                        return CAVE_LUSH;
+                    case CaveBiomes.DRIPSTONE:
+                        return CAVE_DRIPSTONE;
+                    case CaveBiomes.ICE:
+                        return CAVE_ICE;
+                    case CaveBiomes.SULFUR:
+                        return CAVE_SULFUR;
+                    default:
+                        return CAVE_NORMAL;
+                }
             }
         };
     }
@@ -157,7 +205,12 @@ public final class CaveFeatures {
         IDeepContext context = context(biomes, lv.ceiling);
         LongFunction<Random> external = salt -> this.random(cx, cz, salt);
 
-        // LOCAL_MODIFICATIONS: amethyst geode, large dripstone
+        // LAKES: the pools of sulfur caves
+        boolean sulfur = biomes.selection.sulfur;
+        boolean ice = biomes.selection.ice;
+        if (sulfur) this.sulfurPools(lv, biomes, cx, cz);
+
+        // LOCAL_MODIFICATIONS: amethyst geode, large dripstone, large icicles
         if (FeatureConfig.geodes && CaveBlocks.geodes) {
             Random r = this.random(cx, cz, 0);
             if (r.nextFloat() < 1.0F / 24.0F) {
@@ -170,6 +223,7 @@ public final class CaveFeatures {
             }
         }
         boolean dripstone = FeatureConfig.dripstoneCaves && CaveBlocks.dripstone;
+        Speleothem dripstones = dripstone ? Speleothem.dripstone() : null;
         if (dripstone) {
             Random r = this.random(cx, cz, 1);
             int count = Placement.scaledCount(r, Placement.uniform(r, 10, 48), minY, top);
@@ -177,7 +231,18 @@ public final class CaveFeatures {
                 int x = bx + r.nextInt(16);
                 int z = bz + r.nextInt(16);
                 int y = Placement.uniform(r, minY, top);
-                if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.DRIPSTONE) Dripstone.large(lv, r, x, y, z);
+                if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.DRIPSTONE) dripstones.large(lv, r, x, y, z);
+            }
+        }
+        if (ice) {
+            Speleothem icicles = Speleothem.largeIcicle();
+            Random r = this.random(cx, cz, SALT_LARGE_ICICLE);
+            int count = Placement.scaledCount(r, Placement.uniform(r, 48, 64), minY, top);
+            for (int i = 0; i < count; i++) {
+                int x = bx + r.nextInt(16);
+                int z = bz + r.nextInt(16);
+                int y = Placement.uniform(r, minY, top);
+                if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.ICE) icicles.large(lv, r, x, y, z);
             }
         }
 
@@ -197,7 +262,7 @@ public final class CaveFeatures {
         ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, region, context, external);
 
         // UNDERGROUND_ORES: the ores of the layer (1.18 list and modded), underwater magma, ore_clay
-        Ores.place(region, salt -> this.random(cx, cz, salt));
+        Ores.place(region, salt -> this.random(cx, cz, salt), biomes::ice);
         if (FeatureConfig.underwaterMagma && CaveBlocks.magma != null) {
             Random r = this.random(cx, cz, 3);
             int count = Placement.scaledCount(r, Placement.uniform(r, 44, 52), minY, top);
@@ -205,7 +270,7 @@ public final class CaveFeatures {
                 int x = bx + r.nextInt(16);
                 int z = bz + r.nextInt(16);
                 int y = Placement.uniform(r, minY, top);
-                if (y <= lv.ceiling) UnderwaterMagma.place(lv, r, x, y, z);
+                if (y <= lv.ceiling && !biomes.ice(x, z)) UnderwaterMagma.place(lv, r, x, y, z);
             }
         }
 
@@ -223,7 +288,7 @@ public final class CaveFeatures {
 
         ExternalFeatures.run(Step.UNDERGROUND_ORES, region, context, external);
 
-        // UNDERGROUND_DECORATION: glow lichen, dripstone clusters, pointed dripstone
+        // UNDERGROUND_DECORATION: glow lichen, dripstone clusters, pointed dripstone, sulfur spikes, ice caves
         if (FeatureConfig.glowLichen && CaveBlocks.glowLichen != null) {
             Random r = this.random(cx, cz, 4);
             int count = Placement.scaledCount(r, Placement.uniform(r, 104, 157), minY, top);
@@ -231,7 +296,7 @@ public final class CaveFeatures {
                 int y = Placement.uniform(r, minY, top);
                 int x = bx + r.nextInt(16);
                 int z = bz + r.nextInt(16);
-                if (y <= lv.ceiling) GlowLichen.place(lv, r, x, y, z);
+                if (y <= lv.ceiling && !biomes.ice(x, z)) GlowLichen.place(lv, r, x, y, z);
             }
         }
         if (dripstone) {
@@ -241,27 +306,25 @@ public final class CaveFeatures {
                 int x = bx + r.nextInt(16);
                 int z = bz + r.nextInt(16);
                 int y = Placement.uniform(r, minY, top);
-                if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.DRIPSTONE) Dripstone.cluster(lv, r, x, y, z);
+                if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.DRIPSTONE)
+                    dripstones.dripstoneCluster(lv, r, x, y, z);
             }
             r = this.random(cx, cz, 6);
-            count = Placement.scaledCount(r, Placement.uniform(r, 192, 256), minY, top);
-            for (int i = 0; i < count; i++) {
-                int x0 = bx + r.nextInt(16);
-                int z0 = bz + r.nextInt(16);
-                int y0 = Placement.uniform(r, minY, top);
-                int n = Placement.uniform(r, 1, 5);
-                for (int k = 0; k < n; k++) {
-                    int x = x0 + Placement.clampedNormalInt(r, 0.0F, 3.0F, -10, 10);
-                    int y = y0 + Placement.clampedNormalInt(r, 0.0F, 0.6F, -2, 2);
-                    int z = z0 + Placement.clampedNormalInt(r, 0.0F, 3.0F, -10, 10);
-                    if (y > lv.ceiling || y <= minY || biomes.at(x, z) != CaveBiomes.DRIPSTONE) continue;
-                    boolean down = r.nextInt(2) == 0;
-                    int hit = Placement.scan(lv, x, y, z, down ? -1 : 1, lv::solid, lv::air, 12);
-                    if (hit == Integer.MIN_VALUE) continue;
-                    Dripstone.pointed(lv, r, x, hit + (down ? 1 : -1), z);
-                }
-            }
+            pointed(lv, biomes, r, cx, cz, dripstones, CaveBiomes.DRIPSTONE);
         }
+        if (sulfur) {
+            Speleothem spikes = Speleothem.sulfur();
+            Random r = this.random(cx, cz, SALT_SULFUR_CLUSTER);
+            int count = Placement.scaledCount(r, Placement.uniform(r, 48, 96), minY, top);
+            for (int i = 0; i < count; i++) {
+                int x = bx + r.nextInt(16);
+                int z = bz + r.nextInt(16);
+                int y = Placement.uniform(r, minY, top);
+                if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.SULFUR) spikes.sulfurCluster(lv, r, x, y, z);
+            }
+            pointed(lv, biomes, this.random(cx, cz, SALT_SULFUR_SPIKE), cx, cz, spikes, CaveBiomes.SULFUR);
+        }
+        if (ice) this.iceCave(lv, biomes, cx, cz);
 
         ExternalFeatures.run(Step.UNDERGROUND_DECORATION, region, context, external);
 
@@ -290,6 +353,102 @@ public final class CaveFeatures {
         ExternalFeatures.run(Step.VEGETAL_DECORATION, region, context, external);
     }
 
+    /** {@code pointed_dripstone} and {@code sulfur_spike}: groups of 1..5 on floors and ceilings. */
+    private static void pointed(Level lv, BiomeMap biomes, Random r, int cx, int cz, Speleothem kind, int biome) {
+        int top = Placement.MAX_TERRAIN_HEIGHT;
+        int count = Placement.scaledCount(r, Placement.uniform(r, 192, 256), lv.minY, top);
+        for (int i = 0; i < count; i++) {
+            int x0 = (cx << 4) + r.nextInt(16);
+            int z0 = (cz << 4) + r.nextInt(16);
+            int y0 = Placement.uniform(r, lv.minY, top);
+            int n = Placement.uniform(r, 1, 5);
+            for (int k = 0; k < n; k++) {
+                int x = x0 + Placement.clampedNormalInt(r, 0.0F, 3.0F, -10, 10);
+                int y = y0 + Placement.clampedNormalInt(r, 0.0F, 0.6F, -2, 2);
+                int z = z0 + Placement.clampedNormalInt(r, 0.0F, 3.0F, -10, 10);
+                if (y > lv.ceiling || y <= lv.minY || biomes.at(x, z) != biome) continue;
+                boolean down = r.nextInt(2) == 0;
+                int hit = Placement.scan(lv, x, y, z, down ? -1 : 1, lv::solid, lv::air, 12);
+                if (hit == Integer.MIN_VALUE) continue;
+                kind.pointed(lv, r, x, hit + (down ? 1 : -1), z);
+            }
+        }
+    }
+
+    /** {@code sulfur_pool}: from a solid block up to the next air, where the ground is sulfur. */
+    private void sulfurPools(Level lv, BiomeMap biomes, int cx, int cz) {
+        Random r = this.random(cx, cz, SALT_SULFUR_POOL);
+        int top = Placement.MAX_TERRAIN_HEIGHT;
+        int count = Placement.scaledCount(r, 256, lv.minY, top);
+        for (int i = 0; i < count; i++) {
+            int x = (cx << 4) + r.nextInt(16);
+            int z = (cz << 4) + r.nextInt(16);
+            int y = Placement.uniform(r, lv.minY, top);
+            if (y > lv.ceiling || !lv.solid(x, y, z) || biomes.at(x, z) != CaveBiomes.SULFUR) continue;
+            int hit = Placement.scan(lv, x, y, z, 1, lv::air, (a, b, c) -> b <= lv.ceiling, 32);
+            if (hit != Integer.MIN_VALUE && lv.block(x, hit - 1, z) == CaveBlocks.sulfur)
+                SulfurPool.place(lv, r, x, hit - 1, z);
+        }
+    }
+
+    /** {@code snow_layers}, {@code ice_crystals}, {@code icicle_cluster} and {@code ice_crevasse}, in this order. */
+    private void iceCave(Level lv, BiomeMap biomes, int cx, int cz) {
+        int bx = cx << 4;
+        int bz = cz << 4;
+        int top = Placement.MAX_TERRAIN_HEIGHT;
+        Random r = this.random(cx, cz, SALT_SNOW);
+        int count = Placement.scaledCount(r, Placement.uniform(r, 16, 24), lv.minY, top);
+        for (int i = 0; i < count; i++) {
+            int x0 = bx + r.nextInt(16);
+            int z0 = bz + r.nextInt(16);
+            int y = Placement.uniform(r, lv.minY, top);
+            if (y > lv.ceiling) continue;
+            for (int k = 0; k < 32; k++) {
+                int x = x0 + Placement.triangle(r, 4);
+                int z = z0 + Placement.triangle(r, 4);
+                if (biomes.at(x, z) != CaveBiomes.ICE) continue;
+                int hit = Placement.scan(lv, x, y, z, -1, lv::solid, lv::air, 32);
+                if (hit != Integer.MIN_VALUE) IceCaves.snow(lv, x, hit + 1, z);
+            }
+        }
+        r = this.random(cx, cz, SALT_ICE_CRYSTAL);
+        count = Placement.scaledCount(r, Placement.uniform(r, 48, 64), lv.minY, top);
+        for (int i = 0; i < count; i++) {
+            int x0 = bx + r.nextInt(16);
+            int z0 = bz + r.nextInt(16);
+            int y = Placement.uniform(r, lv.minY, top);
+            if (y > lv.ceiling) continue;
+            for (int k = 0; k < 2; k++) {
+                int x = x0 + Placement.triangle(r, 2);
+                int z = z0 + Placement.triangle(r, 2);
+                if (biomes.at(x, z) != CaveBiomes.ICE) continue;
+                int hit = Placement
+                    .scan(lv, x, y, z, -1, (a, b, c) -> lv.block(a, b, c) == Blocks.packed_ice, lv::air, 32);
+                if (hit != Integer.MIN_VALUE) IceCaves.crystal(lv, x, hit + 1, z);
+            }
+        }
+        Speleothem icicle = Speleothem.icicle();
+        r = this.random(cx, cz, SALT_ICICLE_CLUSTER);
+        count = Placement.scaledCount(r, Placement.uniform(r, 24, 64), lv.minY, top);
+        for (int i = 0; i < count; i++) {
+            int x = bx + r.nextInt(16);
+            int z = bz + r.nextInt(16);
+            int y = Placement.uniform(r, lv.minY, top);
+            if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.ICE) icicle.icicleCluster(lv, r, x, y, z);
+        }
+        r = this.random(cx, cz, SALT_CREVASSE);
+        // uniform(above_bottom 24, below_top 64): 296 heights at the 1.18 floor
+        count = Placement.scaledCount(r, 16, lv.minY, 231);
+        for (int i = 0; i < count; i++) {
+            int x = bx + r.nextInt(16);
+            int z = bz + r.nextInt(16);
+            int y = Placement.uniform(r, lv.minY + 24, 255);
+            if (y > lv.ceiling || biomes.at(x, z) != CaveBiomes.ICE) continue;
+            int hit = Placement.scan(lv, x, y, z, -1, (a, b, c) -> IceCaves.carvable(lv, a, b, c), lv::air, 8);
+            if (hit != Integer.MIN_VALUE) IceCaves.crevasse(lv, r, x, hit, z);
+        }
+    }
+
     private void lush(Level lv, BiomeMap biomes, int cx, int cz, int bx, int bz, int minY, int top) {
         // lush_caves_ceiling_vegetation: scan up to a solid ceiling, then one below it
         Random r = this.random(cx, cz, 8);
@@ -315,6 +474,7 @@ public final class CaveFeatures {
             if (hit != Integer.MIN_VALUE && biomes.at(x, z) == CaveBiomes.LUSH)
                 LushCaves.caveVinesColumn(lv, r, x, hit - 1, z);
         }
+        boolean dripleaves = dripleaves();
         // lush_caves_clay: scan down to a solid floor, then one above it
         r = this.random(cx, cz, 10);
         count = Placement.scaledCount(r, 62, minY, top);
@@ -324,7 +484,8 @@ public final class CaveFeatures {
             int y = Placement.uniform(r, minY, top);
             if (y > lv.ceiling) continue;
             int hit = Placement.scan(lv, x, y, z, -1, lv::solid, lv::air, 12);
-            if (hit != Integer.MIN_VALUE && biomes.at(x, z) == CaveBiomes.LUSH) LushCaves.clay(lv, r, x, hit + 1, z);
+            if (hit != Integer.MIN_VALUE && biomes.at(x, z) == CaveBiomes.LUSH)
+                LushCaves.clay(lv, r, x, hit + 1, z, dripleaves);
         }
         // lush_caves_vegetation
         r = this.random(cx, cz, 11);
@@ -346,6 +507,20 @@ public final class CaveFeatures {
             int z = bz + r.nextInt(16);
             int y = Placement.uniform(r, minY, top);
             if (y <= lv.ceiling && biomes.at(x, z) == CaveBiomes.LUSH) LushCaves.vines(lv, r, x, y, z);
+        }
+        // spore_blossom: scan up to a solid ceiling, then one below it
+        if (!sporeBlossoms()) return;
+        r = this.random(cx, cz, SALT_SPORE_BLOSSOM);
+        count = Placement.scaledCount(r, 25, minY, top);
+        for (int i = 0; i < count; i++) {
+            int x = bx + r.nextInt(16);
+            int z = bz + r.nextInt(16);
+            int y = Placement.uniform(r, minY, top);
+            if (y > lv.ceiling) continue;
+            int hit = Placement.scan(lv, x, y, z, 1, lv::solid, lv::air, 12);
+            if (hit != Integer.MIN_VALUE && biomes.at(x, z) == CaveBiomes.LUSH) {
+                LushCaves.sporeBlossom(lv, x, hit - 1, z);
+            }
         }
     }
 }

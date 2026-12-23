@@ -21,6 +21,11 @@ final class Placement {
         return r.nextFloat() * (max - min) + min;
     }
 
+    /** {@code TrapezoidInt.of(-max, max, 0)}. */
+    static int triangle(Random r, int max) {
+        return r.nextInt(max + 1) + r.nextInt(max + 1) - max;
+    }
+
     /** {@code WeightedListInt} of {@code UniformInt}s: rows of {@code {min, max, weight}}. */
     static int weightedUniform(Random r, int[][] rows) {
         int total = 0;
