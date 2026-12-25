@@ -4,9 +4,12 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
+import net.minecraft.block.Block;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
@@ -28,6 +31,9 @@ public final class Structures {
     private static BlockWriter writer;
     private static final Map<Integer, DeepStructures> DEEP = new HashMap<>();
     private static final Map<Integer, SurfaceStructures> SURFACE = new HashMap<>();
+
+    /** Dimensions whose generator of villages leaves places to the new ones. */
+    private static final Set<Integer> SHARED_VILLAGES = new HashSet<>();
 
     private Structures() {}
 
@@ -64,6 +70,7 @@ public final class Structures {
     public static void close() {
         DEEP.clear();
         SURFACE.clear();
+        SHARED_VILLAGES.clear();
         writer = null;
         if (data == null) return;
         try {
@@ -96,9 +103,27 @@ public final class Structures {
             case BASTION:
                 return StructureConfig.bastions && CaveBlocks.blackstone != null
                     && BlockWriter.entityName("piglin_brute") != null;
+            case VILLAGE:
+                return StructureConfig.villages && exists("bell") && exists("barrel") && exists("composter");
+            case TRAIL_RUINS:
+                return StructureConfig.trailRuins && exists("packed_mud") && exists("suspicious_gravel");
+            case ABANDONED_CAMP:
+                return StructureConfig.abandonedCamps && exists("campfire") && exists("barrel");
+            case OCEAN_RUIN:
+                return StructureConfig.oceanRuins && BlockWriter.entityName("drowned") != null;
+            case IGLOO:
+                return StructureConfig.igloos;
+            case BURIED_TREASURE:
+                return StructureConfig.buriedTreasures;
+            case NETHER_FOSSIL:
+                return StructureConfig.netherFossils && exists("bone");
             default:
                 return false;
         }
+    }
+
+    private static boolean exists(String block) {
+        return Block.blockRegistry.containsKey("etfuturum:" + block);
     }
 
     /** For {@code version()} of the deep generator. */
@@ -133,8 +158,17 @@ public final class Structures {
             if (contains(StructureConfig.surfaceDimensions, dimension)) {
                 kinds.add(StructureKind.MANSION);
                 kinds.add(StructureKind.PILLAGER_OUTPOST);
+                kinds.add(StructureKind.VILLAGE);
+                kinds.add(StructureKind.TRAIL_RUINS);
+                kinds.add(StructureKind.ABANDONED_CAMP);
+                kinds.add(StructureKind.OCEAN_RUIN);
+                kinds.add(StructureKind.IGLOO);
+                kinds.add(StructureKind.BURIED_TREASURE);
             }
-            if (contains(StructureConfig.netherDimensions, dimension)) kinds.add(StructureKind.BASTION);
+            if (contains(StructureConfig.netherDimensions, dimension)) {
+                kinds.add(StructureKind.BASTION);
+                kinds.add(StructureKind.NETHER_FOSSIL);
+            }
             SURFACE.put(
                 dimension,
                 kinds.isEmpty() ? null
@@ -153,6 +187,20 @@ public final class Structures {
         if (chunk.isTerrainPopulated || ((IDeepChunk) chunk).bellow$isFromDisk()) return;
         SurfaceStructures surface = surface(chunk.worldObj);
         if (surface != null) surface.generate(chunk);
+    }
+
+    static void sharesVillages(World world) {
+        SHARED_VILLAGES.add(world.provider.dimensionId);
+    }
+
+    static boolean villagesShared(World world) {
+        return SHARED_VILLAGES.contains(world.provider.dimensionId);
+    }
+
+    /** Whether a village place of 1.7.10 belongs to a village of the current version. */
+    static boolean newVillage(World world, int chunkX, int chunkZ) {
+        SurfaceStructures surface = surface(world);
+        return surface != null && surface.newVillage(chunkX, chunkZ);
     }
 
     /** Whether a structure above 0 reaches into an area. */

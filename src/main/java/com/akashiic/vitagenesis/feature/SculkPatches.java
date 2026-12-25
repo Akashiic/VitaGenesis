@@ -62,7 +62,7 @@ public final class SculkPatches {
         @Override
         public void vein(int x, int y, int z, int faces) {
             if (faces == 0) {
-                if (this.lv.writable(x, y, z)) this.lv.region.setBlock(x, y, z, Blocks.air, 0);
+                this.lv.clear(x, y, z);
                 return;
             }
             boolean there = this.lv.block(x, y, z) == CaveBlocks.sculkVein;
@@ -89,7 +89,7 @@ public final class SculkPatches {
     private static boolean patch(Level lv, Random r, int x, int y, int z) {
         if (!SculkSpread.patch(new Area(lv), r, x, y, z)) return false;
         if (r.nextFloat() < CATALYST_CHANCE && lv.sturdy(x, y - 1, z, ForgeDirection.UP)) {
-            if (lv.block(x, y, z) == CaveBlocks.sculkVein) lv.region.setBlock(x, y, z, Blocks.air, 0);
+            if (lv.block(x, y, z) == CaveBlocks.sculkVein) lv.clear(x, y, z);
             if (lv.air(x, y, z)) lv.set(x, y, z, CaveBlocks.sculkCatalyst, 0);
         }
         return true;

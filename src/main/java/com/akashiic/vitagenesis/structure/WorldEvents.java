@@ -6,7 +6,9 @@ import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.terraingen.InitMapGenEvent;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent.Populate.EventType;
 import net.minecraftforge.event.world.ChunkEvent;
@@ -45,6 +47,16 @@ public final class WorldEvents {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void chunkLoaded(ChunkEvent.Load event) {
         if (!event.world.isRemote) Structures.loaded(event.getChunk());
+    }
+
+    /**
+     * The generator of the villages of 1.7.10 leaves places to those of the current version. That of another mod is not
+     * replaced, and its worlds get no new villages.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void villages(InitMapGenEvent event) {
+        if (event.type == InitMapGenEvent.EventType.VILLAGE && event.newGen.getClass() == MapGenVillage.class)
+            event.newGen = new SharedVillages();
     }
 
     /** No lakes in structures. */

@@ -325,7 +325,7 @@ final class Loot {
     }
 
     /** Potions, splash and lingering ones and tipped arrows have the same metadata. */
-    private static void potion(ItemStack stack, String name) {
+    static void potion(ItemStack stack, String name) {
         int splash = stack.getItem() == Items.potionitem && (stack.getItemDamage() & SPLASH) != 0 ? SPLASH : DRINKABLE;
         for (int i = 1; i < NUMBERED.length; i++) if (NUMBERED[i].equals(name)) {
             stack.setItemDamage(splash | i << NUMBER_SHIFT);

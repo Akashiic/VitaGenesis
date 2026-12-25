@@ -49,8 +49,8 @@ final class LegacyBlocks {
             "sandstone", "soul_sand", "sticky_piston", "piston", "stone", "stone_button", "stone_pressure_plate", "tnt",
             "torch", "trapped_chest", "tripwire", "tripwire_hook", "vine", "water", "wheat", "clay", "bedrock",
             "sandstone_stairs", "quartz_stairs", "brick_stairs", "stone_brick_stairs", "nether_brick_stairs",
-            "birch_stairs", "dark_oak_stairs", "spruce_stairs", "acacia_stairs", "jungle_stairs", "oak_stairs" })
-            add(same, MC + same);
+            "coal_block", "coal_ore", "iron_ore", "brewing_stand", "carrots", "potatoes", "cocoa", "birch_stairs",
+            "dark_oak_stairs", "spruce_stairs", "acacia_stairs", "jungle_stairs", "oak_stairs" }) add(same, MC + same);
         add("stone_bricks", MC + "stonebrick");
         add("mossy_stone_bricks", MC + "stonebrick@1");
         add("cracked_stone_bricks", MC + "stonebrick@2");
@@ -62,7 +62,9 @@ final class LegacyBlocks {
         add("grass_block", MC + "grass");
         add("podzol", MC + "dirt@2");
         add("coarse_dirt", EF + "coarse_dirt", MC + "dirt@1");
-        add("infested_cobblestone", MC + "monster_egg@1");
+        String[] infested = { "stone", "cobblestone", "stone_bricks", "mossy_stone_bricks", "cracked_stone_bricks",
+            "chiseled_stone_bricks" };
+        for (int i = 0; i < infested.length; i++) add("infested_" + infested[i], MC + "monster_egg@" + i);
         add("lily_pad", MC + "waterlily");
         add("melon", MC + "melon_block");
         add("cobweb", MC + "web");
@@ -96,6 +98,25 @@ final class LegacyBlocks {
         add("attached_melon_stem", MC + "melon_stem@7");
         add("attached_pumpkin_stem", MC + "pumpkin_stem@7");
 
+        add("oak_wall_sign", MC + "wall_sign");
+        add("spruce_wall_sign", EF + "wall_sign_spruce", MC + "wall_sign");
+        add("jack_o_lantern", MC + "lit_pumpkin");
+        add("melon_stem", MC + "melon_stem");
+        add("pumpkin_stem", MC + "pumpkin_stem");
+        add("beetroots", EF + "beetroots", MC + "wheat");
+        add("smoker", EF + "smoker", MC + "furnace");
+        add("red_sand", MC + "sand@1");
+        add("terracotta", MC + "hardened_clay");
+        add("sugar_cane", MC + "reeds");
+        add("dirt_path", EF + "grass_path", MC + "dirt@1");
+        add("short_grass", MC + "tallgrass@1");
+        add("fern", MC + "tallgrass@2");
+        String[] tall = { "sunflower", "lilac", "tall_grass", "large_fern", "rose_bush", "peony" };
+        for (int i = 0; i < tall.length; i++) add(tall[i], MC + "double_plant@" + i);
+        add("brown_mushroom_block", MC + "brown_mushroom_block");
+        add("red_mushroom_block", MC + "red_mushroom_block");
+        add("mushroom_stem", MC + "brown_mushroom_block");
+
         String[] woods = { "oak", "spruce", "birch", "jungle", "acacia", "dark_oak" };
         for (int i = 0; i < woods.length; i++) {
             add(woods[i] + "_planks", MC + "planks@" + i);
@@ -103,17 +124,47 @@ final class LegacyBlocks {
             add(woods[i] + "_log", MC + (i < 4 ? "log@" + i : "log2@" + (i - 4)));
             add(woods[i] + "_leaves", MC + (i < 4 ? "leaves@" + i : "leaves2@" + (i - 4)));
             if (i == 0) continue;
-            for (String part : new String[] { "door", "fence", "fence_gate", "trapdoor", "button" }) {
-                String oak = part.equals("door") ? "wooden_door" : part.equals("button") ? "wooden_button" : part;
+            for (String part : new String[] { "door", "fence", "fence_gate", "trapdoor", "button", "pressure_plate" }) {
+                String oak = part.equals("door") ? "wooden_door"
+                    : part.equals("button") || part.equals("pressure_plate") ? "wooden_" + part : part;
                 add(woods[i] + "_" + part, EF + part + "_" + woods[i], MC + oak);
             }
         }
+        String[] newWoods = { "crimson", "warped", "mangrove", "cherry", "bamboo", "pale_oak", "poplar" };
+        for (int i = 0; i < newWoods.length; i++) {
+            add(newWoods[i] + "_planks", EF + "wood_planks@" + i, MC + "planks");
+            add(newWoods[i] + "_fence", EF + "wood_fence@" + i, MC + "fence");
+        }
+        String[] strippedWoods = { "oak", "spruce", "birch", "jungle" };
+        for (int i = 0; i < strippedWoods.length; i++) {
+            add("stripped_" + strippedWoods[i] + "_log", EF + "log_stripped@" + i, MC + "log@" + i);
+            add("stripped_" + strippedWoods[i] + "_wood", EF + "wood_stripped@" + i, MC + "log@" + i);
+            add(strippedWoods[i] + "_wood", EF + "bark@" + i, MC + "log@" + i);
+        }
+        add("acacia_wood", EF + "bark2", MC + "log2");
+        add("stripped_acacia_log", EF + "log2_stripped", MC + "log2");
+        for (String wood : new String[] { "cherry", "pale_oak", "poplar" })
+            add(wood + "_log", EF + wood + "_log", MC + "log");
+        add("cherry_leaves", EF + "leaves@1", MC + "leaves");
+        add("pale_oak_leaves", EF + "leaves@2", MC + "leaves");
+        add("orange_poplar_leaves", EF + "poplar_leaves", MC + "leaves");
+        add("red_poplar_leaves", EF + "poplar_leaves@1", MC + "leaves");
+        add("yellow_poplar_leaves", EF + "poplar_leaves@2", MC + "leaves");
+        add("cherry_sapling", EF + "sapling@1");
+        add("pale_oak_sapling", EF + "sapling@2");
+        add("poplar_sapling", EF + "sapling@3");
         add("mangrove_log", EF + "mangrove_log", MC + "log");
         add("mangrove_wood", EF + "mangrove_log@1", MC + "log");
         add("mangrove_leaves", EF + "leaves", MC + "leaves");
         add("mangrove_roots", EF + "mangrove_roots", MC + "leaves");
         add("muddy_mangrove_roots", EF + "muddy_mangrove_roots", MC + "dirt");
         add("mud", EF + "mud", MC + "dirt");
+        add("packed_mud", EF + "packed_mud", MC + "hardened_clay");
+        add("mud_bricks", EF + "packed_mud@1", MC + "brick_block");
+        add("mud_brick_stairs", EF + "mud_brick_stairs", MC + "brick_stairs");
+        add("mud_brick_slab", EF + "mud_brick_slab", MC + "stone_slab@4");
+        add("mud_brick_wall", EF + "mud_brick_wall", MC + "cobblestone_wall");
+        add("brick_wall", EF + "stone_wall@3", MC + "cobblestone_wall");
 
         for (int i = 0; i < COLORS.length; i++) {
             String c = COLORS[i];
@@ -124,6 +175,7 @@ final class LegacyBlocks {
             add(c + "_terracotta", MC + "stained_hardened_clay@" + i);
             add(c + "_concrete", EF + "concrete@" + i, MC + "stained_hardened_clay@" + i);
             add(c + "_glazed_terracotta", EF + c + "_glazed_terracotta", MC + "stained_hardened_clay@" + i);
+            add(c + "_wool_stairs", EF + c + "_wool_stairs", MC + "wool@" + i);
             add(c + "_candle", EF + c + "_candle");
             add(c + "_wall_banner", EF + "banner");
             if (c.equals("red")) add("red_bed", MC + "bed");
@@ -137,6 +189,15 @@ final class LegacyBlocks {
         add("stone_brick_slab", MC + "stone_slab@5");
         add("nether_brick_slab", MC + "stone_slab@6");
         add("quartz_slab", MC + "stone_slab@7");
+        add("smooth_sandstone", EF + "smooth_sandstone", MC + "sandstone@2");
+        add("smooth_sandstone_stairs", EF + "smooth_sandstone_stairs", MC + "sandstone_stairs");
+        add("smooth_sandstone_slab", EF + "smooth_sandstone_slab", MC + "stone_slab@1");
+        add("sandstone_wall", EF + "stone_wall@2", MC + "cobblestone_wall");
+        add("granite_wall", EF + "stone_wall_2", MC + "cobblestone_wall");
+        add("diorite_wall", EF + "stone_wall_2@1", MC + "cobblestone_wall");
+        add("granite_stairs", EF + "granite_stairs", MC + "stone_stairs");
+        add("diorite_stairs", EF + "diorite_stairs", MC + "stone_stairs");
+        add("diorite_slab", EF + "stone_slab_2@2", MC + "stone_slab");
         add("mossy_cobblestone_slab", EF + "stone_slab@1", MC + "stone_slab@3");
         add("mossy_stone_brick_slab", EF + "stone_slab@2", MC + "stone_slab@5");
         add("mossy_cobblestone_stairs", EF + "mossy_cobblestone_stairs", MC + "stone_stairs");
@@ -201,7 +262,8 @@ final class LegacyBlocks {
                 add(w + o + "cut_copper_slab", EF + "cut_copper_slab@" + bit4);
                 add(w + o + "copper_bulb", EF + "copper_bulb@" + (i + 8 * waxed));
                 for (String part : new String[] { "copper_door", "copper_trapdoor", "cut_copper_stairs", "copper_chain",
-                    "copper_bars", "copper_lantern" }) add(w + o + part, EF + w + o + part);
+                    "copper_bars", "copper_lantern", "copper_chest", "copper_golem_statue" })
+                    add(w + o + part, EF + w + o + part);
             }
         }
 
@@ -216,10 +278,23 @@ final class LegacyBlocks {
         add("bone_block", EF + "bone", MC + "quartz_block");
         add("moss_block", EF + "moss_block", MC + "grass");
         add("smooth_stone", EF + "smooth_stone", MC + "double_stone_slab@8");
+        add("prismarine", EF + "prismarine_block", MC + "stonebrick@1");
+        add("sea_lantern", EF + "sea_lantern", MC + "glowstone");
+        add("red_sandstone", EF + "red_sandstone", MC + "sandstone");
+        add("blast_furnace", EF + "blast_furnace", MC + "furnace");
+        add("suspicious_sand", EF + "suspicious_sand", MC + "sand");
+        add("suspicious_gravel", EF + "suspicious_gravel", MC + "gravel");
+        add("pale_moss_block", EF + "pale_moss_block", MC + "grass");
+        add("gold_ore", MC + "gold_ore");
         // without these the place stays empty
-        for (String own : new String[] { "barrel", "campfire", "candle", "decorated_pot", "lectern", "moss_carpet",
-            "pointed_dripstone", "powder_snow", "sculk", "sculk_vein", "sculk_sensor", "sculk_catalyst",
-            "sculk_shrieker", "trial_spawner", "vault", "heavy_core", "lodestone", "gold_ore" }) add(own, EF + own);
+        for (String own : new String[] { "barrel", "bell", "campfire", "candle", "decorated_pot", "lectern",
+            "moss_carpet", "pointed_dripstone", "powder_snow", "sculk", "sculk_vein", "sculk_sensor", "sculk_catalyst",
+            "sculk_shrieker", "trial_spawner", "vault", "heavy_core", "lodestone", "bush", "cactus_flower",
+            "cartography_table", "closed_eyeblossom", "composter", "cornflower", "creaking_heart", "dried_ghast",
+            "firefly_bush", "fletching_table", "grindstone", "leaf_litter", "lily_of_the_valley", "loom",
+            "pale_hanging_moss", "pale_moss_carpet", "pink_petals", "resin_block", "sea_pickle", "seagrass",
+            "short_dry_grass", "smithing_table", "stonecutter", "straw_bed", "sweet_berry_bush", "tall_dry_grass",
+            "wildflowers" }) add(own, EF + own);
     }
 
     private static void deepslate(String name, String full, String slab, String wall) {
@@ -312,6 +387,10 @@ final class LegacyBlocks {
         if (id.endsWith("_glazed_terracotta")) return name.startsWith(MC) ? meta : horizontal(s.facing());
         if (id.endsWith("_copper_bulb") || id.equals("copper_bulb")) return meta + (s.on("lit") ? 4 : 0);
         if (id.endsWith("chain")) return chain(s, name);
+        if (id.endsWith("copper_lantern")) return s.on("hanging") ? 1 : 0;
+        if (id.endsWith("copper_chest") || id.endsWith("_wall_sign")) return side(s.facing());
+        if (id.endsWith("copper_golem_statue"))
+            return north(s.facing()) + 4 * pose(s.get("copper_golem_pose", "standing"));
         switch (id) {
             case "wall_torch":
             case "soul_wall_torch":
@@ -325,6 +404,8 @@ final class LegacyBlocks {
             case "chest":
             case "trapped_chest":
             case "furnace":
+            case "blast_furnace":
+            case "smoker":
             case "ladder":
                 return side(s.facing());
             case "dispenser":
@@ -343,7 +424,45 @@ final class LegacyBlocks {
             case "campfire":
                 return north(s.facing()) + (s.on("lit") ? 4 : 0);
             case "lectern":
+            case "dried_ghast":
                 return north(s.facing());
+            case "grindstone":
+                return north(s.facing())
+                    + ("wall".equals(s.get("face", "wall")) ? 4 : "ceiling".equals(s.get("face", "wall")) ? 8 : 0);
+            case "loom":
+            case "stonecutter":
+                return side(s.facing()) - 2;
+            case "bell":
+                return north(s.facing()) + 4 * attachment(s.get("attachment", "floor"));
+            case "sea_pickle":
+                return s.integer("pickles", 1) - 1 + (s.on("waterlogged") ? 4 : 0);
+            case "beetroots":
+                return s.integer("age", 0) * 7 / 3;
+            case "leaf_litter":
+                return 4 * north(s.facing()) + s.integer("segment_amount", 1) - 1;
+            case "pink_petals":
+            case "wildflowers":
+                return 4 * petals(s.facing()) + s.integer("flower_amount", 1) - 1;
+            case "pale_hanging_moss":
+                return s.on("tip") ? 0 : 1;
+            case "creaking_heart":
+                return creakingHeart(s.get("creaking_heart_state", "uprooted")) + axis(s, name);
+            case "composter":
+                return s.integer("level", 0);
+            case "cocoa":
+                return horizontal(s.facing()) + 4 * s.integer("age", 0);
+            case "brown_mushroom_block":
+            case "red_mushroom_block":
+                return mushroom(s);
+            case "mushroom_stem":
+                return s.on("up") ? 15 : 10;
+            case "sunflower":
+            case "lilac":
+            case "tall_grass":
+            case "large_fern":
+            case "rose_bush":
+            case "peony":
+                return "upper".equals(s.get("half", "lower")) ? 8 : meta;
             case "vault":
                 return north(s.facing());
             case "decorated_pot":
@@ -355,6 +474,11 @@ final class LegacyBlocks {
                 return s.on("ominous") ? 8 : 0;
             case "damaged_anvil":
                 return meta + anvil(s.facing());
+            case "melon_stem":
+            case "pumpkin_stem":
+            case "carrots":
+            case "potatoes":
+            case "sweet_berry_bush":
             case "cactus":
             case "wheat":
             case "nether_wart":
@@ -422,6 +546,35 @@ final class LegacyBlocks {
     /** Order of the newer blocks of Et Futurum. */
     private static int north(Dir d) {
         return d == Dir.NORTH ? 0 : d == Dir.EAST ? 1 : d == Dir.SOUTH ? 2 : 3;
+    }
+
+    private static int petals(Dir d) {
+        return d == Dir.NORTH ? 0 : d == Dir.EAST ? 1 : d == Dir.WEST ? 2 : 3;
+    }
+
+    private static int attachment(String name) {
+        return name.equals("ceiling") ? 1 : name.equals("single_wall") ? 2 : name.equals("double_wall") ? 3 : 0;
+    }
+
+    private static int pose(String name) {
+        return name.equals("sitting") ? 1 : name.equals("running") ? 2 : name.equals("star") ? 3 : 0;
+    }
+
+    private static int creakingHeart(String state) {
+        return state.equals("dormant") ? 1 : state.equals("awake") ? 2 : 0;
+    }
+
+    /** The sides with a cap; 1.7.10 has the combinations that a giant mushroom is made of. */
+    private static int mushroom(ModernState s) {
+        boolean north = s.on("north");
+        boolean south = s.on("south");
+        boolean west = s.on("west");
+        boolean east = s.on("east");
+        if (north && south && west && east) return 14;
+        if (!s.on("up") && !north && !south && !west && !east) return 0;
+        int column = west ? 0 : east ? 2 : 1;
+        int row = north ? 0 : south ? 2 : 1;
+        return 1 + column + 3 * row;
     }
 
     private static int stairs(Dir d) {

@@ -3,22 +3,37 @@ package com.akashiic.vitagenesis.structure;
 /** The structures that are generated. The names are those of the commands and the saved data. */
 public enum StructureKind {
 
-    ANCIENT_CITY("ancient_city", new StructureGrid(20083232, 24, 8, false)),
-    TRIAL_CHAMBERS("trial_chambers", new StructureGrid(94251327, 34, 12, false)),
-    MANSION("mansion", new StructureGrid(10387319, 80, 20, true)),
-    PILLAGER_OUTPOST("pillager_outpost", new StructureGrid(165745296, 32, 8, false)),
-    BASTION("bastion_remnant", new StructureGrid(30084232, 27, 4, false));
+    ANCIENT_CITY("ancient_city", new StructureGrid(20083232, 24, 8, false), StructureKind.REACH),
+    TRIAL_CHAMBERS("trial_chambers", new StructureGrid(94251327, 34, 12, false), StructureKind.REACH),
+    MANSION("mansion", new StructureGrid(10387319, 80, 20, true), StructureKind.REACH),
+    PILLAGER_OUTPOST("pillager_outpost", new StructureGrid(165745296, 32, 8, false), StructureKind.REACH),
+    BASTION("bastion_remnant", new StructureGrid(30084232, 27, 4, false), StructureKind.REACH),
+    /** At the places of the villages of 1.7.10, which it shares with them. */
+    VILLAGE("village", new StructureGrid(10387312, 32, 8, false), StructureKind.REACH),
+    TRAIL_RUINS("trail_ruins", new StructureGrid(83469867, 34, 8, false), StructureKind.REACH),
+    ABANDONED_CAMP("abandoned_camp", new StructureGrid(91231127, 37, 8, false), StructureKind.REACH),
+    OCEAN_RUIN("ocean_ruin", new StructureGrid(14357621, 20, 8, false), 3),
+    IGLOO("igloo", new StructureGrid(14357618, 32, 8, false), 2),
+    BURIED_TREASURE("buried_treasure", new StructureGrid(0, 1, 0, false), 0),
+    NETHER_FOSSIL("nether_fossil", new StructureGrid(14357921, 2, 1, false), 0);
 
-    /** Chunks a structure reaches from the one it starts in. */
+    /** Chunks the largest structures reach from the one they start in. */
     static final int REACH = 8;
 
-    /** The file in {@code worldgen/structure}. */
+    /** The file in {@code worldgen/structure}, for most of them. */
     public final String id;
     final StructureGrid grid;
+    /** Chunks it reaches from the one it starts in; 0 if it never leaves that one. */
+    final int reach;
 
-    StructureKind(String id, StructureGrid grid) {
+    StructureKind(String id, StructureGrid grid, int reach) {
         this.id = id;
         this.grid = grid;
+        this.reach = reach;
+    }
+
+    boolean small() {
+        return this.reach == 0;
     }
 
     static StructureKind of(String id) {

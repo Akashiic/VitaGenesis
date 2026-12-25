@@ -147,6 +147,15 @@ public final class OceanLife implements IWorldGenerator {
         return is(biome, Type.SWAMP) ? Sea.SWAMP : Sea.NONE;
     }
 
+    /** Whether a column is in one of the warmer oceans, or null if it is in none. */
+    public static Boolean warmOcean(World world, int x, int z) {
+        BiomeGenBase biome = world.getWorldChunkManager()
+            .getBiomeGenAt(x, z);
+        if (!is(biome, Type.OCEAN)) return null;
+        return !is(biome, Type.SNOWY) && (is(biome, Type.HOT) || climate(world).ocean(x, z, false)
+            .sandy());
+    }
+
     /** For the self test: the name of the {@link Sea} of this column. */
     public static String seaName(World world, int x, int z) {
         return sea(world, x, z).name();

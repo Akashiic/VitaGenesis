@@ -1,5 +1,7 @@
 package com.akashiic.vitagenesis.structure;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -54,6 +56,8 @@ final class BlockWriter {
     private static final String[] POT_SIDES = { "back", "left", "right", "front" };
     /** Data of the entities in the files that means the same in 1.7.10 and Et Futurum. */
     private static final String[] ENTITY_DATA = { "CannotHunt", "CannotBeHunted", "PlayerCreated" };
+    /** Profession of the villagers of 1.7.10 that clerics were. */
+    private static final int PRIEST = 2;
     private static final int CHEST_SLOTS = 27;
     private static final int DISPENSER_SLOTS = 9;
     private static final int HOPPER_SLOTS = 5;
@@ -102,6 +106,7 @@ final class BlockWriter {
             tag.setBoolean("ominous", state.on("ominous"));
         }
         if (nbt == null) return tag;
+        if (id.endsWith("copper_chest")) this.items(nbt, CHEST_SLOTS, random, tag);
         switch (id) {
             case "chest":
             case "trapped_chest":
@@ -116,7 +121,20 @@ final class BlockWriter {
                 this.items(nbt, HOPPER_SLOTS, random, tag);
                 break;
             case "furnace":
+            case "blast_furnace":
+            case "smoker":
                 this.items(nbt, 3, random, tag);
+                break;
+            case "brewing_stand":
+                this.items(nbt, 4, random, tag);
+                break;
+            case "suspicious_sand":
+            case "suspicious_gravel":
+                this.buried(nbt, random, tag);
+                break;
+            case "oak_wall_sign":
+            case "spruce_wall_sign":
+                sign(nbt, tag);
                 break;
             case "decorated_pot":
                 this.pot(nbt, random, tag);
@@ -150,8 +168,32 @@ final class BlockWriter {
 
     private ItemStack stack(Map<String, Object> item) {
         ItemStack stack = this.loot.stack(Nbt.string(item, "id", "air"));
-        if (stack != null) stack.stackSize = Nbt.integer(item, "count", 1);
+        if (stack == null) return null;
+        stack.stackSize = Nbt.integer(item, "count", 1);
+        Map<String, Object> components = Nbt.map(item, "components");
+        Map<String, Object> potion = components == null ? null : Nbt.map(components, "minecraft:potion_contents");
+        if (potion != null) Loot.potion(stack, ModernState.plain(Nbt.string(potion, "potion", "water")));
         return stack;
+    }
+
+    /** What comes out of a suspicious block. */
+    private void buried(Map<String, Object> nbt, Random random, NBTTagCompound tag) {
+        String table = Nbt.string(nbt, "LootTable", "");
+        List<ItemStack> rolled = table.isEmpty() ? new ArrayList<>() : this.loot.roll(table, random);
+        if (!rolled.isEmpty()) tag.setTag(
+            "item",
+            rolled.get(0)
+                .writeToNBT(new NBTTagCompound()));
+    }
+
+    private static void sign(Map<String, Object> nbt, NBTTagCompound tag) {
+        Map<String, Object> front = Nbt.map(nbt, "front_text");
+        if (front == null) return;
+        List<Object> lines = Nbt.list(front, "messages");
+        for (int i = 0; i < lines.size(); i++) {
+            Object line = lines.get(i);
+            tag.setString("Text" + (i + 1), line instanceof Map ? Nbt.string(map(line), "text", "") : line.toString());
+        }
     }
 
     private void pot(Map<String, Object> nbt, Random random, NBTTagCompound tag) {
@@ -208,6 +250,13 @@ final class BlockWriter {
     static int dye(String color) {
         for (int i = 0; i < DYES.length; i++) if (DYES[i].equals(color)) return i;
         return DYES.length - 1;
+    }
+
+    private static int wool(String color) {
+        return Math.max(
+            Arrays.asList(LegacyBlocks.COLORS)
+                .indexOf(color),
+            0);
     }
 
     static String pattern(String name) {
@@ -276,6 +325,8 @@ final class BlockWriter {
         String plain = ModernState.plain(id);
         String modern = "etfuturum." + plain;
         if (EntityList.stringToClassMapping.containsKey(modern)) return modern;
+        if (plain.equals("armor_stand")) return entityName("wooden_armorstand");
+        if (plain.equals("zombie_villager")) return entityName("villager_zombie");
         String old = plain.equals("iron_golem") ? "villagergolem" : plain.replace("_", "");
         for (Object name : EntityList.stringToClassMapping.keySet()) if (((String) name).toLowerCase(Locale.ROOT)
             .equals(old)) return (String) name;
@@ -292,13 +343,26 @@ final class BlockWriter {
             return null;
         }
         entity.setLocationAndAngles(x, y, z, yaw, 0.0F);
-        if (!(entity instanceof EntityLiving)) return entity;
+        if (!(entity instanceof EntityLiving)) {
+            if (nbt.containsKey("color")) {
+                NBTTagCompound tag = new NBTTagCompound();
+                entity.writeToNBT(tag);
+                tag.setByte("Color", (byte) wool(Nbt.string(nbt, "color", "white")));
+                entity.readFromNBT(tag);
+            }
+            return entity;
+        }
         EntityLiving living = (EntityLiving) entity;
         living.onSpawnWithEgg(null);
         NBTTagCompound tag = new NBTTagCompound();
         entity.writeToNBT(tag);
         for (String key : ENTITY_DATA) if (nbt.containsKey(key)) tag.setBoolean(key, Nbt.integer(nbt, key, 0) != 0);
         if (tag.hasKey("IsBaby")) tag.setBoolean("IsBaby", false);
+        Map<String, Object> job = Nbt.map(nbt, "VillagerData");
+        if (job != null && Nbt.string(job, "profession", "")
+            .endsWith("cleric")) tag.setInteger(tag.hasKey("VillagerType") ? "VillagerType" : "Profession", PRIEST);
+        if (id.endsWith(":villager") && (job == null || Nbt.string(job, "profession", "none")
+            .endsWith("none"))) unemployed(tag);
         if (nbt.containsKey("Age")) tag.setInteger("Age", Nbt.integer(nbt, "Age", 0));
         entity.readFromNBT(tag);
         Map<String, Object> equipment = Nbt.map(nbt, "equipment");
@@ -307,6 +371,14 @@ final class BlockWriter {
         if (held != null) living.setCurrentItemOrArmor(0, held);
         living.func_110163_bv(); // persistence required
         return entity;
+    }
+
+    /** Without a job until it finds a place to work, if Et Futurum has the jobs; it keeps its profession otherwise. */
+    private static void unemployed(NBTTagCompound villager) {
+        NBTTagCompound data = new NBTTagCompound();
+        data.setString("Job", "none");
+        data.setInteger("Level", 1);
+        villager.setTag("EtFuturumVillager", data);
     }
 
     @SuppressWarnings("unchecked")

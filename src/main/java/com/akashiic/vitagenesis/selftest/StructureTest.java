@@ -1,6 +1,7 @@
 package com.akashiic.vitagenesis.selftest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +26,7 @@ import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
 
 /** The nearest structure of every kind: what is in it, who lives there and who may spawn. */
-final class StructureTest {
+public final class StructureTest {
 
     interface Report {
 
@@ -35,6 +36,7 @@ final class StructureTest {
     }
 
     private static final int RADIUS = 9;
+    private static final int SMALL_RADIUS = 4;
 
     private final Report report;
 
@@ -96,6 +98,16 @@ final class StructureTest {
             "minecraft:cobblestone",
             "minecraft:chest",
             "etfuturum:banner");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.VILLAGE,
+            0,
+            255,
+            "etfuturum:bell",
+            "etfuturum:grass_path",
+            "minecraft:farmland",
+            "minecraft:chest");
         WorldServer nether = DimensionManager.getWorld(-1);
         this.structure(
             nether,
@@ -108,24 +120,91 @@ final class StructureTest {
             "etfuturum:basalt",
             "minecraft:gold_block",
             "minecraft:chest");
+        this.structure(nether, caves, StructureKind.NETHER_FOSSIL, 0, 127, "etfuturum:bone");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.TRAIL_RUINS,
+            0,
+            255,
+            "etfuturum:packed_mud",
+            "etfuturum:suspicious_gravel",
+            "minecraft:gravel",
+            "minecraft:stained_hardened_clay");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.ABANDONED_CAMP,
+            0,
+            255,
+            "etfuturum:campfire",
+            "etfuturum:white_wool_stairs",
+            "etfuturum:straw_bed");
+        this.structure(overworld, caves, StructureKind.OCEAN_RUIN, 0, 255, "minecraft:chest");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.IGLOO,
+            0,
+            255,
+            "minecraft:snow",
+            "minecraft:bed",
+            "minecraft:furnace",
+            "minecraft:monster_egg",
+            "minecraft:brewing_stand",
+            "minecraft:chest");
+        this.structure(overworld, caves, StructureKind.BURIED_TREASURE, 0, 255, "minecraft:chest");
         this.sulfurCubes(overworld, caves);
+    }
+
+    /** The nearest one that has all its parts. */
+    public static int[] find(WorldServer world, CaveFeatures caves, StructureKind kind) {
+        // with fields and paths
+        if (kind == StructureKind.VILLAGE) return village(world, caves, "Plains");
+        int cells = kind == StructureKind.BURIED_TREASURE || kind == StructureKind.NETHER_FOSSIL ? 100 : 12;
+        int[] at = null;
+        for (int i = 0; i < 10; i++) {
+            at = Structures.locate(world, caves, kind, i * 1500, 0, cells);
+            // the laboratory below
+            if (at == null || kind == StructureKind.IGLOO && at[1] > 50) continue;
+            return at;
+        }
+        return at;
+    }
+
+    /** The nearest village in a biome, or null. */
+    public static int[] village(WorldServer world, CaveFeatures caves, String biome) {
+        for (int i = 0; i < 400; i++) {
+            int x = (i % 20 - 10) * 512;
+            int z = (i / 20 - 10) * 512;
+            int[] at = Structures.locate(world, caves, StructureKind.VILLAGE, x, z, 0);
+            if (at != null && world.getWorldChunkManager()
+                .getBiomeGenAt(at[0], at[2]).biomeName.equals(biome)) return at;
+        }
+        return null;
     }
 
     private void structure(WorldServer world, CaveFeatures caves, StructureKind kind, int minY, int maxY,
         String... contents) {
+        // -Dvitagenesis.selftest.only=village,igloo looks at these alone
+        String only = System.getProperty("vitagenesis.selftest.only", "");
+        if (!only.isEmpty() && !Arrays.asList(only.split(","))
+            .contains(kind.id)) return;
         if (!Structures.enabled(kind)) {
             this.report.line(kind.id + " skipped: switched off, or its Et Futurum blocks and creatures are missing");
             return;
         }
+        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal();
+        int radius = large ? RADIUS : SMALL_RADIUS;
         long t0 = System.nanoTime();
-        int[] at = Structures.locate(world, caves, kind, 0, 0, 12);
+        int[] at = find(world, caves, kind);
         long t1 = System.nanoTime();
         if (at == null) {
             this.report.check(false, kind.id + " found");
             return;
         }
         int[] centre = { at[0] >> 4, at[2] >> 4 };
-        SelfTest.load(world, centre, RADIUS);
+        SelfTest.load(world, centre, radius);
         long t2 = System.nanoTime();
         int[] again = Structures.locate(world, caves, kind, at[0], at[2], 0);
         this.report.check(
@@ -137,7 +216,7 @@ final class StructureTest {
                 at[1],
                 at[2],
                 (t1 - t0) / 1e9,
-                (t2 - t1) / 1e6 / ((2 * RADIUS + 1) * (2 * RADIUS + 1))));
+                (t2 - t1) / 1e6 / ((2 * radius + 1) * (2 * radius + 1))));
         Map<String, Integer> blocks = new HashMap<>();
         Map<String, Integer> tiles = new TreeMap<>();
         Map<String, Integer> living = new TreeMap<>();
@@ -145,8 +224,8 @@ final class StructureTest {
         int emptyPots = 0;
         int containers = 0;
         int items = 0;
-        for (int cx = centre[0] - RADIUS; cx <= centre[0] + RADIUS; cx++)
-            for (int cz = centre[1] - RADIUS; cz <= centre[1] + RADIUS; cz++) {
+        for (int cx = centre[0] - radius; cx <= centre[0] + radius; cx++)
+            for (int cz = centre[1] - radius; cz <= centre[1] + radius; cz++) {
                 Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
                 for (int i = 0; i < 256; i++) for (int y = minY; y <= maxY; y++) {
                     int x = (cx << 4) + (i & 15);
@@ -164,6 +243,7 @@ final class StructureTest {
                         .getCompoundTag("entity")
                         .getString("id");
                     if (name.equals("FlowerPot") && tag.getInteger("Item") == 0) emptyPots++;
+                    if (name.contains("uspicious")) name += tag.hasKey("item") ? " with an item" : " empty";
                     if (name.contains("lichen")) name += " " + Block.blockRegistry.getNameForObject(b);
                     if (name.contains("vault")) name += tag.getBoolean("ominous") ? " ominous" : "";
                     if (name.equals("MobSpawner")) name += " " + tag.getString("EntityId");
@@ -198,9 +278,12 @@ final class StructureTest {
         this.report.check(all, kind.id + " blocks:" + found);
         this.report.line(kind.id + " tile entities: " + tiles);
         this.report.line(kind.id + " creatures: " + living);
-        this.report.check(
-            containers > empty,
-            kind.id + " chests: " + containers + " with " + items + " stacks, " + empty + " empty");
+        String chests = kind.id + " chests: " + containers + " with " + items + " stacks, " + empty + " empty";
+        // the others have none, or not always
+        if (kind.ordinal() <= StructureKind.BASTION.ordinal() || kind == StructureKind.BURIED_TREASURE
+            || kind == StructureKind.OCEAN_RUIN
+            || kind == StructureKind.IGLOO) this.report.check(containers > empty, chests);
+        else this.report.line(chests);
         int pots = tiles.getOrDefault("FlowerPot", 0);
         if (kind == StructureKind.MANSION) this.report
             .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");

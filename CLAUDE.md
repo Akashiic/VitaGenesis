@@ -17,8 +17,8 @@
 - Regra de ouro: **nada em Y ≥ 0 é alterado num chunk que já existe** (o mundo acima de 0 já está pré-gerado). A
   geração da camada escreve só pela API do Below Core, que só aceita `minY..-1`. As exceções acima de 0,
   só em chunks novos: o pacote `surface` (plantas e oceanos; decisão do dono do projeto em 2026-12-23), com a marca
-  gravada no chunk (`NewChunks`), desligável em `surface.plants` e `surface.oceans`; e a mansão, o posto e o bastião
-  do pacote `structure`, que só nascem onde nenhum chunk do lugar deles existia, desligáveis em `structures`.
+  gravada no chunk (`NewChunks`), desligável em `surface.plants` e `surface.oceans`; e as estruturas acima de 0
+  do pacote `structure`, que só nascem onde nenhum chunk do lugar delas existia, desligáveis em `structures`.
 - Arquitetura e decisões em `docs/DESIGN.md`; uso em `README.md`.
 - Prioridade: qualidade técnica e segurança acima de velocidade; testar com evidência antes de afirmar.
 - Limitações do Below Core ou da API: pare e reporte ao usuário (ele corrige o Below Core); não contorne com

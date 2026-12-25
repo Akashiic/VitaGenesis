@@ -50,6 +50,11 @@ final class PoolPiece extends Piece {
     }
 
     @Override
+    int overhang() {
+        return this.element.overhang();
+    }
+
+    @Override
     void place(StructureLevel level, int[] reference, Random random) {
         this.element.place(level, this.x, this.y, this.z, this.rotation, reference, random);
     }
