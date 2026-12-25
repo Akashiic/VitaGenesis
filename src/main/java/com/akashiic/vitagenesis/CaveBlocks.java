@@ -70,12 +70,27 @@ public final class CaveBlocks {
     public static Block glowLichen;
     public static Block magma;
 
+    public static Block sculk;
+    /** Has a tile entity with its faces. */
+    public static Block sculkVein;
+    public static Block sculkSensor;
+    public static Block sculkShrieker;
+    public static Block sculkCatalyst;
+    public static Block reinforcedDeepslate;
+    public static Block trialSpawner;
+    public static Block vault;
+    public static Block blackstone;
+    public static Block cobbledDeepslate;
+    public static Block polishedDeepslate;
+    public static Block deepslateBricks;
+
     public static boolean geodes;
     public static boolean dripstone;
     public static boolean lush;
     public static boolean sulfurCaves;
     public static boolean iceCaves;
     public static boolean dripleaf;
+    public static boolean deepDark;
 
     private CaveBlocks() {}
 
@@ -116,6 +131,18 @@ public final class CaveBlocks {
         bigDripleafStem = efr("big_dripleaf_stem");
         glowLichen = efr("glow_lichen");
         magma = efr("magma");
+        sculk = efr("sculk");
+        sculkVein = efr("sculk_vein");
+        sculkSensor = efr("sculk_sensor");
+        sculkShrieker = efr("sculk_shrieker");
+        sculkCatalyst = efr("sculk_catalyst");
+        reinforcedDeepslate = efr("reinforced_deepslate");
+        trialSpawner = efr("trial_spawner");
+        vault = efr("vault");
+        blackstone = efr("blackstone");
+        cobbledDeepslate = efr("cobbled_deepslate");
+        polishedDeepslate = efr("polished_deepslate");
+        deepslateBricks = efr("deepslate_bricks");
 
         geodes = all(amethystBlock, buddingAmethyst, calcite, smoothBasalt);
         dripstone = all(dripstoneBlock, pointedDripstone);
@@ -123,6 +150,7 @@ public final class CaveBlocks {
         sulfurCaves = all(sulfur, cinnabar, sulfurSpike, potentSulfur);
         iceCaves = all(icicle, brittleIce, iceCrystal, calcite);
         dripleaf = all(smallDripleaf, bigDripleaf, bigDripleafStem);
+        deepDark = all(sculk, sculkVein, sculkSensor, sculkShrieker, sculkCatalyst);
 
         List<String> missing = new ArrayList<>();
         if (!geodes) missing.add("geodes (amethyst, calcite, smooth basalt)");
@@ -134,6 +162,7 @@ public final class CaveBlocks {
         if (!iceCaves) missing.add("ice caves (Et Futurum Chrono: enableIceCaveBlocks)");
         if (!dripleaf) missing.add("dripleaves (Et Futurum Chrono)");
         if (sporeBlossom == null) missing.add("spore blossoms (Et Futurum Chrono)");
+        if (!deepDark) missing.add("deep dark (Et Futurum Chrono: sculk blocks)");
         VitaGenesis.LOG.info(
             "Cave blocks: iron vein ore={}, raw iron={}, tuff={}, cave vines={}, azalea={}",
             Block.blockRegistry.getNameForObject(ironOre),

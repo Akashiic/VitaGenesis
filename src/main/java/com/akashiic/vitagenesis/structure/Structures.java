@@ -1,0 +1,189 @@
+package com.akashiic.vitagenesis.structure;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
+import net.minecraft.world.chunk.Chunk;
+
+import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.bellow.api.IDeepChunk;
+import com.akashiic.vitagenesis.CaveBlocks;
+import com.akashiic.vitagenesis.CaveConfig;
+import com.akashiic.vitagenesis.StructureConfig;
+import com.akashiic.vitagenesis.VitaGenesis;
+import com.akashiic.vitagenesis.feature.CaveFeatures;
+
+/** The structures of the running server: opens the files of the game, and finds the structures of each world. */
+public final class Structures {
+
+    private static final String FOLDER = "vitagenesis";
+
+    private static GameData data;
+    private static BlockWriter writer;
+    private static final Map<Integer, DeepStructures> DEEP = new HashMap<>();
+    private static final Map<Integer, SurfaceStructures> SURFACE = new HashMap<>();
+
+    private Structures() {}
+
+    /**
+     * Before the first chunk of a world is loaded.
+     *
+     * @throws IllegalStateException if structures are enabled and the files of the game cannot be had: chunks would be
+     *                               generated without them, for good
+     */
+    public static void open(File gameFolder) {
+        close();
+        List<String> kinds = new ArrayList<>();
+        for (StructureKind kind : StructureKind.values()) if (wanted(kind)) kinds.add(kind.id);
+        if (kinds.isEmpty()) return;
+        File folder = new File(gameFolder, FOLDER);
+        try {
+            data = GameData.open(folder, StructureConfig.download);
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                "VitaGenesis cannot get the structure files of Minecraft " + GameData.VERSION
+                    + " ("
+                    + e.getMessage()
+                    + "). Let the server reach piston-data.mojang.com, or put the client file into "
+                    + folder.getAbsolutePath()
+                    + " as minecraft-"
+                    + GameData.VERSION
+                    + ".jar, or switch the structures off: structures.enabled=false in the configuration of VitaGenesis.",
+                e);
+        }
+        writer = new BlockWriter(data);
+        VitaGenesis.LOG.info("Structures of Minecraft {}: {}", GameData.VERSION, kinds);
+    }
+
+    public static void close() {
+        DEEP.clear();
+        SURFACE.clear();
+        writer = null;
+        if (data == null) return;
+        try {
+            data.close();
+        } catch (IOException e) {
+            VitaGenesis.LOG.warn("Closing the structure files", e);
+        }
+        data = null;
+    }
+
+    /** Whether a kind is generated: switched on, and its blocks exist. */
+    public static boolean enabled(StructureKind kind) {
+        return data != null && wanted(kind);
+    }
+
+    private static boolean wanted(StructureKind kind) {
+        if (!StructureConfig.enabled) return false;
+        switch (kind) {
+            case ANCIENT_CITY:
+                return StructureConfig.ancientCities && CaveConfig.enabled && CaveFeatures.deepDark();
+            case TRIAL_CHAMBERS:
+                return StructureConfig.trialChambers && CaveConfig.enabled
+                    && CaveBlocks.trialSpawner != null
+                    && CaveBlocks.vault != null;
+            case MANSION:
+                return StructureConfig.mansions && BlockWriter.entityName("vindicator") != null
+                    && BlockWriter.entityName("evoker") != null;
+            case PILLAGER_OUTPOST:
+                return StructureConfig.pillagerOutposts && BlockWriter.entityName("pillager") != null;
+            case BASTION:
+                return StructureConfig.bastions && CaveBlocks.blackstone != null
+                    && BlockWriter.entityName("piglin_brute") != null;
+            default:
+                return false;
+        }
+    }
+
+    /** For {@code version()} of the deep generator. */
+    public static String describe() {
+        return (wanted(StructureKind.ANCIENT_CITY) ? " ancientCities" : "")
+            + (wanted(StructureKind.TRIAL_CHAMBERS) ? " trialChambers" : "");
+    }
+
+    /** The structures below 0 of a world, or null if there are none. */
+    public static DeepStructures deep(World world, CaveFeatures features) {
+        if (data == null) return null;
+        int dimension = world.provider.dimensionId;
+        if (!DEEP.containsKey(dimension)) {
+            int minY = BellowAPI.getMinY(world);
+            boolean deep = minY <= DeepStructures.FLOOR;
+            if (!deep) VitaGenesis.LOG.warn(
+                "No ancient cities and trial chambers in dimension {}: they need a floor of {} (it is {})",
+                dimension,
+                DeepStructures.FLOOR,
+                minY);
+            DEEP.put(dimension, deep ? new DeepStructures(world, minY, features, data, writer) : null);
+        }
+        return DEEP.get(dimension);
+    }
+
+    /** The structures above 0 of a world, or null if it is not one of the configured dimensions. */
+    private static SurfaceStructures surface(World world) {
+        if (data == null || !(world instanceof WorldServer)) return null;
+        int dimension = world.provider.dimensionId;
+        if (!SURFACE.containsKey(dimension)) {
+            List<StructureKind> kinds = new ArrayList<>();
+            if (contains(StructureConfig.surfaceDimensions, dimension)) {
+                kinds.add(StructureKind.MANSION);
+                kinds.add(StructureKind.PILLAGER_OUTPOST);
+            }
+            if (contains(StructureConfig.netherDimensions, dimension)) kinds.add(StructureKind.BASTION);
+            SURFACE.put(
+                dimension,
+                kinds.isEmpty() ? null
+                    : new SurfaceStructures((WorldServer) world, data, writer, kinds.toArray(new StructureKind[0])));
+        }
+        return SURFACE.get(dimension);
+    }
+
+    private static boolean contains(int[] dimensions, int dimension) {
+        if (dimensions != null) for (int d : dimensions) if (d == dimension) return true;
+        return false;
+    }
+
+    /** A chunk was loaded. Only those that were generated just now are written to. */
+    public static void loaded(Chunk chunk) {
+        if (chunk.isTerrainPopulated || ((IDeepChunk) chunk).bellow$isFromDisk()) return;
+        SurfaceStructures surface = surface(chunk.worldObj);
+        if (surface != null) surface.generate(chunk);
+    }
+
+    /** Whether a structure above 0 reaches into an area. */
+    public static boolean touches(World world, int x0, int z0, int x1, int z1) {
+        SurfaceStructures surface = surface(world);
+        return surface != null && surface.touches(x0, z0, x1, z1);
+    }
+
+    /** The structure a position is in, or null. */
+    public static StructureKind at(World world, CaveFeatures features, int x, int y, int z) {
+        if (y >= 0) {
+            SurfaceStructures surface = surface(world);
+            return surface == null ? null : surface.at(x, y, z);
+        }
+        DeepStructures deep = deep(world, features);
+        return deep == null ? null : deep.at(x, y, z, ceiling());
+    }
+
+    private static int ceiling() {
+        return CaveConfig.settings()
+            .ceiling();
+    }
+
+    /** The nearest structure of a kind within so many cells of its grid: {x, y, z}, or null. */
+    public static int[] locate(World world, CaveFeatures features, StructureKind kind, int x, int z, int cells) {
+        if (!enabled(kind)) return null;
+        if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) {
+            DeepStructures deep = features == null ? null : deep(world, features);
+            return deep == null ? null : deep.locate(kind, x, z, ceiling(), cells);
+        }
+        SurfaceStructures surface = surface(world);
+        return surface == null || !surface.has(kind) ? null : surface.locate(kind, x, z, cells);
+    }
+}

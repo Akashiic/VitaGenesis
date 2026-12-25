@@ -14,11 +14,11 @@ if (project.findProperty("vita.selftest") == "true") {
     }
 }
 
-// Headless client verification (needs a display, e.g. xvfb-run): ./gradlew runClient21 -Pvita.clienttest=true
-if (project.findProperty("vita.clienttest") == "true") {
+// Headless client verification (needs a display, e.g. xvfb-run): ./gradlew runClient21 -Pvita.clienttest=true (or =structures)
+if (project.hasProperty("vita.clienttest")) {
     tasks.withType<JavaExec>().configureEach {
         if (name.startsWith("runClient")) {
-            systemProperty("vitagenesis.clienttest", "true")
+            systemProperty("vitagenesis.clienttest", project.property("vita.clienttest").toString())
             systemProperty("fml.queryResult", "confirm")
         }
     }

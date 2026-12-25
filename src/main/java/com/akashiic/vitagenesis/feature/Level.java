@@ -94,7 +94,8 @@ final class Level {
     boolean set(int x, int y, int z, Block block, int meta) {
         if (!this.writable(x, y, z)) return false;
         Block old = this.region.getBlock(x, y, z);
-        if (old == Blocks.bedrock || old.hasTileEntity(this.region.getMeta(x, y, z))) return false;
+        if (old == Blocks.bedrock || old == CaveBlocks.reinforcedDeepslate
+            || old.hasTileEntity(this.region.getMeta(x, y, z))) return false;
         return this.region.setBlock(x, y, z, block, meta);
     }
 

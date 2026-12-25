@@ -7,7 +7,8 @@ como na 1.18: deepslate, piso de bedrock, minérios (também os de outros mods, 
 com os blocos do **Et Futurum Requiem**. O Below Core é o core e a API (armazenamento, luz, pacotes); o conteúdo é do
 VitaGenesis. Em um mundo já explorado, cada chunk antigo recebe o subsolo e as
 cavernas quando é carregado. **Nada acima de Y 0 muda num chunk que já existe**; só chunks novos ganham, na superfície,
-as plantas e os oceanos das versões recentes (com o Et Futurum Chrono; `surface.plants` e `surface.oceans` desligam).
+as plantas, os oceanos e as estruturas das versões recentes (com o Et Futurum Chrono; `surface.plants`,
+`surface.oceans` e `structures` desligam).
 
 Status: **beta** (`0.1.0-beta.9`). Arquitetura, decisões e medições: [docs/DESIGN.md](docs/DESIGN.md).
 
@@ -28,6 +29,7 @@ Status: **beta** (`0.1.0-beta.9`). Arquitetura, decisões e medições: [docs/DE
 | Cavernas de enxofre (26.x)¹ | `sulfur_caves`: faixas de superfície, `sulfur_pool`, `sulfur_spike`, `sulfur_spike_cluster` | enxofre, cinábrio, sulfur spike, potent sulfur, água |
 | Cavernas de gelo (26.x)¹ | `ice_caves`: faixas de superfície, `large_icicle`, `icicle_cluster`, fendas, `ice_cave_ore_*` | gelo compactado, calcita, icicle, brittle ice, ice crystal, neve |
 | Líquen brilhante, magma submerso | `MultifaceGrowth`, `UnderwaterMagma` | glow lichen, magma (EFR) |
+| Deep Dark (1.19)¹ | `deep_dark`: `sculk_patch_deep_dark`, `sculk_vein`, sem aquíferos | sculk, veia, catalisador, sensor, shrieker |
 | Masmorras profundas | `monster_room_deep` | spawner e baú com os mobs e o loot de masmorra do pack (Forge `DungeonHooks`/`ChestGenHooks`) |
 | Nascentes de água e lava | `SpringFeature` | água, lava |
 
@@ -37,7 +39,7 @@ partes ficam desligadas e o resto é gerado igual.
 Os blocos que emitem luz (lava, líquen, glow berries, ametista, magma) saem iluminados, e os fluidos com lado aberto
 começam a escorrer, como na 1.18.
 
-**Fora:** Ancient City e Deep Dark, raízes pendentes / terra enraizada (e a azaleia enraizada, que cresce na
+**Fora:** raízes pendentes / terra enraizada (e a azaleia enraizada, que cresce na
 superfície), axolotl e glow squid. Os demais recursos dessas
 cavernas são gerados.
 
@@ -72,6 +74,29 @@ as quantidades são as da 26.4:
 
 Biomas com neve ficam como estão. O oceano quente é o mais raro, como na 1.18. Com o Neo States ou o LiquidLogged,
 corais e pepinos-do-mar já nascem com água dentro; sem eles, funcionam com um vão de ar em volta.
+
+## Estruturas
+
+Com o Et Futurum Chrono, as estruturas da 26.4 montadas com os arquivos do próprio jogo (peças, baús, spawners e
+quantidades são os de lá):
+
+| estrutura | onde | o que traz |
+|---|---|---|
+| Cidade antiga | Deep Dark, piso ≤ −64 | shriekers que chamam o warden, baús com fragmento de eco |
+| Câmaras de desafio | camada profunda, piso ≤ −64 | spawners de desafio (breeze, bogged, husk e outros), cofres |
+| Mansão da floresta | Roofed Forest e Pale Garden | vindicator, evoker (e os vex dele), allay preso |
+| Posto de saqueadores | planície, deserto, savana, taiga, neve, montanha | pillagers em volta, allay ou golem preso |
+| Bastião em ruínas | Nether, menos Basalt Deltas | piglin, piglin bruto, hoglin |
+
+- **As do fundo** nascem junto com a camada, também embaixo de chunks antigos. **Mansão, posto e bastião** só nascem
+  onde nenhum chunk do lugar deles existia: num mundo pré-gerado, só fora da área pré-gerada.
+- `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima.
+- Nas cavernas de enxofre nascem cubos de enxofre; no Deep Dark, na cidade e nas câmaras não nasce mob comum.
+- **Arquivos do jogo**: são da Mojang e não vêm no mod. No primeiro início o servidor baixa o jogo 26.4.1 da Mojang
+  (43 MB) e guarda os ~4 MB de que precisa na pasta `vitagenesis/`, ao lado de `config/`. Sem internet, ponha ali o
+  `minecraft-26.4.1.jar` (o do cliente) ou o `minecraft-26.4.1.zip` que outro servidor guardou. Sem os arquivos e com
+  as estruturas ligadas o servidor **não abre**, porque os chunks ficariam sem elas para sempre;
+  `structures.enabled=false` desliga tudo.
 
 ## Requisitos
 
@@ -119,6 +144,13 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `surface.oceans` | true | recifes, alga, erva-marinha e pepino-do-mar em chunks novos (Et Futurum Chrono) |
 | `surface.oceanSand` | true | fundo de areia nos oceanos quentes e mornos, em vez de cascalho |
 | `features.flowingFluids` | true | fluidos com lado aberto começam a escorrer |
+| `features.deepDark` | true | Deep Dark (Et Futurum Chrono) |
+| `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
+| `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
+| `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` | true | cada estrutura |
+| `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e dos bastiões |
+| `structures.mansionBiomes` / `outpostBiomes` / `noBastionBiomes` | listas | biomas, pelo nome |
+| `structures.spawns` | true | mobs da 26.4 no lugar certo (Deep Dark, estruturas, cavernas de enxofre) |
 | `layer.dimensions` | 0 | dimensões em que o VitaGenesis gera a camada; as outras com camada do Below Core (habilitadas à mão ou reclamadas por outro mod, como a Mining e a The Other do Akashic ATM Family) ficam com o subsolo delas |
 | `layer.fillBlock` | auto | bloco da camada (`auto`: deepslate do EFR, ou pedra) |
 | `layer.ores` | true | minérios, tufo e cascalho da 1.18 |

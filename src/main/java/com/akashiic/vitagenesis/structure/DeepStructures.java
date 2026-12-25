@@ -1,0 +1,167 @@
+package com.akashiic.vitagenesis.structure;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+
+import net.minecraft.world.World;
+
+import com.akashiic.bellow.api.IDeepRegion;
+import com.akashiic.vitagenesis.feature.CaveBiomes;
+import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.terrain.DeepCaves;
+import com.google.gson.JsonObject;
+
+/**
+ * Ancient cities and trial chambers in the deep layer of one world. A function of the seed, the biomes and the
+ * settings:
+ * every chunk finds the structures around it again, so nothing is saved and the order of the chunks does not matter.
+ * Main thread only.
+ */
+public final class DeepStructures {
+
+    /** The floor that both structures are made for. */
+    static final int FLOOR = -64;
+    private static final int CITY_Y = -27;
+    // 26.4 draws -40..-20; these are the heights that leave room below the seal
+    private static final int CHAMBERS_MIN_Y = -40;
+    private static final int CHAMBERS_MAX_Y = -30;
+    private static final int CHAMBERS_PADDING = 10;
+    private static final int CACHE = 256;
+
+    private final World world;
+    private final long seed;
+    private final int minY;
+    private final CaveFeatures features;
+    private final GameData data;
+    private final BlockWriter writer;
+    private final Map<Long, Start> starts = new LinkedHashMap<Long, Start>(CACHE, 0.75F, true) {
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Start> eldest) {
+            return this.size() > CACHE;
+        }
+    };
+
+    DeepStructures(World world, int minY, CaveFeatures features, GameData data, BlockWriter writer) {
+        this.world = world;
+        this.seed = world.getSeed();
+        this.minY = minY;
+        this.features = features;
+        this.data = data;
+        this.writer = writer;
+    }
+
+    /** The structures of a kind that reach a chunk, or the ground {@code margin} blocks around it. */
+    private List<Start> near(StructureKind kind, int chunkX, int chunkZ, int margin, int ceiling) {
+        List<Start> found = new ArrayList<>();
+        if (!Structures.enabled(kind)) return found;
+        int x = chunkX << 4;
+        int z = chunkZ << 4;
+        kind.grid.near(this.seed, chunkX, chunkZ, StructureKind.REACH + 1, (sx, sz) -> {
+            Start s = this.start(kind, sx, sz, ceiling);
+            if (s != null && s.box.intersects(x - margin, z - margin, x + 15 + margin, z + 15 + margin)) found.add(s);
+        });
+        return found;
+    }
+
+    private Start start(StructureKind kind, int chunkX, int chunkZ, int ceiling) {
+        long key = (chunkX & 0xFFFFFFFL) << 32 | (chunkZ & 0xFFFFFFFL) << 4 | kind.ordinal();
+        if (this.starts.containsKey(key)) return this.starts.get(key);
+        Start start = this.plan(kind, chunkX, chunkZ, ceiling);
+        this.starts.put(key, start);
+        return start;
+    }
+
+    private Start plan(StructureKind kind, int chunkX, int chunkZ, int ceiling) {
+        boolean city = kind == StructureKind.ANCIENT_CITY;
+        Random random = StructureGrid.random(this.seed, chunkX, chunkZ);
+        int y = city ? CITY_Y : CHAMBERS_MIN_Y + random.nextInt(CHAMBERS_MAX_Y - CHAMBERS_MIN_Y + 1);
+        JsonObject json = this.data.object("worldgen/structure/" + kind.id);
+        List<PoolPiece> pieces = JigsawAssembler.assemble(
+            this.data,
+            json,
+            chunkX << 4,
+            y,
+            chunkZ << 4,
+            this.seed,
+            random,
+            new JigsawAssembler.Limits(city ? this.minY + 1 : this.minY + CHAMBERS_PADDING, ceiling, !city),
+            (x, z) -> { throw new IllegalStateException("structure below 0 asks for the surface"); });
+        if (pieces == null || pieces.isEmpty()) return null;
+        Box centre = pieces.get(0).box;
+        int biome = this.features
+            .caveBiome(this.world, (centre.minX + centre.maxX) / 2, (centre.minZ + centre.maxZ) / 2);
+        if ((biome == CaveBiomes.DEEP_DARK) != city) return null;
+        return new Start(kind, chunkX, chunkZ, pieces);
+    }
+
+    /** What the structures and the deep dark do to the terrain of a chunk. */
+    public DeepCaves.Shaper shaper(int chunkX, int chunkZ, int ceiling) {
+        Beard beard = new Beard(chunkX, chunkZ);
+        for (Start s : this.near(StructureKind.ANCIENT_CITY, chunkX, chunkZ, Beard.REACH, ceiling))
+            beard.add(s, Beard.Shape.BOX);
+        for (Start s : this.near(StructureKind.TRIAL_CHAMBERS, chunkX, chunkZ, Beard.REACH, ceiling))
+            beard.add(s, Beard.Shape.ENCAPSULATE);
+        boolean shapes = !beard.isEmpty();
+        return new DeepCaves.Shaper() {
+
+            @Override
+            public boolean shapes() {
+                return shapes;
+            }
+
+            @Override
+            public double density(int x, int y, int z) {
+                return beard.density(x, y, z);
+            }
+
+            @Override
+            public boolean dry(int x, int z) {
+                return DeepStructures.this.features.deepDarkClimate(x, z);
+            }
+        };
+    }
+
+    /** Writes the part of the structures of a kind that is in the centre chunk of the region. */
+    public void place(StructureKind kind, IDeepRegion region, int ceiling, Random random) {
+        int cx = region.centerChunkX();
+        int cz = region.centerChunkZ();
+        RegionLevel level = null;
+        for (Start s : this.near(kind, cx, cz, 0, ceiling)) {
+            if (level == null) level = new RegionLevel(this.writer, region, ceiling);
+            s.place(level, level.area, random);
+        }
+    }
+
+    /** The structure a position is in, or null. */
+    StructureKind at(int x, int y, int z, int ceiling) {
+        for (StructureKind kind : new StructureKind[] { StructureKind.ANCIENT_CITY, StructureKind.TRIAL_CHAMBERS })
+            for (Start s : this.near(kind, x >> 4, z >> 4, 0, ceiling))
+                // a city keeps monsters out of its whole box, chambers only out of their rooms
+                if (kind == StructureKind.ANCIENT_CITY ? s.box.contains(x, y, z) : s.inside(x, y, z)) return kind;
+        return null;
+    }
+
+    /** The nearest structure of a kind: {x, y, z} of its middle, or null. */
+    int[] locate(StructureKind kind, int x, int z, int ceiling, int cells) {
+        int[] best = null;
+        double nearest = Double.MAX_VALUE;
+        int cellX = Math.floorDiv(x >> 4, kind.grid.spacing);
+        int cellZ = Math.floorDiv(z >> 4, kind.grid.spacing);
+        for (int cx = cellX - cells; cx <= cellX + cells; cx++)
+            for (int cz = cellZ - cells; cz <= cellZ + cells; cz++) {
+                int[] at = kind.grid.start(this.seed, cx, cz);
+                double distance = Math.pow((at[0] << 4) - x, 2) + Math.pow((at[1] << 4) - z, 2);
+                if (distance >= nearest) continue;
+                Start s = this.start(kind, at[0], at[1], ceiling);
+                if (s == null) continue;
+                nearest = distance;
+                Box b = s.pieces.get(0).box;
+                best = new int[] { (b.minX + b.maxX) / 2, b.minY, (b.minZ + b.maxZ) / 2 };
+            }
+        return best;
+    }
+}

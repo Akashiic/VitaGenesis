@@ -37,6 +37,7 @@ public final class Aquifer {
 
     private final CaveNoise noise;
     private final boolean enabled;
+    private final DeepCaves.Shaper shaper;
     /** Global lava below this Y (1.18: -54, ten above the floor). */
     private final int lavaLevel;
 
@@ -57,7 +58,12 @@ public final class Aquifer {
      * @param enabled false: every non-solid cell is air above the lava level (1.18 with aquifers off)
      */
     public Aquifer(CaveNoise noise, int chunkX, int chunkZ, int minY, int maxY, boolean enabled) {
+        this(noise, chunkX, chunkZ, minY, maxY, enabled, DeepCaves.Shaper.NONE);
+    }
+
+    Aquifer(CaveNoise noise, int chunkX, int chunkZ, int minY, int maxY, boolean enabled, DeepCaves.Shaper shaper) {
         this.noise = noise;
+        this.shaper = shaper;
         this.enabled = enabled;
         this.lavaLevel = minY + 10;
         this.minGridX = gridX(chunkX << 4) - 1;
@@ -235,7 +241,9 @@ public final class Aquifer {
         // computeSurfaceLevel with surfaceBelow false: f = 0, so the thresholds are 0.8 (global) and 0.4 (random level)
         double floodedness = Mth.clamp(this.noise.aquiferFloodedness.getValue(x, y * 0.67D, z), -1.0D, 1.0D);
         int level;
-        if (floodedness - 0.8D > 0.0D) {
+        if (this.shaper.dry(x, z)) {
+            level = WAY_BELOW_MIN_Y;
+        } else if (floodedness - 0.8D > 0.0D) {
             level = globalLava ? this.lavaLevel : SEA_LEVEL;
         } else if (floodedness - 0.4D > 0.0D) {
             level = this.randomizedLevel(x, y, z);
