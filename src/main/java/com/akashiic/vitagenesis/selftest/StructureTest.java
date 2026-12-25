@@ -113,6 +113,10 @@ final class StructureTest {
 
     private void structure(WorldServer world, CaveFeatures caves, StructureKind kind, int minY, int maxY,
         String... contents) {
+        if (!Structures.enabled(kind)) {
+            this.report.line(kind.id + " skipped: switched off, or its Et Futurum blocks and creatures are missing");
+            return;
+        }
         long t0 = System.nanoTime();
         int[] at = Structures.locate(world, caves, kind, 0, 0, 12);
         long t1 = System.nanoTime();

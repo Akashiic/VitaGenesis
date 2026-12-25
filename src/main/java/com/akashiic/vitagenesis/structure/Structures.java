@@ -75,7 +75,7 @@ public final class Structures {
     }
 
     /** Whether a kind is generated: switched on, and its blocks exist. */
-    static boolean enabled(StructureKind kind) {
+    public static boolean enabled(StructureKind kind) {
         return data != null && wanted(kind);
     }
 
