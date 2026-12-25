@@ -145,6 +145,20 @@ public final class SelfTest {
             case "reload":
                 this.reload(world, minY);
                 return;
+            case "structures":
+                new StructureTest(new StructureTest.Report() {
+
+                    @Override
+                    public void check(boolean ok, String what) {
+                        SelfTest.this.check(ok, what);
+                    }
+
+                    @Override
+                    public void line(String text) {
+                        SelfTest.this.line(text);
+                    }
+                }).run();
+                return;
             default:
                 this.fail("unknown phase " + phase);
         }

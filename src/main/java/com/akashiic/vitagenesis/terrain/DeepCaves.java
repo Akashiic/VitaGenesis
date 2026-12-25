@@ -34,6 +34,38 @@ public final class DeepCaves {
         void setVein(int lx, int y, int lz, byte vein);
     }
 
+    /** What the structures of a chunk do to its terrain. */
+    public interface Shaper {
+
+        /** Leaves everything as it is. */
+        Shaper NONE = new Shaper() {
+
+            @Override
+            public boolean shapes() {
+                return false;
+            }
+
+            @Override
+            public double density(int x, int y, int z) {
+                return 0.0D;
+            }
+
+            @Override
+            public boolean dry(int x, int z) {
+                return false;
+            }
+        };
+
+        /** False: {@link #density} is 0 everywhere in this chunk. */
+        boolean shapes();
+
+        /** Added to the density of the caves. */
+        double density(int x, int y, int z);
+
+        /** Whether the aquifers with their centre in a column hold no fluid: the deep dark. */
+        boolean dry(int x, int z);
+    }
+
     public static final class Settings {
 
         public boolean noiseCaves = true;
@@ -61,10 +93,16 @@ public final class DeepCaves {
     private DeepCaves() {}
 
     public static void generate(CaveNoise noise, int chunkX, int chunkZ, int minY, Settings settings, Chunk chunk) {
+        generate(noise, chunkX, chunkZ, minY, settings, chunk, Shaper.NONE);
+    }
+
+    public static void generate(CaveNoise noise, int chunkX, int chunkZ, int minY, Settings settings, Chunk chunk,
+        Shaper shaper) {
         int ceiling = settings.ceiling();
         if (ceiling <= minY) return;
-        Aquifer aquifer = new Aquifer(noise, chunkX, chunkZ, minY, -1, settings.aquifers);
-        if (settings.noiseCaves || settings.oreVeins) noisePass(noise, chunkX, chunkZ, minY, settings, aquifer, chunk);
+        Aquifer aquifer = new Aquifer(noise, chunkX, chunkZ, minY, -1, settings.aquifers, shaper);
+        if (settings.noiseCaves || settings.oreVeins)
+            noisePass(noise, chunkX, chunkZ, minY, settings, aquifer, chunk, shaper);
         if (settings.carvers) carve(noise.seed, chunkX, chunkZ, minY, settings, aquifer, chunk);
     }
 
@@ -76,7 +114,8 @@ public final class DeepCaves {
     }
 
     private static void noisePass(CaveNoise noise, int chunkX, int chunkZ, int minY, Settings settings, Aquifer aquifer,
-        Chunk chunk) {
+        Chunk chunk, Shaper shaper) {
+        boolean shapes = shaper.shapes();
         int ceiling = settings.ceiling();
         int cellsY = -minY / CELL_HEIGHT;
         int cornersY = cellsY + 1;
@@ -145,6 +184,7 @@ public final class DeepCaves {
                                         lerp(ridgeA, cellX, cellY, cellZ, cornersY, fx, fy, fz),
                                         lerp(ridgeB, cellX, cellY, cellZ, cornersY, fx, fy, fz));
                                     density = Math.min(density, noodle) + bias;
+                                    if (shapes) density += shaper.density(baseX + lx, y, baseZ + lz);
                                     substance = aquifer.compute(baseX + lx, y, baseZ + lz, density);
                                 }
                                 if (substance != Aquifer.SOLID) {

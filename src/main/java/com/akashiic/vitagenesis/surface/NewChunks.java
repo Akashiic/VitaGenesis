@@ -36,7 +36,7 @@ public final class NewChunks {
     }
 
     /** Whether VitaGenesis generates in this dimension: {@link LayerConfig#dimensions}. */
-    static boolean applies(World world) {
+    public static boolean applies(World world) {
         if (LayerConfig.dimensions == null || !BellowAPI.hasDeepLayers(world)) return false;
         for (int d : LayerConfig.dimensions) if (d == world.provider.dimensionId) return true;
         return false;

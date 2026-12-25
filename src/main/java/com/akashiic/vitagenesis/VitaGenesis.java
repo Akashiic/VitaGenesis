@@ -8,24 +8,27 @@ import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
+import com.akashiic.vitagenesis.structure.Structures;
+import com.akashiic.vitagenesis.structure.WorldEvents;
 import com.akashiic.vitagenesis.surface.OceanLife;
 import com.akashiic.vitagenesis.surface.SurfacePlants;
 import com.gtnewhorizon.gtnhlib.config.ConfigException;
 import com.gtnewhorizon.gtnhlib.config.ConfigurationManager;
 
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.Mod;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLServerAboutToStartEvent;
 import cpw.mods.fml.common.event.FMLServerStartedEvent;
+import cpw.mods.fml.common.event.FMLServerStartingEvent;
 import cpw.mods.fml.common.event.FMLServerStoppedEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 
 /**
  * 1.18+ world generation backported to 1.7.10. This first part shapes the deep layer of Below Core: noise caves,
  * aquifers, carvers, ore veins, lush, dripstone, sulfur and ice caves, geodes and the smaller cave features, with the
- * blocks of Et Futurum; new chunks also get the plants and oceans of newer versions on the surface. Server side only:
- * it adds no
- * block, item or packet.
+ * blocks of Et Futurum; new chunks also get the plants and oceans of newer versions on the surface, and
+ * the world its structures. Server side only: it adds no block, item or packet.
  */
 @Mod(
     modid = VitaGenesis.MODID,
@@ -51,6 +54,7 @@ public class VitaGenesis {
             ConfigurationManager.registerConfig(FeatureConfig.class);
             ConfigurationManager.registerConfig(LayerConfig.class);
             ConfigurationManager.registerConfig(SurfaceConfig.class);
+            ConfigurationManager.registerConfig(StructureConfig.class);
         } catch (ConfigException e) {
             throw new IllegalStateException(e);
         }
@@ -59,8 +63,10 @@ public class VitaGenesis {
     @Mod.EventHandler
     public void preInit(cpw.mods.fml.common.event.FMLPreInitializationEvent event) {
         if (event.getSide()
-            .isClient() && Boolean.getBoolean("vitagenesis.clienttest")) {
-            com.akashiic.vitagenesis.client.ClientSelfTest.register();
+            .isClient()) {
+            String test = System.getProperty("vitagenesis.clienttest", "false");
+            if (test.equals("structures")) com.akashiic.vitagenesis.client.StructureShots.register();
+            else if (test.equals("true")) com.akashiic.vitagenesis.client.ClientSelfTest.register();
         }
         if (Boolean.getBoolean("vitagenesis.selftest")) com.akashiic.vitagenesis.selftest.SelfTest.registerFeatures();
     }
@@ -87,6 +93,7 @@ public class VitaGenesis {
         GameRegistry.registerWorldGenerator(new SurfacePlants(), SurfacePlants.WEIGHT);
         GameRegistry.registerWorldGenerator(new OceanLife(), OceanLife.WEIGHT);
         BellowAPI.registerGenerator(GENERATOR_ID, this.generator);
+        WorldEvents.register(this.generator::features);
     }
 
     @Mod.EventHandler
@@ -94,6 +101,7 @@ public class VitaGenesis {
         this.generator.clearCaches();
         ExternalFeatures.clearWorlds();
         OceanLife.clearCaches();
+        Structures.close();
     }
 
     @Mod.EventHandler
@@ -101,6 +109,16 @@ public class VitaGenesis {
         // every mod registered its ores by now; before the first chunk of the world is generated
         Ores.resolve();
         ExternalFeatures.freeze();
+        Structures.open(
+            Loader.instance()
+                .getConfigDir()
+                .getAbsoluteFile()
+                .getParentFile());
+    }
+
+    @Mod.EventHandler
+    public void serverStarting(FMLServerStartingEvent event) {
+        event.registerServerCommand(new LocateCommand(this.generator));
     }
 
     /** Headless verification: {@code -Dvitagenesis.selftest=true [-Dvitagenesis.selftest.exit=true]}. */

@@ -17,6 +17,8 @@ import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.XoroshiroRandom;
+import com.akashiic.vitagenesis.structure.DeepStructures;
+import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.surface.NewChunks;
 import com.akashiic.vitagenesis.surface.OceanLife;
 import com.akashiic.vitagenesis.terrain.CaveNoise;
@@ -38,6 +40,10 @@ final class VitaGenerator implements IDeepGenerator {
     private final Map<Long, CaveNoise> noises = new HashMap<>();
     private final Map<Long, CaveFeatures> features = new HashMap<>();
     private final Map<Long, XoroshiroRandom.Positional> bedrock = new HashMap<>();
+
+    CaveFeatures features(long seed) {
+        return this.features.computeIfAbsent(seed, CaveFeatures::new);
+    }
 
     /** Drops the per-seed caches (server stopped: the next world may have another seed, Mystcraft ages add more). */
     void clearCaches() {
@@ -68,6 +74,7 @@ final class VitaGenerator implements IDeepGenerator {
             + s.fade
             + Ores.describe()
             + CaveFeatures.describe()
+            + Structures.describe()
             + ExternalFeatures.describe();
     }
 
@@ -100,9 +107,12 @@ final class VitaGenerator implements IDeepGenerator {
         CaveNoise noise = this.noises.computeIfAbsent(seed, CaveNoise::new);
         DeepCaves.Settings settings = CaveConfig.settings();
         SectionTerrain terrain = new SectionTerrain(chunk, minY);
-        DeepCaves.generate(noise, chunk.xPosition, chunk.zPosition, minY, settings, terrain);
-        this.features.computeIfAbsent(seed, CaveFeatures::new)
-            .paint(chunk, terrain, minY, settings);
+        CaveFeatures features = this.features(seed);
+        DeepStructures structures = Structures.deep(chunk.worldObj, features);
+        DeepCaves.Shaper shaper = structures == null ? features.shaper()
+            : structures.shaper(chunk.xPosition, chunk.zPosition, settings.ceiling());
+        DeepCaves.generate(noise, chunk.xPosition, chunk.zPosition, minY, settings, terrain, shaper);
+        features.paint(chunk, terrain, minY, settings);
         GenStats.add(GenStats.TERRAIN, System.nanoTime() - t);
     }
 

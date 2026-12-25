@@ -36,6 +36,12 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean iceCaves;
 
+    @Config.Comment({
+        "The deep dark: caves without water under the climate of mountains, with sculk that hears (shriekers call",
+        "the warden) and no other monsters (Et Futurum Chrono: sculk blocks). Ancient cities are built in it." })
+    @Config.DefaultBoolean(true)
+    public static boolean deepDark;
+
     @Config.Comment("Glow lichen on cave ceilings and walls.")
     @Config.DefaultBoolean(true)
     public static boolean glowLichen;
@@ -95,4 +101,11 @@ public class FeatureConfig {
     @Config.DefaultDouble(1.0)
     @Config.RangeDouble(min = 0.0, max = 2.0)
     public static double iceCaveTemperatureWeight;
+
+    @Config.Comment({
+        "Erosion below which a column has the deep dark. 26.4 has it below -0.225 where the ground is deepest;",
+        "lower: less deep dark, and fewer ancient cities." })
+    @Config.DefaultDouble(-0.225)
+    @Config.RangeDouble(min = -2.0, max = 1.0)
+    public static double deepDarkErosion;
 }

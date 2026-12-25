@@ -4,6 +4,7 @@
 #   2. full:      generation on -> area A gets its deep layer and caves from disk (retrogen), area B is new;
 #                 both are measured and checked, a checksum of their deep layer is written
 #   3. reload:    a fresh JVM reads both areas back and compares the checksum and the lit marks
+#   4. structures: in another new world, the nearest structure of every kind (downloads the game's files once)
 # Usage: tools/selftest.sh [floor, default -64] [extra gradle args]
 # Needs a Below Core checkout built with ./gradlew build in ../BelowCore (or -Pbellow.dir=<path>).
 set -euo pipefail
@@ -42,5 +43,7 @@ efr_experiments
 set_bellow false; phase bootstrap "$@"
 set_bellow true;  phase full "$@"
 phase reload "$@"
+rm -rf "$RUN/world"
+phase structures "$@"
 grep -h "^RESULT\|^FAIL" "$RUN"/vitagenesis-selftest-*.txt || true
 ! grep -q "^RESULT FAIL" "$RUN"/vitagenesis-selftest-*.txt

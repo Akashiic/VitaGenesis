@@ -17,7 +17,7 @@ import com.akashiic.vitagenesis.noise.NormalNoise;
  * <p>
  * Minecraft takes the biome whose climate box is nearest, so a cave biome reaches past its box until another biome is
  * nearer; {@code reach} is that distance for the ice and sulfur caves (0: only inside the box). They are only chosen
- * where neither lush nor dripstone caves are, so those stay where they were.
+ * where neither lush nor dripstone caves are, so those stay where they were. The deep dark comes before them.
  */
 public final class CaveBiomes {
 
@@ -26,6 +26,10 @@ public final class CaveBiomes {
     public static final int DRIPSTONE = 2;
     public static final int ICE = 3;
     public static final int SULFUR = 4;
+    public static final int DEEP_DARK = 5;
+
+    /** Inland of the coasts, whose erosion says nothing about the height of the land. */
+    private static final double DEEP_DARK_CONTINENTALNESS = -0.11D;
 
     /** The configured selection; one per use, so a change of the configuration cannot split a chunk. */
     static final class Selection {
@@ -42,6 +46,8 @@ public final class CaveBiomes {
         double iceBias;
         boolean sulfur;
         double sulfurReach;
+        boolean deepDark;
+        double deepDarkErosion;
 
         static Selection configured() {
             Selection s = new Selection();
@@ -53,6 +59,8 @@ public final class CaveBiomes {
             s.iceBias = FeatureConfig.iceCaveTemperatureWeight;
             s.sulfur = FeatureConfig.sulfurCaves && CaveBlocks.sulfurCaves;
             s.sulfurReach = FeatureConfig.sulfurCaveReach;
+            s.deepDark = FeatureConfig.deepDark && CaveBlocks.deepDark;
+            s.deepDarkErosion = FeatureConfig.deepDarkErosion;
             return s;
         }
     }
@@ -73,6 +81,21 @@ public final class CaveBiomes {
         this.weirdness = noises.create(Noises.RIDGE);
     }
 
+    /** Whether the climate of a column is that of the deep dark: under the high and rugged land of 26.4. */
+    boolean deepDarkClimate(int x, int z, Selection s) {
+        if (!s.deepDark) return false;
+        double sx = this.shift.getValue(x * 0.25D, 0.0D, z * 0.25D) * 4.0D;
+        double sz = this.shift.getValue(z * 0.25D, x * 0.25D, 0.0D) * 4.0D;
+        double qx = x * 0.25D + sx;
+        double qz = z * 0.25D + sz;
+        return this.deepDark(qx, qz, this.continentalness.getValue(qx, 0.0D, qz), s);
+    }
+
+    private boolean deepDark(double qx, double qz, double continentalness, Selection s) {
+        return s.deepDark && continentalness > DEEP_DARK_CONTINENTALNESS
+            && this.erosion.getValue(qx, 0.0D, qz) < s.deepDarkErosion;
+    }
+
     int at(int x, int z, BiomeGenBase biome, Selection s) {
         return biome == null ? this.at(x, z, 0.5F, 0.5F, s) : this.at(x, z, biome.rainfall, biome.temperature, s);
     }
@@ -91,6 +114,7 @@ public final class CaveBiomes {
         if (continentalness >= s.dripstoneMin) return DRIPSTONE;
         double humidity = this.vegetation.getValue(qx, 0.0D, qz) + s.lushBias * (Math.min(rainfall, 1.0F) - 0.5F);
         if (humidity >= s.lushMin) return LUSH;
+        if (this.deepDark(qx, qz, continentalness, s)) return DEEP_DARK;
         if (!s.ice && !s.sulfur) return NORMAL;
         // the two boxes lie at opposite ends of the weirdness, which rules most columns out by itself
         double weirdness = this.weirdness.getValue(qx, 0.0D, qz);
@@ -126,6 +150,7 @@ public final class CaveBiomes {
     static String describe() {
         Selection s = Selection.configured();
         return (s.ice ? " iceCaves=" + s.iceReach + "/" + s.iceBias : "")
-            + (s.sulfur ? " sulfurCaves=" + s.sulfurReach : "");
+            + (s.sulfur ? " sulfurCaves=" + s.sulfurReach : "")
+            + (s.deepDark ? " deepDark=" + s.deepDarkErosion : "");
     }
 }

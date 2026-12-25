@@ -17,6 +17,9 @@ import com.akashiic.vitagenesis.api.Step;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.Noises;
 import com.akashiic.vitagenesis.noise.NormalNoise;
+import com.akashiic.vitagenesis.structure.DeepStructures;
+import com.akashiic.vitagenesis.structure.StructureKind;
+import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.akashiic.vitagenesis.terrain.SectionTerrain;
 
@@ -44,6 +47,10 @@ public final class CaveFeatures {
     private static final int SALT_ICICLE_CLUSTER = 20;
     private static final int SALT_CREVASSE = 21;
     private static final int SALT_SPORE_BLOSSOM = 22;
+    private static final int SALT_SCULK_VEIN = 23;
+    private static final int SALT_SCULK_PATCH = 24;
+    private static final int SALT_TRIAL_CHAMBERS = 25;
+    private static final int SALT_ANCIENT_CITY = 26;
 
     private final long seed;
     private final CaveBiomes biomes;
@@ -63,6 +70,37 @@ public final class CaveFeatures {
         BiomeGenBase biome = world.getWorldChunkManager()
             .getBiomeGenAt(x, z);
         return this.biomes.at(x, z, biome, CaveBiomes.Selection.configured());
+    }
+
+    /** Whether the climate of a column is that of the deep dark. */
+    public boolean deepDarkClimate(int x, int z) {
+        return this.biomes.deepDarkClimate(x, z, CaveBiomes.Selection.configured());
+    }
+
+    /** The terrain without structures: the deep dark has no water. */
+    public DeepCaves.Shaper shaper() {
+        return new DeepCaves.Shaper() {
+
+            @Override
+            public boolean shapes() {
+                return false;
+            }
+
+            @Override
+            public double density(int x, int y, int z) {
+                return 0.0D;
+            }
+
+            @Override
+            public boolean dry(int x, int z) {
+                return CaveFeatures.this.deepDarkClimate(x, z);
+            }
+        };
+    }
+
+    /** Whether there is a deep dark at all. */
+    public static boolean deepDark() {
+        return FeatureConfig.deepDark && CaveBlocks.deepDark;
     }
 
     /** For {@code version()}: what the features of the cave biomes of 26.4 add; empty without their blocks. */
@@ -170,6 +208,8 @@ public final class CaveFeatures {
                         return CAVE_ICE;
                     case CaveBiomes.SULFUR:
                         return CAVE_SULFUR;
+                    case CaveBiomes.DEEP_DARK:
+                        return CAVE_DEEP_DARK;
                     default:
                         return CAVE_NORMAL;
                 }
@@ -194,6 +234,7 @@ public final class CaveFeatures {
     }
 
     public void decorate(IDeepRegion region, DeepCaves.Settings settings) {
+        DeepStructures structures = Structures.deep(region.world(), this);
         Level lv = new Level(region, settings.ceiling());
         BiomeMap biomes = new BiomeMap(region);
         int cx = region.centerChunkX();
@@ -259,6 +300,8 @@ public final class CaveFeatures {
             }
         }
 
+        if (structures != null) structures
+            .place(StructureKind.TRIAL_CHAMBERS, region, lv.ceiling, this.random(cx, cz, SALT_TRIAL_CHAMBERS));
         ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, region, context, external);
 
         // UNDERGROUND_ORES: the ores of the layer (1.18 list and modded), underwater magma, ore_clay
@@ -288,7 +331,11 @@ public final class CaveFeatures {
 
         ExternalFeatures.run(Step.UNDERGROUND_ORES, region, context, external);
 
-        // UNDERGROUND_DECORATION: glow lichen, dripstone clusters, pointed dripstone, sulfur spikes, ice caves
+        // UNDERGROUND_DECORATION: ancient cities, sculk, glow lichen, dripstone clusters, pointed dripstone, sulfur
+        // spikes, ice caves
+        if (structures != null)
+            structures.place(StructureKind.ANCIENT_CITY, region, lv.ceiling, this.random(cx, cz, SALT_ANCIENT_CITY));
+        if (biomes.selection.deepDark) this.sculk(lv, biomes, cx, cz);
         if (FeatureConfig.glowLichen && CaveBlocks.glowLichen != null) {
             Random r = this.random(cx, cz, 4);
             int count = Placement.scaledCount(r, Placement.uniform(r, 104, 157), minY, top);
@@ -371,6 +418,24 @@ public final class CaveFeatures {
                 int hit = Placement.scan(lv, x, y, z, down ? -1 : 1, lv::solid, lv::air, 12);
                 if (hit == Integer.MIN_VALUE) continue;
                 kind.pointed(lv, r, x, hit + (down ? 1 : -1), z);
+            }
+        }
+    }
+
+    /** {@code sculk_vein} and {@code sculk_patch_deep_dark}. */
+    private void sculk(Level lv, BiomeMap biomes, int cx, int cz) {
+        int top = Placement.MAX_TERRAIN_HEIGHT;
+        for (int salt = SALT_SCULK_VEIN; salt <= SALT_SCULK_PATCH; salt++) {
+            Random r = this.random(cx, cz, salt);
+            boolean vein = salt == SALT_SCULK_VEIN;
+            int count = Placement.scaledCount(r, vein ? Placement.uniform(r, 204, 250) : 256, lv.minY, top);
+            for (int i = 0; i < count; i++) {
+                int x = (cx << 4) + r.nextInt(16);
+                int z = (cz << 4) + r.nextInt(16);
+                int y = Placement.uniform(r, lv.minY, top);
+                if (y > lv.ceiling || biomes.at(x, z) != CaveBiomes.DEEP_DARK) continue;
+                if (vein) SculkPatches.vein(lv, r, x, y, z);
+                else SculkPatches.deepDark(lv, r, x, y, z);
             }
         }
     }

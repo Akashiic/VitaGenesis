@@ -301,6 +301,38 @@ um chunk em volta; o chunk ganha a marca `P`, e o `onLit` espalha a luz depois.
 O clima da terra continua o da 1.7.10, então um recife pode ficar perto de uma costa fria. Icebergs, ruínas,
 naufrágios e peixes não são gerados.
 
+### 8.4 Deep Dark
+
+O Deep Dark é escolhido por coluna, depois de gotejamento e verdejante, com os limites da 26.4: erosão < −0,225 e
+continentalidade > −0,11. Ele não tem aquíferos (nível da água abaixo do mundo). As manchas de sculk usam o porte do
+`SculkSpreader` de geração (`SculkSpread`).
+
+### 8.5 Estruturas
+
+Pacote `structure`. As peças, pools, processadores e loot tables são lidos dos arquivos do jogo 26.4.1 (`GameData`),
+que não são redistribuídos: o servidor baixa o jar da Mojang uma vez, confere o SHA-1 e guarda só o necessário.
+
+| parte | classe |
+|---|---|
+| encaixe das peças (`JigsawPlacement`), apelidos de pool | `JigsawAssembler`, `PoolAliases` |
+| planta da mansão (código, não dados) | `Mansion` |
+| blocos novos → bloco e metadata da 1.7.10 | `LegacyBlocks`, `LegacyItems` |
+| dados de tile entity, baús, criaturas | `BlockWriter`, `Loot` |
+| posição (`random_spread`) | `StructureGrid` |
+| terreno em volta das peças do fundo (`Beardifier`) | `Beard` |
+
+| escolha | motivo |
+|---|---|
+| fundo: planejada por semente, cada chunk escreve só a sua parte pela API do Below Core | não depende da ordem dos chunks; vale também no retrogen |
+| superfície e Nether: decidida quando o primeiro chunk da caixa nasce, recusada se algum já existia, decisão salva em `vitagenesis_structures` | regra de ouro: nada em Y ≥ 0 muda num chunk que já existe, e nada de meia estrutura |
+| superfície escreve no chunk antes da população, direto nas seções | nenhum vizinho é carregado; a luz do céu é refeita no próprio chunk |
+| o servidor para se faltarem os arquivos | gerar sem eles perderia as estruturas daqueles chunks para sempre |
+| posto em terreno com até 6 blocos de desnível e rampa em volta | a superfície é a da 1.7.10, sem densidade para o `beard_thin` |
+
+Diferenças da 26.4: o spawner de desafio do Chrono tem uma configuração só, então as câmaras usam a normal também no
+modo sinistro; na 1.7.10 o cubo de enxofre é do tipo monstro e não aparece no pacífico; os biomas da superfície são
+os da 1.7.10.
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o
@@ -348,6 +380,10 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
      água, a luz dos pepinos-do-mar e, com um mod de água em blocos, a água nos corais; com `surface.oceans=false`,
      exige zero.
 3. `reload`: uma JVM nova relê as quatro áreas e compara o checksum (blocos, metas, luz de bloco) e as marcas de luz.
+
+4. `structures` (com o Et Futurum Chrono): num mundo novo, acha a estrutura mais próxima de cada tipo, gera em volta e
+   confere blocos, tile entities, baús, criaturas e quem pode nascer ali. `tools/clienttest.sh structures` tira
+   capturas de cada uma.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |
 |---|---|---|---|
