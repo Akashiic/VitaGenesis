@@ -47,6 +47,39 @@ class StructuresTest {
     }
 
     @Test
+    void aTreasureIsKeptInOneOfAHundredChunks() {
+        int kept = 0;
+        for (int x = 0; x < 200; x++) for (int z = 0; z < 200; z++) if (StructureGrid.kept(SEED, x, z, 0.01F)) kept++;
+        assertTrue(kept > 300 && kept < 500, "kept " + kept);
+    }
+
+    /** The suspicious blocks must not depend on the chunk that is written. */
+    @Test
+    void capsChangeSoManyOfTheMatchingBlocks() {
+        ModernState gravel = ModernState.parse("gravel");
+        Processors processors = Processors
+            .ruin(1.0F, new Processors.Cap(s -> s.is("gravel"), ModernState.parse("suspicious_gravel"), "loot", 5));
+        String first = null;
+        for (int run = 0; run < 2; run++) {
+            List<Processors.Block> blocks = new ArrayList<>();
+            for (int i = 0; i < 40; i++) blocks
+                .add(new Processors.Block(i, 0, 0, i % 2 == 0 ? gravel : ModernState.parse("bricks"), new int[3]));
+            processors.cap(blocks, new Random(7));
+            StringBuilder changed = new StringBuilder();
+            int count = 0;
+            for (Processors.Block b : blocks) if (b.loot != null) {
+                assertTrue(b.state.is("suspicious_gravel") && b.x % 2 == 0);
+                changed.append(b.x)
+                    .append(' ');
+                count++;
+            }
+            assertEquals(5, count);
+            if (first != null) assertEquals(first, changed.toString());
+            first = changed.toString();
+        }
+    }
+
+    @Test
     void rareKeepsAboutOneOfFive() {
         int kept = 0;
         for (int x = 0; x < 200; x++)
@@ -116,6 +149,22 @@ class StructuresTest {
         assertEquals(
             "minecraft:sapling:2",
             blocks.get(ModernState.parse("birch_sapling"))
+                .toString());
+        assertEquals(
+            "etfuturum:packed_mud:1",
+            blocks.get(ModernState.parse("mud_bricks"))
+                .toString());
+        assertEquals(
+            "etfuturum:wood_fence:5",
+            blocks.get(ModernState.parse("pale_oak_fence"))
+                .toString());
+        assertEquals(
+            "minecraft:red_mushroom_block:1",
+            blocks.get(ModernState.parse("red_mushroom_block[north=true,west=true]"))
+                .toString());
+        assertEquals(
+            "minecraft:double_plant:8",
+            blocks.get(ModernState.parse("peony[half=upper]"))
                 .toString());
         assertNull(blocks.get(ModernState.parse("no_such_block")));
         // without the block of Et Futurum the next best one is taken

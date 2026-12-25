@@ -9,6 +9,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
@@ -17,6 +18,11 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
  * calculated once afterwards ({@link #finish}).
  */
 final class ChunkLevel extends WorldLevel {
+
+    /** Blocks around the pieces of a buried structure that are ground. */
+    static final int BURIED = 3;
+    private static final int SOIL = 4;
+    private static final int SEA = 63;
 
     private final World world;
     private final Chunk chunk;
@@ -119,9 +125,60 @@ final class ChunkLevel extends WorldLevel {
             for (int y = height + tolerance; y < this.surface(x, z); y++) this.put(x, y, z, Blocks.air, 0);
             if (height + tolerance > 0) this.put(x, height + tolerance - 1, z, top, topMeta);
         } else if (ground < height - tolerance) {
+            if (ground < SEA && height - tolerance >= SEA) { // the bed of a river that is land now
+                BiomeGenBase biome = this.world.getBiomeGenForCoords(x, z);
+                top = biome.topBlock;
+                topMeta = biome.field_150604_aj;
+                below = biome.fillerBlock;
+                belowMeta = below == Blocks.sand ? topMeta : 0;
+            }
             for (int y = ground - 1; y < height - tolerance - 1; y++) this.put(x, y, z, below, belowMeta);
             this.put(x, height - tolerance - 1, z, top, topMeta);
         }
+    }
+
+    /**
+     * Fills what is open around the pieces of a structure that lies in the ground ({@code bury}): with stone, and with
+     * the soil of the biome near the surface.
+     */
+    void bury(Start start) {
+        for (int i = 0; i < 256; i++) {
+            int x = this.area.minX + (i & 15);
+            int z = this.area.minZ + (i >> 4);
+            if (!start.box.grown(BURIED)
+                .intersects(x, z, x, z)) continue;
+            BiomeGenBase biome = this.world.getBiomeGenForCoords(x, z);
+            int ground = this.surface(x, z);
+            int raised = 0;
+            for (int y = Math.max(start.box.minY - BURIED, 1); y <= start.box.maxY + BURIED * 2; y++) {
+                Material material = this.block(x, y, z)
+                    .getMaterial();
+                if (material.blocksMovement() || !buried(start, x, y, z)) continue;
+                boolean soil = y >= ground - SOIL;
+                this.put(
+                    x,
+                    y,
+                    z,
+                    soil ? biome.fillerBlock : Blocks.stone,
+                    soil && biome.fillerBlock == Blocks.sand ? biome.field_150604_aj : 0);
+                if (y >= ground) raised = y;
+            }
+            if (raised == 0) continue;
+            if (this.block(x, ground - 1, z) == Blocks.grass) this.put(x, ground - 1, z, biome.fillerBlock, 0);
+            this.put(x, raised, z, biome.topBlock, biome.field_150604_aj);
+        }
+    }
+
+    private static boolean buried(Start start, int x, int y, int z) {
+        for (Piece piece : start.pieces) {
+            if (!((PoolPiece) piece).element.rigid) continue;
+            Box b = piece.box;
+            double dx = Math.max(0, Math.max(b.minX - x, x - b.maxX));
+            double dy = Math.max(0, Math.max(b.minY - y, y - b.maxY)) / 2.0D;
+            double dz = Math.max(0, Math.max(b.minZ - z, z - b.maxZ));
+            if (dx * dx + dy * dy + dz * dz < BURIED * BURIED) return true;
+        }
+        return false;
     }
 
     /** Light and heights of the chunk as it is now. */

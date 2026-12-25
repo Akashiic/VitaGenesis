@@ -87,10 +87,19 @@ quantidades são os de lá):
 | Mansão da floresta | Roofed Forest e Pale Garden | vindicator, evoker (e os vex dele), allay preso |
 | Posto de saqueadores | planície, deserto, savana, taiga, neve, montanha | pillagers em volta, allay ou golem preso |
 | Bastião em ruínas | Nether, menos Basalt Deltas | piglin, piglin bruto, hoglin |
+| Ruínas de trilha | enterradas em taigas, selvas e bétulas altas | cascalho suspeito com cacos e moldes |
+| Acampamento abandonado | florestas, taigas, savana, pântano, um modelo por bioma | baú e barris |
+| Ruínas oceânicas | fundo dos oceanos, de pedra ou de arenito | drowned, baú, areia ou cascalho suspeito |
+| Iglu | Ice Plains e Cold Taiga | metade tem laboratório com aldeão e aldeão zumbi |
+| Tesouro enterrado | praias | baú com coração do mar |
+| Fóssil do Nether | Soul Sand Valley, ou sobre areia das almas | ossos, às vezes um dried ghast |
 
-- **As do fundo** nascem junto com a camada, também embaixo de chunks antigos. **Mansão, posto e bastião** só nascem
-  onde nenhum chunk do lugar deles existia: num mundo pré-gerado, só fora da área pré-gerada.
+- **As do fundo** nascem junto com a camada, também embaixo de chunks antigos. **Todas as outras** só nascem
+  onde nenhum chunk do lugar delas existia: num mundo pré-gerado, só fora da área pré-gerada.
 - `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima.
+- Cada uma tem a sua chave em `structures`, e as listas de biomas também ficam ali.
+- Os baús não trazem os mapas de estrutura: o Chrono ainda não tem esse item. Naufrágio e portal em ruínas já são
+  gerados pelo Chrono.
 - Nas cavernas de enxofre nascem cubos de enxofre; no Deep Dark, na cidade e nas câmaras não nasce mob comum.
 - **Arquivos do jogo**: são da Mojang e não vêm no mod. No primeiro início o servidor baixa o jogo 26.4.1 da Mojang
   (43 MB) e guarda os ~4 MB de que precisa na pasta `vitagenesis/`, ao lado de `config/`. Sem internet, ponha ali o

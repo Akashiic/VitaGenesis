@@ -5,10 +5,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 /** The processors of a structure: they age, replace and protect single blocks while a piece is written. */
 final class Processors {
@@ -21,6 +23,8 @@ final class Processors {
         final int z;
         /** Not rotated yet. */
         ModernState state;
+        /** Loot table that replaces the data of the structure file, or null. */
+        String loot;
         /** Reference position of the structure. */
         final int refX;
         final int refY;
@@ -48,12 +52,60 @@ final class Processors {
         boolean test(StructureLevel level, Block block, Random random);
     }
 
-    static final Processors NONE = new Processors(Collections.emptyList());
+    /** Changes a limited number of the matching blocks of a piece, chosen by chance ({@code capped}). */
+    static final class Cap {
+
+        final Predicate<ModernState> input;
+        final ModernState output;
+        final String loot;
+        final int limit;
+
+        Cap(Predicate<ModernState> input, ModernState output, String loot, int limit) {
+            this.input = input;
+            this.output = output;
+            this.loot = loot;
+            this.limit = limit;
+        }
+    }
+
+    static final Processors NONE = new Processors(Collections.emptyList(), Collections.emptyList());
 
     private final List<Processor> list;
+    private final List<Cap> caps;
 
-    private Processors(List<Processor> list) {
+    private Processors(List<Processor> list, List<Cap> caps) {
         this.list = list;
+        this.caps = caps;
+    }
+
+    /** Those of the pieces of an ocean ruin. */
+    static Processors ruin(float integrity, Cap cap) {
+        return new Processors(Collections.singletonList(rot(integrity, null)), Collections.singletonList(cap));
+    }
+
+    boolean capped() {
+        return !this.caps.isEmpty();
+    }
+
+    /**
+     * Applies the caps to all blocks of a piece that are left after {@link #process}. They must be the same in the same
+     * order whichever part of the piece is written.
+     */
+    void cap(List<Block> blocks, Random random) {
+        for (Cap cap : this.caps) {
+            List<Block> matching = new ArrayList<>();
+            for (Block b : blocks) if (b.loot == null && cap.input.test(b.state)) matching.add(b);
+            for (int i = 0; i < cap.limit && !matching.isEmpty(); i++) {
+                Block b = matching.remove(random.nextInt(matching.size()));
+                b.state = cap.output;
+                b.loot = cap.loot;
+            }
+        }
+    }
+
+    private static Processor rot(float integrity, Set<String> rottable) {
+        return (level, b) -> rottable != null && !rottable.contains(b.state.id)
+            || new Random(Mth.seed(b.x, b.y, b.z)).nextFloat() <= integrity;
     }
 
     boolean process(StructureLevel level, Block block) {
@@ -69,8 +121,39 @@ final class Processors {
             : json.getAsJsonObject()
                 .getAsJsonArray("processors");
         List<Processor> list = new ArrayList<>();
-        for (JsonElement e : array) list.add(processor(data, e.getAsJsonObject()));
-        return list.isEmpty() ? NONE : new Processors(list);
+        List<Cap> caps = new ArrayList<>();
+        for (JsonElement e : array) {
+            JsonObject processor = e.getAsJsonObject();
+            if (ModernState.plain(
+                processor.get("processor_type")
+                    .getAsString())
+                .equals("capped")) caps.add(cap(data, processor));
+            else if (caps.isEmpty()) list.add(processor(data, processor));
+            else throw new IllegalArgumentException("A structure processor after a capped one");
+        }
+        return list.isEmpty() && caps.isEmpty() ? NONE : new Processors(list, caps);
+    }
+
+    private static Cap cap(GameData data, JsonObject json) {
+        JsonArray rules = json.getAsJsonObject("delegate")
+            .getAsJsonArray("rules");
+        if (rules.size() != 1) throw new IllegalArgumentException("A capped structure processor with several rules");
+        JsonObject rule = rules.get(0)
+            .getAsJsonObject();
+        JsonObject input = rule.getAsJsonObject("input_predicate");
+        if (!input.has("tag")) throw new IllegalArgumentException("Unknown capped structure rule " + input);
+        Set<String> blocks = data.blocks(
+            new JsonPrimitive(
+                "#" + input.get("tag")
+                    .getAsString()));
+        return new Cap(
+            state -> blocks.contains(state.id),
+            ModernState.parse(rule.get("output_state")),
+            rule.getAsJsonObject("block_entity_modifier")
+                .get("loot_table")
+                .getAsString(),
+            json.get("limit")
+                .getAsInt());
     }
 
     private static Processor processor(GameData data, JsonObject json) {
@@ -82,8 +165,7 @@ final class Processors {
                 float integrity = json.get("integrity")
                     .getAsFloat();
                 Set<String> rottable = json.has("rottable_blocks") ? data.blocks(json.get("rottable_blocks")) : null;
-                return (level, b) -> rottable != null && !rottable.contains(b.state.id)
-                    || new Random(Mth.seed(b.x, b.y, b.z)).nextFloat() <= integrity;
+                return rot(integrity, rottable);
             }
             case "protected_blocks":
                 return (level, b) -> !level.isProtected(b.x, b.y, b.z);
@@ -142,7 +224,7 @@ final class Processors {
             }
             case "tag_match": {
                 Set<String> blocks = data.blocks(
-                    new com.google.gson.JsonPrimitive(
+                    new JsonPrimitive(
                         "#" + json.get("tag")
                             .getAsString()));
                 if (world) break;

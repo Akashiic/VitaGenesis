@@ -316,6 +316,7 @@ que não são redistribuídos: o servidor baixa o jar da Mojang uma vez, confere
 |---|---|
 | encaixe das peças (`JigsawPlacement`), apelidos de pool | `JigsawAssembler`, `PoolAliases` |
 | planta da mansão (código, não dados) | `Mansion` |
+| ruínas oceânicas, iglu, tesouro e fóssil (código, não dados) | `OceanRuins`, `Igloo`, `SmallStructures` |
 | blocos novos → bloco e metadata da 1.7.10 | `LegacyBlocks`, `LegacyItems` |
 | dados de tile entity, baús, criaturas | `BlockWriter`, `Loot` |
 | posição (`random_spread`) | `StructureGrid` |
@@ -328,10 +329,15 @@ que não são redistribuídos: o servidor baixa o jar da Mojang uma vez, confere
 | superfície escreve no chunk antes da população, direto nas seções | nenhum vizinho é carregado; a luz do céu é refeita no próprio chunk |
 | o servidor para se faltarem os arquivos | gerar sem eles perderia as estruturas daqueles chunks para sempre |
 | posto em terreno com até 6 blocos de desnível e rampa em volta | a superfície é a da 1.7.10, sem densidade para o `beard_thin` |
+| acampamento com a mesma rampa; leito de rio erguido acima do mar ganha o chão do bioma | idem |
+| ruínas de trilha: o vão em volta das peças é preenchido com pedra e terra | idem, para o `bury` |
+| tesouro e fóssil ficam dentro de um chunk só | nascem em qualquer chunk novo, sem depender dos vizinhos |
+| o bloco suspeito sorteado (`capped`) depende só da posição da peça | cada chunk escreve a sua parte e chega ao mesmo sorteio |
 
 Diferenças da 26.4: o spawner de desafio do Chrono tem uma configuração só, então as câmaras usam a normal também no
 modo sinistro; na 1.7.10 o cubo de enxofre é do tipo monstro e não aparece no pacífico; os biomas da superfície são
-os da 1.7.10.
+os da 1.7.10; os acampamentos nascem sem as árvores plantadas pelas peças deles; os mapas de estrutura não existem no
+Chrono e ficam fora dos baús.
 
 ## 9. Luz e fluidos
 

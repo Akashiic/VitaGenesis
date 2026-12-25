@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.block.Block;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
@@ -96,9 +97,25 @@ public final class Structures {
             case BASTION:
                 return StructureConfig.bastions && CaveBlocks.blackstone != null
                     && BlockWriter.entityName("piglin_brute") != null;
+            case TRAIL_RUINS:
+                return StructureConfig.trailRuins && exists("packed_mud") && exists("suspicious_gravel");
+            case ABANDONED_CAMP:
+                return StructureConfig.abandonedCamps && exists("campfire") && exists("barrel");
+            case OCEAN_RUIN:
+                return StructureConfig.oceanRuins && BlockWriter.entityName("drowned") != null;
+            case IGLOO:
+                return StructureConfig.igloos;
+            case BURIED_TREASURE:
+                return StructureConfig.buriedTreasures;
+            case NETHER_FOSSIL:
+                return StructureConfig.netherFossils && exists("bone");
             default:
                 return false;
         }
+    }
+
+    private static boolean exists(String block) {
+        return Block.blockRegistry.containsKey("etfuturum:" + block);
     }
 
     /** For {@code version()} of the deep generator. */
@@ -133,8 +150,16 @@ public final class Structures {
             if (contains(StructureConfig.surfaceDimensions, dimension)) {
                 kinds.add(StructureKind.MANSION);
                 kinds.add(StructureKind.PILLAGER_OUTPOST);
+                kinds.add(StructureKind.TRAIL_RUINS);
+                kinds.add(StructureKind.ABANDONED_CAMP);
+                kinds.add(StructureKind.OCEAN_RUIN);
+                kinds.add(StructureKind.IGLOO);
+                kinds.add(StructureKind.BURIED_TREASURE);
             }
-            if (contains(StructureConfig.netherDimensions, dimension)) kinds.add(StructureKind.BASTION);
+            if (contains(StructureConfig.netherDimensions, dimension)) {
+                kinds.add(StructureKind.BASTION);
+                kinds.add(StructureKind.NETHER_FOSSIL);
+            }
             SURFACE.put(
                 dimension,
                 kinds.isEmpty() ? null

@@ -5,6 +5,8 @@ import java.util.Random;
 /** Where the structures of one kind may start: one chunk in every cell of a grid ({@code random_spread}). */
 final class StructureGrid {
 
+    private static final int FREQUENCY_SALT = 10387320;
+
     private final int salt;
     final int spacing;
     private final int separation;
@@ -61,5 +63,11 @@ final class StructureGrid {
         Random random = new Random(x ^ z << 4 ^ seed);
         random.nextInt();
         return random.nextInt(oneOf) == 0;
+    }
+
+    /** {@code legacy_type_2}: whether one of the starts exists that are kept with a probability. */
+    static boolean kept(long seed, int chunkX, int chunkZ, float probability) {
+        return new Random(chunkX * 341873128712L + chunkZ * 132897987541L + seed + FREQUENCY_SALT).nextFloat()
+            < probability;
     }
 }

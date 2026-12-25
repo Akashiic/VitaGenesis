@@ -44,11 +44,37 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean bastions;
 
-    @Config.Comment("Dimensions with mansions and pillager outposts.")
+    @Config.Comment("Trail ruins in the ground, with suspicious gravel to brush.")
+    @Config.DefaultBoolean(true)
+    public static boolean trailRuins;
+
+    @Config.Comment("Abandoned camps of 26.4 in the forests.")
+    @Config.DefaultBoolean(true)
+    public static boolean abandonedCamps;
+
+    @Config.Comment("Ruins on the floor of the oceans, with drowned and suspicious sand or gravel.")
+    @Config.DefaultBoolean(true)
+    public static boolean oceanRuins;
+
+    @Config.Comment("Igloos, half of them with a laboratory below.")
+    @Config.DefaultBoolean(true)
+    public static boolean igloos;
+
+    @Config.Comment("Buried treasures: chests in beaches.")
+    @Config.DefaultBoolean(true)
+    public static boolean buriedTreasures;
+
+    @Config.Comment({
+        "Nether fossils, some with a dried ghast: in the biomes of netherFossilBiomes, and on soul sand in",
+        "all others." })
+    @Config.DefaultBoolean(true)
+    public static boolean netherFossils;
+
+    @Config.Comment("Dimensions with the structures above 0 of the overworld.")
     @Config.DefaultIntList({ 0 })
     public static int[] surfaceDimensions;
 
-    @Config.Comment("Dimensions with bastion remnants.")
+    @Config.Comment("Dimensions with bastion remnants and Nether fossils.")
     @Config.DefaultIntList({ -1 })
     public static int[] netherDimensions;
 
@@ -66,6 +92,51 @@ public class StructureConfig {
     @Config.Comment("Names of the biomes without bastion remnants; they are in every other biome of their dimensions.")
     @Config.DefaultStringList({ "Basalt Deltas" })
     public static String[] noBastionBiomes;
+
+    @Config.Comment("Names of the biomes with trail ruins.")
+    @Config.DefaultStringList({ "Taiga", "TaigaHills", "Cold Taiga", "Cold Taiga Hills", "Mega Taiga",
+        "Mega Taiga Hills", "Mega Spruce Taiga", "Mega Spruce Taiga Hills", "Birch Forest M", "Birch Forest Hills M",
+        "Jungle", "JungleHills" })
+    public static String[] trailRuinBiomes;
+
+    @Config.Comment({ "Biomes with abandoned camps, and which one of 26.4 it is there: <name of the biome>=<camp>.",
+        "Camps: bamboo_jungle, birch_forest, cherry_grove, dappled_forest, flower_forest, forest, meadow,",
+        "old_growth_birch_forest, old_growth_pine_taiga, old_growth_spruce_taiga, pale_garden, savanna, snowy_taiga,",
+        "sparse_jungle, swamp, taiga, windswept_forest, wooded_badlands." })
+    @Config.DefaultStringList({ "Forest=forest", "ForestHills=forest", "Flower Forest=flower_forest",
+        "Birch Forest=birch_forest", "Birch Forest Hills=birch_forest", "Birch Forest M=old_growth_birch_forest",
+        "Birch Forest Hills M=old_growth_birch_forest", "Taiga=taiga", "TaigaHills=taiga", "Cold Taiga=snowy_taiga",
+        "Cold Taiga Hills=snowy_taiga", "Mega Taiga=old_growth_pine_taiga", "Mega Taiga Hills=old_growth_pine_taiga",
+        "Mega Spruce Taiga=old_growth_spruce_taiga", "Mega Spruce Taiga Hills=old_growth_spruce_taiga",
+        "JungleEdge=sparse_jungle", "JungleEdge M=sparse_jungle", "Swampland=swamp", "Savanna=savanna",
+        "Extreme Hills+=windswept_forest", "Mesa Plateau F=wooded_badlands", "Bamboo Jungle=bamboo_jungle",
+        "Cherry Grove=cherry_grove", "Dappled Forest=dappled_forest", "Meadow=meadow", "Pale Garden=pale_garden" })
+    public static String[] campBiomes;
+
+    @Config.Comment("Names of the biomes with igloos.")
+    @Config.DefaultStringList({ "Ice Plains", "Cold Taiga", "Cold Taiga Hills" })
+    public static String[] iglooBiomes;
+
+    @Config.Comment("Names of the biomes with buried treasures.")
+    @Config.DefaultStringList({ "Beach", "Cold Beach" })
+    public static String[] buriedTreasureBiomes;
+
+    @Config.Comment("Names of the biomes with Nether fossils on every ground.")
+    @Config.DefaultStringList({ "Soul Sand Valley" })
+    public static String[] netherFossilBiomes;
+
+    /** The camp of a biome, or null. */
+    public static String campOf(String biome) {
+        if (campBiomes != null) for (String entry : campBiomes) {
+            int at = entry.lastIndexOf('=');
+            if (at > 0 && entry.substring(0, at)
+                .trim()
+                .equals(biome))
+                return entry.substring(at + 1)
+                    .trim();
+        }
+        return null;
+    }
 
     @Config.Comment({
         "Creatures of 26.4 where they belong: nothing but the warden in the deep dark, nothing but what its",

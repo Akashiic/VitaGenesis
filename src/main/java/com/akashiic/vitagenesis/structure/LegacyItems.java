@@ -16,6 +16,11 @@ final class LegacyItems {
         "rib", "spire", "wayfinder", "shaper", "silence", "raiser", "host", "flow", "bolt" };
     private static final String[] BANNER_PATTERNS = { "flower", "creeper", "skull", "mojang", "globe", "piglin", "flow",
         "guster" };
+    /** In the order of the metadata of Et Futurum's pottery sherds. */
+    private static final String[] SHERDS = { "angler", "archer", "arms_up", "blade", "brewer", "burn", "danger",
+        "explorer", "flow", "friend", "guster", "heart", "heartbreak", "howl", "miner", "mourner", "plenty", "prize",
+        "scrape", "sheaf", "shelter", "skull", "snort" };
+    private static final String[] ARMORS = { "copper", "iron", "golden", "diamond", "netherite" };
     private static final String[] DYES = { "black", "red", "green", "brown", "blue", "purple", "cyan", "light_gray",
         "gray", "pink", "lime", "yellow", "light_blue", "magenta", "orange", "white" };
 
@@ -33,6 +38,7 @@ final class LegacyItems {
         ITEMS.put("cod", MC + "fish");
         ITEMS.put("salmon", MC + "fish@1");
         ITEMS.put("cooked_cod", MC + "cooked_fished");
+        ITEMS.put("cooked_salmon", MC + "cooked_fished@1");
         ITEMS.put("splash_potion", MC + "potion");
         ITEMS.put("oak_door", MC + "wooden_door");
         ITEMS.put("oak_boat", MC + "boat");
@@ -43,6 +49,8 @@ final class LegacyItems {
         ITEMS.put("crimson_fungus", EF + "nether_fungus@0");
         ITEMS.put("crimson_nylium", EF + "nylium@0");
         ITEMS.put("crimson_roots", EF + "nether_roots@0");
+        ITEMS.put("straw_bed", EF + "straw_bed");
+        for (int i = 0; i < ARMORS.length; i++) ITEMS.put(ARMORS[i] + "_nautilus_armor", EF + "nautilus_armor@" + i);
         ITEMS.put("iron_nugget", EF + "nugget_iron");
         ITEMS.put("glow_berries", EF + "glow_berries_item");
         ITEMS.put("music_disc_5", EF + "five_record");
@@ -51,6 +59,9 @@ final class LegacyItems {
             ITEMS.put(TRIMS[i] + "_armor_trim_smithing_template", EF + "smithing_template@" + (i + 1));
         for (int i = 0; i < BANNER_PATTERNS.length; i++)
             ITEMS.put(BANNER_PATTERNS[i] + "_banner_pattern", EF + "banner_pattern@" + i);
+        for (int i = 0; i < SHERDS.length; i++) ITEMS.put(SHERDS[i] + "_pottery_sherd", EF + "pottery_sherd@" + i);
+        for (int i = 0; i < LegacyBlocks.COLORS.length; i++)
+            ITEMS.put(LegacyBlocks.COLORS[i] + "_cushion", EF + "cushion@" + i);
         for (int i = 0; i < DYES.length; i++) ITEMS.put(DYES[i] + "_dye", MC + "dye@" + i);
         for (String disc : new String[] { "13", "cat", "blocks", "chirp", "far", "mall", "mellohi", "stal", "strad",
             "ward", "11", "wait" }) ITEMS.put("music_disc_" + disc, MC + "record_" + disc);

@@ -1,10 +1,13 @@
 package com.akashiic.vitagenesis.structure;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 
 /** One structure file of the game. */
 final class Template {
@@ -243,6 +246,7 @@ final class Template {
     }
 
     void placeBlocks(StructureLevel level, int px, int py, int pz, Settings s) {
+        Map<Integer, Processors.Block> capped = s.processors.capped() ? this.capped(level, px, py, pz, s) : null;
         // blocks with data go last, as the game does
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < this.blocks.length / 4; i++) {
@@ -262,12 +266,36 @@ final class Template {
                 ModernState last = this.finalStates.get(i);
                 if (last != null) state = last;
                 if (state.is("structure_void")) continue; // the block of the world stays
-                Processors.Block block = new Processors.Block(x, y, z, state, s.reference);
-                if (!s.processors.process(level, block)) continue;
+                Processors.Block block;
+                if (capped != null) {
+                    block = capped.get(i);
+                    if (block == null) continue;
+                } else {
+                    block = new Processors.Block(x, y, z, state, s.reference);
+                    if (!s.processors.process(level, block)) continue;
+                }
                 if (s.terrainMatching) y = level.surface(x, z) - 1 + by;
-                if (level.contains(x, y, z)) level.set(x, y, z, this.turn(block.state, s), nbt);
+                if (level.contains(x, y, z)) level.set(
+                    x,
+                    y,
+                    z,
+                    this.turn(block.state, s),
+                    block.loot == null ? nbt : Collections.singletonMap("LootTable", block.loot));
             }
         }
+    }
+
+    /** All blocks of a piece as its processors leave them, by index; those that rot away are missing. */
+    private Map<Integer, Processors.Block> capped(StructureLevel level, int px, int py, int pz, Settings s) {
+        Map<Integer, Processors.Block> result = new LinkedHashMap<>();
+        for (int i = 0; i < this.blocks.length / 4; i++) {
+            int[] at = transform(px, py, pz, this.blocks[i * 4], this.blocks[i * 4 + 1], this.blocks[i * 4 + 2], s);
+            ModernState state = this.finalStates.getOrDefault(i, this.palette[this.blocks[i * 4 + 3]]);
+            Processors.Block block = new Processors.Block(at[0], at[1], at[2], state, s.reference);
+            if (s.processors.process(level, block)) result.put(i, block);
+        }
+        s.processors.cap(new ArrayList<>(result.values()), new Random(Mth.seed(px, py, pz)));
+        return result;
     }
 
     private static double entityX(Settings s, double x, double z) {

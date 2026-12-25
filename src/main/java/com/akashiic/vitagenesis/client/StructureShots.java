@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.block.Block;
@@ -13,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiMainMenu;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.init.Blocks;
 import net.minecraft.potion.Potion;
 import net.minecraft.potion.PotionEffect;
 import net.minecraft.server.MinecraftServer;
@@ -27,6 +29,7 @@ import org.apache.commons.io.FileUtils;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.selftest.SelfTest;
+import com.akashiic.vitagenesis.selftest.StructureTest;
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
 
@@ -90,6 +93,18 @@ public final class StructureShots {
         k = StructureKind.BASTION;
         this.views.add(new View(k, "bastion-gold", null, "minecraft:gold_block", "etfuturum:gilded_blackstone"));
         this.views.add(new View(k, "bastion-wide", null, "etfuturum:blackstone", "etfuturum:basalt"));
+        k = StructureKind.NETHER_FOSSIL;
+        this.views.add(new View(k, "fossil", null, "etfuturum:bone"));
+        k = StructureKind.TRAIL_RUINS;
+        this.views.add(new View(k, "trail-ruins", new int[] { 16, 16 }));
+        this.views.add(new View(k, "trail-ruins-dug", new int[] { 14, 15 }));
+        k = StructureKind.ABANDONED_CAMP;
+        this.views.add(new View(k, "camp", new int[] { 9, 9 }));
+        k = StructureKind.OCEAN_RUIN;
+        this.views.add(new View(k, "ocean-ruin", new int[] { 9, 5 }));
+        k = StructureKind.IGLOO;
+        this.views.add(new View(k, "igloo", new int[] { 9, 12 }));
+        this.views.add(new View(k, "igloo-laboratory", null, "minecraft:brewing_stand", "minecraft:monster_egg"));
     }
 
     public static void register() {
@@ -184,16 +199,17 @@ public final class StructureShots {
     }
 
     private void prepare(MinecraftServer server, EntityPlayerMP player, View v) {
-        int dimension = v.kind == StructureKind.BASTION ? -1 : 0;
+        int dimension = v.kind == StructureKind.BASTION || v.kind == StructureKind.NETHER_FOSSIL ? -1 : 0;
         WorldServer world = server.worldServerForDimension(dimension);
         world.setWorldTime(6000L);
         CaveFeatures caves = new CaveFeatures(world.getSeed());
-        int[] at = Structures.locate(world, caves, v.kind, 0, 0, 12);
+        int[] at = StructureTest.find(world, caves, v.kind);
         if (at == null) {
             v.failure = "not found";
             return;
         }
         SelfTest.load(world, new int[] { at[0] >> 4, at[2] >> 4 }, 8);
+        if (v.name.endsWith("dug")) dig(world, at);
         double[] eye = v.outside == null ? this.best(world, caves, at, v) : outside(world, caves, at, v);
         if (eye == null) {
             v.failure = "no spot";
@@ -226,6 +242,24 @@ public final class StructureShots {
         v.ready = true;
     }
 
+    /** Takes away the ground around and in a buried structure. */
+    private static void dig(WorldServer world, int[] at) {
+        List<Block> ground = Arrays.asList(
+            Blocks.stone,
+            Blocks.dirt,
+            Blocks.grass,
+            Blocks.sand,
+            Blocks.leaves,
+            Blocks.leaves2,
+            Blocks.log,
+            Blocks.log2,
+            Blocks.tallgrass,
+            Blocks.snow_layer);
+        for (int y = 160; y >= at[1]; y--)
+            for (int x = at[0] - 24; x <= at[0] + 24; x++) for (int z = at[2] - 24; z <= at[2] + 24; z++)
+                if (ground.contains(world.getBlock(x, y, z))) world.setBlock(x, y, z, Blocks.air, 0, 2);
+    }
+
     /** From the diagonal, looking at the middle of the structure. */
     private static double[] outside(WorldServer world, CaveFeatures caves, int[] at, View v) {
         double sx = 0;
@@ -233,12 +267,13 @@ public final class StructureShots {
         double sz = 0;
         int n = 0;
         for (int x = at[0] - 96; x <= at[0] + 96; x += 3) for (int z = at[2] - 96; z <= at[2] + 96; z += 3)
-            for (int y = 40; y < 200; y += 3) if (Structures.at(world, caves, x, y, z) == v.kind) {
-                sx += x;
-                sy += y;
-                sz += z;
-                n++;
-            }
+            for (int y = v.kind == StructureKind.IGLOO ? 62 : 40; y < 200; y += 3)
+                if (Structures.at(world, caves, x, y, z) == v.kind) {
+                    sx += x;
+                    sy += y;
+                    sz += z;
+                    n++;
+                }
         if (n == 0) return null;
         return look(sx / n + v.outside[0], sy / n + v.outside[1], sz / n + v.outside[0], sx / n, sy / n, sz / n);
     }

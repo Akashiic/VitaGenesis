@@ -2,10 +2,13 @@ package com.akashiic.vitagenesis.structure;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import net.minecraft.block.material.Material;
 import net.minecraft.world.ChunkCoordIntPair;
@@ -19,10 +22,11 @@ import net.minecraft.world.gen.structure.MapGenVillage;
 
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
+import com.akashiic.vitagenesis.surface.OceanLife;
 import com.google.gson.JsonObject;
 
 /**
- * Mansions, pillager outposts and bastion remnants of one dimension. They are written into chunks right after the
+ * The structures above 0 of one dimension. They are written into chunks right after the
  * generator of the world made them and before they are populated, chunk by chunk, and never into a chunk that existed
  * before: a structure starts only if none of its chunks does. Main thread only.
  */
@@ -41,6 +45,8 @@ final class SurfaceStructures {
     private static final int VILLAGE_SPACING = 32;
     private static final int VILLAGE_SEPARATION = 8;
     private static final int VILLAGE_SALT = 10387312;
+    private static final int TRAIL_RUINS_Y = -15;
+    private static final float TREASURE_PROBABILITY = 0.01F;
     private static final int MAX_HEIGHTS = 64;
 
     private final WorldServer world;
@@ -50,8 +56,10 @@ final class SurfaceStructures {
     private final StructureData decisions;
     private final StructureKind[] kinds;
     private final Map<String, Start> starts = new HashMap<>();
-    /** Ground of chunks as the generator of the world makes them. */
+    /** Ground of chunks as the generator of the world makes them, and then the same without fluids. */
     private final Map<Long, int[]> heights = new HashMap<>();
+    /** Names in the configuration that were complained about. */
+    private final Set<String> unknown = new HashSet<>();
 
     SurfaceStructures(WorldServer world, GameData data, BlockWriter writer, StructureKind... kinds) {
         this.world = world;
@@ -72,14 +80,14 @@ final class SurfaceStructures {
         ChunkLevel level = null;
         for (StructureKind kind : this.kinds) {
             if (!Structures.enabled(kind)) continue;
-            int margin = kind == StructureKind.PILLAGER_OUTPOST ? SLOPE : 0;
+            if (kind.small()) {
+                level = this.small(kind, chunk, level);
+                continue;
+            }
+            int margin = margin(kind);
             List<int[]> near = new ArrayList<>();
-            kind.grid.near(
-                this.seed,
-                chunk.xPosition,
-                chunk.zPosition,
-                StructureKind.REACH,
-                (x, z) -> near.add(new int[] { x, z }));
+            kind.grid
+                .near(this.seed, chunk.xPosition, chunk.zPosition, kind.reach, (x, z) -> near.add(new int[] { x, z }));
             for (int[] at : near) {
                 Start start = this.start(kind, at[0], at[1], chunk);
                 if (start == null || !start.box.grown(margin)
@@ -91,10 +99,57 @@ final class SurfaceStructures {
         if (level != null) level.finish();
     }
 
+    /** A structure that is only in this chunk. It needs no other one, so what already exists does not matter. */
+    private ChunkLevel small(StructureKind kind, Chunk chunk, ChunkLevel open) {
+        int x = chunk.xPosition;
+        int z = chunk.zPosition;
+        int[] at = kind.grid.start(this.seed, Math.floorDiv(x, kind.grid.spacing), Math.floorDiv(z, kind.grid.spacing));
+        if (at[0] != x || at[1] != z) return open;
+        Start start = this.smallPossible(kind, x, z) ? this.planSmall(kind, chunk) : null;
+        if (start == null) return open;
+        ChunkLevel level = open == null ? new ChunkLevel(this.writer, this.world, chunk) : open;
+        start.place(level, level.area, StructureGrid.random(this.seed ^ kind.ordinal(), x, z));
+        this.decisions.decide(kind, x, z, start.box);
+        return level;
+    }
+
+    private Start planSmall(StructureKind kind, Chunk chunk) {
+        int x = chunk.xPosition;
+        int z = chunk.zPosition;
+        Piece piece = kind == StructureKind.BURIED_TREASURE ? SmallStructures.treasure(chunk)
+            : SmallStructures.fossil(
+                this.data,
+                chunk,
+                this.biome((x << 4) + 8, (z << 4) + 8, StructureConfig.netherFossilBiomes),
+                StructureGrid.random(this.seed, x, z));
+        return piece == null ? null : new Start(kind, x, z, Collections.singletonList(piece));
+    }
+
+    /** Whether a small structure may start in a chunk, before its terrain is asked. */
+    private boolean smallPossible(StructureKind kind, int chunkX, int chunkZ) {
+        return kind != StructureKind.BURIED_TREASURE
+            || StructureGrid.kept(this.seed, chunkX, chunkZ, TREASURE_PROBABILITY)
+                && this.biome((chunkX << 4) + 9, (chunkZ << 4) + 9, StructureConfig.buriedTreasureBiomes);
+    }
+
+    /** Blocks around a structure where it changes the ground. */
+    private static int margin(StructureKind kind) {
+        switch (kind) {
+            case PILLAGER_OUTPOST:
+            case ABANDONED_CAMP:
+                return SLOPE;
+            case TRAIL_RUINS:
+                return ChunkLevel.BURIED;
+            default:
+                return 0;
+        }
+    }
+
     private void place(Start start, ChunkLevel level, Chunk chunk) {
         level.measure();
-        if (start.kind == StructureKind.PILLAGER_OUTPOST) {
-            this.slope(start, level);
+        if (margin(start.kind) > 0) {
+            if (start.kind == StructureKind.TRAIL_RUINS) level.bury(start);
+            else this.slope(start, level);
             level.measure();
         }
         start
@@ -150,8 +205,11 @@ final class SurfaceStructures {
         if (!decided || this.decisions.box(kind, chunkX, chunkZ) != null) {
             start = this.plan(kind, chunkX, chunkZ);
             if (!decided) {
-                if (start != null && !this.free(start, current)) start = null;
-                this.decisions.decide(kind, chunkX, chunkZ, start == null ? null : start.box);
+                // what is not planned now never is: only the plans that were refused are worth remembering
+                if (start != null) {
+                    if (!this.free(start, current)) start = null;
+                    this.decisions.decide(kind, chunkX, chunkZ, start == null ? null : start.box);
+                }
                 // chunks are saved at other times than this data: a crash must not forget a structure that was begun
                 if (start != null) this.world.perWorldStorage.saveAllData();
             } else if (start == null) {
@@ -168,16 +226,19 @@ final class SurfaceStructures {
 
     /** @param current the chunk that is being made now, or null */
     private boolean free(Start start, Chunk current) {
-        ChunkProviderServer provider = this.world.theChunkProviderServer;
-        AnvilChunkLoader saved = provider.currentChunkLoader instanceof AnvilChunkLoader
-            ? (AnvilChunkLoader) provider.currentChunkLoader
-            : null;
-        Box box = start.kind == StructureKind.PILLAGER_OUTPOST ? start.box.grown(SLOPE) : start.box;
+        Box box = start.box.grown(margin(start.kind));
         for (int x = box.minX >> 4; x <= box.maxX >> 4; x++) for (int z = box.minZ >> 4; z <= box.maxZ >> 4; z++) {
             if (current != null && x == current.xPosition && z == current.zPosition) continue;
-            if (provider.chunkExists(x, z) || saved != null && saved.chunkExists(this.world, x, z)) return false;
+            if (this.exists(x, z)) return false;
         }
         return true;
+    }
+
+    /** Whether a chunk is loaded or saved. */
+    private boolean exists(int chunkX, int chunkZ) {
+        ChunkProviderServer provider = this.world.theChunkProviderServer;
+        return provider.chunkExists(chunkX, chunkZ) || provider.currentChunkLoader instanceof AnvilChunkLoader
+            && ((AnvilChunkLoader) provider.currentChunkLoader).chunkExists(this.world, chunkX, chunkZ);
     }
 
     private Start plan(StructureKind kind, int chunkX, int chunkZ) {
@@ -191,6 +252,18 @@ final class SurfaceStructures {
                 break;
             case BASTION:
                 pieces = this.bastion(chunkX, chunkZ);
+                break;
+            case TRAIL_RUINS:
+                pieces = this.trailRuins(chunkX, chunkZ);
+                break;
+            case ABANDONED_CAMP:
+                pieces = this.camp(chunkX, chunkZ);
+                break;
+            case OCEAN_RUIN:
+                pieces = this.oceanRuin(chunkX, chunkZ);
+                break;
+            case IGLOO:
+                pieces = this.igloo(chunkX, chunkZ);
                 break;
             default:
                 throw new IllegalArgumentException(kind.id);
@@ -216,18 +289,51 @@ final class SurfaceStructures {
         if (!StructureGrid.rare(this.seed, chunkX, chunkZ, OUTPOST_ONE_OF)
             || !this.biome((chunkX << 4) + 8, (chunkZ << 4) + 8, StructureConfig.outpostBiomes)
             || this.village(chunkX, chunkZ)) return null;
-        return this.jigsaw(StructureKind.PILLAGER_OUTPOST, chunkX, chunkZ, 0, 255);
+        return this.jigsaw(StructureKind.PILLAGER_OUTPOST.id, chunkX, chunkZ, 0, 255);
     }
 
     private List<? extends Piece> bastion(int chunkX, int chunkZ) {
         if (StructureGrid.random(this.seed, chunkX, chunkZ)
             .nextInt(FORTRESS + BASTION) < FORTRESS || this.fortress(chunkX, chunkZ)
             || this.biome((chunkX << 4) + 8, (chunkZ << 4) + 8, StructureConfig.noBastionBiomes)) return null;
-        return this.jigsaw(StructureKind.BASTION, chunkX, chunkZ, BASTION_Y, 126);
+        return this.jigsaw(StructureKind.BASTION.id, chunkX, chunkZ, BASTION_Y, 126);
     }
 
-    private List<PoolPiece> jigsaw(StructureKind kind, int chunkX, int chunkZ, int y, int maxY) {
-        JsonObject json = this.data.object("worldgen/structure/" + kind.id);
+    private List<? extends Piece> trailRuins(int chunkX, int chunkZ) {
+        if (!this.biome((chunkX << 4) + 8, (chunkZ << 4) + 8, StructureConfig.trailRuinBiomes)) return null;
+        return this.jigsaw(StructureKind.TRAIL_RUINS.id, chunkX, chunkZ, TRAIL_RUINS_Y, 255);
+    }
+
+    private List<? extends Piece> camp(int chunkX, int chunkZ) {
+        BiomeGenBase biome = this.world.getWorldChunkManager()
+            .getBiomeGenAt((chunkX << 4) + 8, (chunkZ << 4) + 8);
+        String variant = biome == null ? null : StructureConfig.campOf(biome.biomeName);
+        if (variant == null) return null;
+        String file = StructureKind.ABANDONED_CAMP.id + "_" + variant;
+        if (this.data.has("worldgen/structure/" + file)) return this.jigsaw(file, chunkX, chunkZ, 0, 255);
+        if (this.unknown.add(variant)) VitaGenesis.LOG.warn("There is no abandoned camp named {}", variant);
+        return null;
+    }
+
+    private List<? extends Piece> oceanRuin(int chunkX, int chunkZ) {
+        int x = chunkX << 4;
+        int z = chunkZ << 4;
+        Boolean warm = OceanLife.warmOcean(this.world, x + 8, z + 8);
+        if (warm == null) return null;
+        Random random = StructureGrid.random(this.seed, chunkX, chunkZ);
+        return OceanRuins.plan(this.data, warm, x, z, this::floor, random);
+    }
+
+    private List<? extends Piece> igloo(int chunkX, int chunkZ) {
+        int x = chunkX << 4;
+        int z = chunkZ << 4;
+        if (!this.biome(x + 8, z + 8, StructureConfig.iglooBiomes)) return null;
+        return Igloo.plan(this.data, x, z, this::ground, StructureGrid.random(this.seed, chunkX, chunkZ));
+    }
+
+    /** @param structure the file in {@code worldgen/structure} */
+    private List<PoolPiece> jigsaw(String structure, int chunkX, int chunkZ, int y, int maxY) {
+        JsonObject json = this.data.object("worldgen/structure/" + structure);
         return JigsawAssembler.assemble(
             this.data,
             json,
@@ -277,24 +383,41 @@ final class SurfaceStructures {
 
     /** Y of the first free block above the ground, in a chunk that may not exist: made for this and thrown away. */
     private int ground(int x, int z) {
-        long key = ChunkCoordIntPair.chunkXZ2Int(x >> 4, z >> 4);
-        int[] ground = this.heights.get(key);
-        if (ground == null) {
-            IChunkProvider generator = this.world.theChunkProviderServer.currentChunkProvider;
-            Chunk chunk = generator.provideChunk(x >> 4, z >> 4);
-            ground = new int[256];
-            for (int i = 0; i < 256; i++) ground[i] = ChunkLevel.ground(chunk, i & 15, i >> 4);
+        return this.heights(x >> 4, z >> 4)[(z & 15) << 4 | x & 15];
+    }
+
+    /** Y of the first position above the ground, fluids not counted. */
+    private int floor(int x, int z) {
+        return this.heights(x >> 4, z >> 4)[256 | (z & 15) << 4 | x & 15];
+    }
+
+    private int[] heights(int chunkX, int chunkZ) {
+        long key = ChunkCoordIntPair.chunkXZ2Int(chunkX, chunkZ);
+        int[] heights = this.heights.get(key);
+        if (heights == null) {
+            Chunk chunk = this.provide(chunkX, chunkZ);
+            heights = new int[512];
+            for (int i = 0; i < 256; i++) {
+                heights[i] = ChunkLevel.ground(chunk, i & 15, i >> 4);
+                heights[256 | i] = SmallStructures.floor(chunk, i & 15, i >> 4);
+            }
             if (this.heights.size() >= MAX_HEIGHTS) this.heights.clear();
-            this.heights.put(key, ground);
+            this.heights.put(key, heights);
         }
-        return ground[(z & 15) << 4 | x & 15];
+        return heights;
+    }
+
+    /** A chunk as the generator of the world makes it; it does not become part of the world. */
+    private Chunk provide(int chunkX, int chunkZ) {
+        IChunkProvider generator = this.world.theChunkProviderServer.currentChunkProvider;
+        return generator.provideChunk(chunkX, chunkZ);
     }
 
     /** The structure whose box has a position, among those near enough to be known. */
     StructureKind at(int x, int y, int z) {
         for (StructureKind kind : this.kinds) {
             boolean[] found = { false };
-            kind.grid.near(this.seed, x >> 4, z >> 4, StructureKind.REACH, (cx, cz) -> {
+            kind.grid.near(this.seed, x >> 4, z >> 4, kind.reach, (cx, cz) -> {
                 Box box = this.decisions.box(kind, cx, cz);
                 if (box != null && box.contains(x, y, z)) found[0] = true;
             });
@@ -306,11 +429,10 @@ final class SurfaceStructures {
     /** Whether one of the structures reaches into an area. */
     boolean touches(int x0, int z0, int x1, int z1) {
         boolean[] found = { false };
-        for (StructureKind kind : this.kinds)
-            kind.grid.near(this.seed, x0 >> 4, z0 >> 4, StructureKind.REACH + 2, (cx, cz) -> {
-                Box box = this.decisions.box(kind, cx, cz);
-                if (box != null && box.intersects(x0, z0, x1, z1)) found[0] = true;
-            });
+        for (StructureKind kind : this.kinds) kind.grid.near(this.seed, x0 >> 4, z0 >> 4, kind.reach + 2, (cx, cz) -> {
+            Box box = this.decisions.box(kind, cx, cz);
+            if (box != null && box.intersects(x0, z0, x1, z1)) found[0] = true;
+        });
         return found[0];
     }
 
@@ -321,24 +443,38 @@ final class SurfaceStructures {
     int[] locate(StructureKind kind, int x, int z, int cells) {
         int[] best = null;
         double nearest = Double.MAX_VALUE;
-        int cellX = Math.floorDiv(x >> 4, kind.grid.spacing);
-        int cellZ = Math.floorDiv(z >> 4, kind.grid.spacing);
-        for (int cx = cellX - cells; cx <= cellX + cells; cx++)
-            for (int cz = cellZ - cells; cz <= cellZ + cells; cz++) {
-                int[] at = kind.grid.start(this.seed, cx, cz);
-                double distance = Math.pow((at[0] << 4) - x, 2) + Math.pow((at[1] << 4) - z, 2);
-                if (distance >= nearest) continue;
-                Box box = null;
-                if (this.decisions.decided(kind, at[0], at[1])) {
-                    box = this.decisions.box(kind, at[0], at[1]);
-                } else {
-                    Start start = this.plan(kind, at[0], at[1]);
-                    if (start != null && this.free(start, null)) box = start.box;
+        int spacing = kind.grid.spacing;
+        int cellX = Math.floorDiv(x >> 4, spacing);
+        int cellZ = Math.floorDiv(z >> 4, spacing);
+        // rings of cells, until none of the next one can be nearer
+        for (int ring = 0; ring <= cells; ring++) {
+            if (best != null && Math.pow((ring - 1) * spacing << 4, 2) > nearest) break;
+            for (int cx = cellX - ring; cx <= cellX + ring; cx++) {
+                boolean side = Math.abs(cx - cellX) == ring;
+                for (int cz = cellZ - ring; cz <= cellZ + ring; cz += side || ring == 0 ? 1 : 2 * ring) {
+                    int[] at = kind.grid.start(this.seed, cx, cz);
+                    double distance = Math.pow((at[0] << 4) - x, 2) + Math.pow((at[1] << 4) - z, 2);
+                    if (distance >= nearest) continue;
+                    Box box = this.located(kind, at[0], at[1]);
+                    if (box == null) continue;
+                    nearest = distance;
+                    best = new int[] { (box.minX + box.maxX) / 2, box.minY, (box.minZ + box.maxZ) / 2 };
                 }
-                if (box == null) continue;
-                nearest = distance;
-                best = new int[] { (box.minX + box.maxX) / 2, box.minY, (box.minZ + box.maxZ) / 2 };
             }
+        }
         return best;
+    }
+
+    private Box located(StructureKind kind, int chunkX, int chunkZ) {
+        if (this.decisions.decided(kind, chunkX, chunkZ)) return this.decisions.box(kind, chunkX, chunkZ);
+        Start start;
+        if (kind.small()) {
+            start = this.exists(chunkX, chunkZ) || !this.smallPossible(kind, chunkX, chunkZ) ? null
+                : this.planSmall(kind, this.provide(chunkX, chunkZ));
+        } else {
+            start = this.plan(kind, chunkX, chunkZ);
+            if (start != null && !this.free(start, null)) start = null;
+        }
+        return start == null ? null : start.box;
     }
 }
