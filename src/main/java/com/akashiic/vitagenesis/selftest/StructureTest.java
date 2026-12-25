@@ -142,6 +142,7 @@ final class StructureTest {
         Map<String, Integer> tiles = new TreeMap<>();
         Map<String, Integer> living = new TreeMap<>();
         int empty = 0;
+        int emptyPots = 0;
         int containers = 0;
         int items = 0;
         for (int cx = centre[0] - RADIUS; cx <= centre[0] + RADIUS; cx++)
@@ -162,6 +163,7 @@ final class StructureTest {
                         .getCompoundTagAt(0)
                         .getCompoundTag("entity")
                         .getString("id");
+                    if (name.equals("FlowerPot") && tag.getInteger("Item") == 0) emptyPots++;
                     if (name.contains("lichen")) name += " " + Block.blockRegistry.getNameForObject(b);
                     if (name.contains("vault")) name += tag.getBoolean("ominous") ? " ominous" : "";
                     if (name.equals("MobSpawner")) name += " " + tag.getString("EntityId");
@@ -199,6 +201,9 @@ final class StructureTest {
         this.report.check(
             containers > empty,
             kind.id + " chests: " + containers + " with " + items + " stacks, " + empty + " empty");
+        int pots = tiles.getOrDefault("FlowerPot", 0);
+        if (kind == StructureKind.MANSION) this.report
+            .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");
         this.spawns(world, kind, at);
     }
 

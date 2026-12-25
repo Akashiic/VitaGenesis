@@ -108,6 +108,15 @@ class StructuresTest {
             "minecraft:air:0",
             blocks.get(ModernState.parse("cave_air"))
                 .toString());
+        // what flower pots hold
+        assertEquals(
+            "minecraft:red_flower:8",
+            blocks.get(ModernState.parse("oxeye_daisy"))
+                .toString());
+        assertEquals(
+            "minecraft:sapling:2",
+            blocks.get(ModernState.parse("birch_sapling"))
+                .toString());
         assertNull(blocks.get(ModernState.parse("no_such_block")));
         // without the block of Et Futurum the next best one is taken
         LegacyBlocks vanilla = new LegacyBlocks(name -> name.startsWith("minecraft:"));

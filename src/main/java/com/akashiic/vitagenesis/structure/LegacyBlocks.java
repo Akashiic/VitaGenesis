@@ -72,7 +72,12 @@ final class LegacyBlocks {
         add("snow", MC + "snow_layer");
         add("spawner", MC + "mob_spawner");
         add("soul_fire", MC + "fire");
-        add("dark_oak_sapling", MC + "sapling@5");
+        String[] saplings = { "oak", "spruce", "birch", "jungle", "acacia", "dark_oak" };
+        for (int i = 0; i < saplings.length; i++) add(saplings[i] + "_sapling", MC + "sapling@" + i);
+        String[] flowers = { "poppy", "blue_orchid", "allium", "azure_bluet", "red_tulip", "orange_tulip",
+            "white_tulip", "pink_tulip", "oxeye_daisy" };
+        for (int i = 0; i < flowers.length; i++) add(flowers[i], MC + "red_flower@" + i);
+        add("dandelion", MC + "yellow_flower");
         add("carved_pumpkin", MC + "pumpkin");
         add("pumpkin", EF + "pumpkin", MC + "pumpkin");
         add("wall_torch", MC + "torch");
