@@ -383,7 +383,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 
 4. `structures` (com o Et Futurum Chrono): num mundo novo, acha a estrutura mais próxima de cada tipo, gera em volta e
    confere blocos, tile entities, baús, criaturas e quem pode nascer ali. `tools/clienttest.sh structures` tira
-   capturas de cada uma.
+   capturas de cada uma. No Crucible, `tools/crucibletest.sh` faz as quatro fases.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |
 |---|---|---|---|

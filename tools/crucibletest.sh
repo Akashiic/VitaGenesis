@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the VitaGenesis self test (bootstrap -> full -> reload, see tools/selftest.sh) on a copy of a real Crucible
+# Runs the VitaGenesis self test (bootstrap -> full -> reload -> structures, see tools/selftest.sh) on a copy of a real Crucible
 # server (server.jar, mods/, plugins/, config/, agents), with the production command line.
 #
 #   tools/crucibletest.sh <server dir>
@@ -53,4 +53,6 @@ if [ ! -f "$cfg" ]; then echo "== first launch (creates the config files; its re
 set_bellow false; run bootstrap || exit 1
 set_bellow true;  run full || exit 1
 run reload || exit 1
+rm -rf -- "$level"
+run structures || exit 1
 ! grep -q "^RESULT FAIL" vitagenesis-selftest-*.txt
