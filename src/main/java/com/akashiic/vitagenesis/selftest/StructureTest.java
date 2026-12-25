@@ -1,6 +1,7 @@
 package com.akashiic.vitagenesis.selftest;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -185,6 +186,10 @@ public final class StructureTest {
 
     private void structure(WorldServer world, CaveFeatures caves, StructureKind kind, int minY, int maxY,
         String... contents) {
+        // -Dvitagenesis.selftest.only=village,igloo looks at these alone
+        String only = System.getProperty("vitagenesis.selftest.only", "");
+        if (!only.isEmpty() && !Arrays.asList(only.split(","))
+            .contains(kind.id)) return;
         if (!Structures.enabled(kind)) {
             this.report.line(kind.id + " skipped: switched off, or its Et Futurum blocks and creatures are missing");
             return;

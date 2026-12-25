@@ -90,13 +90,29 @@ final class Level {
         return y <= this.ceiling && y > this.minY && this.inside(x, y, z);
     }
 
+    /**
+     * Whether a tile entity can come or go here. The world tells its neighbours, up to two blocks away, and that would
+     * load the chunk beyond the region in the middle of the decoration.
+     */
+    private boolean tileSafe(int x, int z) {
+        return this.region.chunkAt(x - 2, z) != null && this.region.chunkAt(x + 2, z) != null
+            && this.region.chunkAt(x, z - 2) != null
+            && this.region.chunkAt(x, z + 2) != null;
+    }
+
     /** Replaces the block unless it is bedrock, has a tile entity, or is out of reach. */
     boolean set(int x, int y, int z, Block block, int meta) {
         if (!this.writable(x, y, z)) return false;
         Block old = this.region.getBlock(x, y, z);
         if (old == Blocks.bedrock || old == CaveBlocks.reinforcedDeepslate
             || old.hasTileEntity(this.region.getMeta(x, y, z))) return false;
+        if (block.hasTileEntity(meta) && !this.tileSafe(x, z)) return false;
         return this.region.setBlock(x, y, z, block, meta);
+    }
+
+    /** Takes a block with a tile entity away. */
+    void clear(int x, int y, int z) {
+        if (this.writable(x, y, z) && this.tileSafe(x, z)) this.region.setBlock(x, y, z, Blocks.air, 0);
     }
 
     TileEntity tile(int x, int y, int z) {
