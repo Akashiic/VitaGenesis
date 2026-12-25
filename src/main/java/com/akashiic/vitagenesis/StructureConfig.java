@@ -44,6 +44,18 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean bastions;
 
+    @Config.Comment({ "Villages of 26.4 in new terrain, at the places of the villages of 1.7.10.",
+        "Without effect where another mod makes the villages of the terrain." })
+    @Config.DefaultBoolean(true)
+    public static boolean villages;
+
+    @Config.Comment({ "How many of the places where 1.7.10 has villages get one of 26.4: 0 none, 1 all of them.",
+        "The others keep the villages of 1.7.10, with the houses that other mods add to them.",
+        "In the biomes of villageBiomes where 1.7.10 has no villages, all are of 26.4." })
+    @Config.DefaultDouble(0.5D)
+    @Config.RangeDouble(min = 0.0D, max = 1.0D)
+    public static double villageShare;
+
     @Config.Comment("Trail ruins in the ground, with suspicious gravel to brush.")
     @Config.DefaultBoolean(true)
     public static boolean trailRuins;
@@ -93,6 +105,12 @@ public class StructureConfig {
     @Config.DefaultStringList({ "Basalt Deltas" })
     public static String[] noBastionBiomes;
 
+    @Config.Comment({ "Biomes with villages of 26.4, and their style: <name of the biome>=<style>.",
+        "Styles: plains, desert, savanna, snowy, taiga." })
+    @Config.DefaultStringList({ "Plains=plains", "Sunflower Plains=plains", "Meadow=plains", "Desert=desert",
+        "Savanna=savanna", "Ice Plains=snowy", "Taiga=taiga" })
+    public static String[] villageBiomes;
+
     @Config.Comment("Names of the biomes with trail ruins.")
     @Config.DefaultStringList({ "Taiga", "TaigaHills", "Cold Taiga", "Cold Taiga Hills", "Mega Taiga",
         "Mega Taiga Hills", "Mega Spruce Taiga", "Mega Spruce Taiga Hills", "Birch Forest M", "Birch Forest Hills M",
@@ -125,9 +143,9 @@ public class StructureConfig {
     @Config.DefaultStringList({ "Soul Sand Valley" })
     public static String[] netherFossilBiomes;
 
-    /** The camp of a biome, or null. */
-    public static String campOf(String biome) {
-        if (campBiomes != null) for (String entry : campBiomes) {
+    /** What a list of {@code <name of the biome>=<variant>} has for a biome, or null. */
+    public static String variant(String[] list, String biome) {
+        if (list != null) for (String entry : list) {
             int at = entry.lastIndexOf('=');
             if (at > 0 && entry.substring(0, at)
                 .trim()

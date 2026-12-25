@@ -93,6 +93,9 @@ public final class StructureShots {
         k = StructureKind.BASTION;
         this.views.add(new View(k, "bastion-gold", null, "minecraft:gold_block", "etfuturum:gilded_blackstone"));
         this.views.add(new View(k, "bastion-wide", null, "etfuturum:blackstone", "etfuturum:basalt"));
+        k = StructureKind.VILLAGE;
+        for (String biome : new String[] { "Plains", "Desert", "Savanna", "Ice Plains", "Taiga" })
+            this.views.add(new View(k, "village-" + biome, new int[] { 30, 24 }));
         k = StructureKind.NETHER_FOSSIL;
         this.views.add(new View(k, "fossil", null, "etfuturum:bone"));
         k = StructureKind.TRAIL_RUINS;
@@ -203,7 +206,9 @@ public final class StructureShots {
         WorldServer world = server.worldServerForDimension(dimension);
         world.setWorldTime(6000L);
         CaveFeatures caves = new CaveFeatures(world.getSeed());
-        int[] at = StructureTest.find(world, caves, v.kind);
+        int[] at = v.kind == StructureKind.VILLAGE
+            ? StructureTest.village(world, caves, v.name.substring("village-".length()))
+            : StructureTest.find(world, caves, v.kind);
         if (at == null) {
             v.failure = "not found";
             return;

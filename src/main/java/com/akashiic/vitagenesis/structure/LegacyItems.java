@@ -43,6 +43,8 @@ final class LegacyItems {
         ITEMS.put("oak_door", MC + "wooden_door");
         ITEMS.put("oak_boat", MC + "boat");
         ITEMS.put("oak_sign", MC + "sign");
+        ITEMS.put("spruce_sign", EF + "item_sign_spruce");
+        ITEMS.put("mutton", EF + "mutton_raw");
         ITEMS.put("soul_torch", EF + "soul_torch");
         ITEMS.put("mangrove_planks", EF + "wood_planks@2");
         ITEMS.put("bamboo_planks", EF + "wood_planks@4");

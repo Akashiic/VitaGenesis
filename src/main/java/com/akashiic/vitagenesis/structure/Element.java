@@ -37,6 +37,11 @@ abstract class Element {
 
     abstract List<Template.Jigsaw> jigsaws(int x, int y, int z, Rotation rotation);
 
+    /** Blocks that it may write around its box. */
+    int overhang() {
+        return 0;
+    }
+
     abstract Box box(int x, int y, int z, Rotation rotation);
 
     abstract void place(StructureLevel level, int x, int y, int z, Rotation rotation, int[] reference, Random random);
@@ -195,6 +200,11 @@ abstract class Element {
                     0,
                     0));
             return list;
+        }
+
+        @Override
+        int overhang() {
+            return Features.known(this.feature) ? Features.REACH : 0;
         }
 
         @Override

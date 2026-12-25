@@ -26,7 +26,8 @@ final class Start {
     void place(StructureLevel level, Box area, Random random) {
         Box first = this.pieces.get(0).box;
         int[] reference = { (first.minX + first.maxX + 1) / 2, first.minY, (first.minZ + first.maxZ + 1) / 2 };
-        for (Piece p : this.pieces) if (p.box.intersects(area)) p.place(level, reference, random);
+        for (Piece p : this.pieces) if (p.box.grown(p.overhang())
+            .intersects(area)) p.place(level, reference, random);
     }
 
     /** Whether a position is in one of the pieces. */

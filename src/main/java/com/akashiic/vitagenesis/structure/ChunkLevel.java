@@ -105,7 +105,9 @@ final class ChunkLevel extends WorldLevel {
     }
 
     @Override
-    public void feature(String feature, int x, int y, int z, Random random) {}
+    public void feature(String feature, int x, int y, int z, Random random) {
+        Features.place(this, feature, x, y, z, this.world.getSeed());
+    }
 
     /**
      * Raises or lowers the ground of a column so that it is at most so many blocks away from a height, with the blocks

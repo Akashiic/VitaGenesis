@@ -8,6 +8,8 @@ public enum StructureKind {
     MANSION("mansion", new StructureGrid(10387319, 80, 20, true), StructureKind.REACH),
     PILLAGER_OUTPOST("pillager_outpost", new StructureGrid(165745296, 32, 8, false), StructureKind.REACH),
     BASTION("bastion_remnant", new StructureGrid(30084232, 27, 4, false), StructureKind.REACH),
+    /** At the places of the villages of 1.7.10, which it shares with them. */
+    VILLAGE("village", new StructureGrid(10387312, 32, 8, false), StructureKind.REACH),
     TRAIL_RUINS("trail_ruins", new StructureGrid(83469867, 34, 8, false), StructureKind.REACH),
     ABANDONED_CAMP("abandoned_camp", new StructureGrid(91231127, 37, 8, false), StructureKind.REACH),
     OCEAN_RUIN("ocean_ruin", new StructureGrid(14357621, 20, 8, false), 3),

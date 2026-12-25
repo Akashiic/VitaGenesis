@@ -122,6 +122,7 @@ final class BlockWriter {
                 break;
             case "furnace":
             case "blast_furnace":
+            case "smoker":
                 this.items(nbt, 3, random, tag);
                 break;
             case "brewing_stand":
@@ -132,6 +133,7 @@ final class BlockWriter {
                 this.buried(nbt, random, tag);
                 break;
             case "oak_wall_sign":
+            case "spruce_wall_sign":
                 sign(nbt, tag);
                 break;
             case "decorated_pot":
@@ -323,6 +325,7 @@ final class BlockWriter {
         String plain = ModernState.plain(id);
         String modern = "etfuturum." + plain;
         if (EntityList.stringToClassMapping.containsKey(modern)) return modern;
+        if (plain.equals("armor_stand")) return entityName("wooden_armorstand");
         if (plain.equals("zombie_villager")) return entityName("villager_zombie");
         String old = plain.equals("iron_golem") ? "villagergolem" : plain.replace("_", "");
         for (Object name : EntityList.stringToClassMapping.keySet()) if (((String) name).toLowerCase(Locale.ROOT)
@@ -358,6 +361,8 @@ final class BlockWriter {
         Map<String, Object> job = Nbt.map(nbt, "VillagerData");
         if (job != null && Nbt.string(job, "profession", "")
             .endsWith("cleric")) tag.setInteger(tag.hasKey("VillagerType") ? "VillagerType" : "Profession", PRIEST);
+        if (id.endsWith(":villager") && (job == null || Nbt.string(job, "profession", "none")
+            .endsWith("none"))) unemployed(tag);
         if (nbt.containsKey("Age")) tag.setInteger("Age", Nbt.integer(nbt, "Age", 0));
         entity.readFromNBT(tag);
         Map<String, Object> equipment = Nbt.map(nbt, "equipment");
@@ -366,6 +371,14 @@ final class BlockWriter {
         if (held != null) living.setCurrentItemOrArmor(0, held);
         living.func_110163_bv(); // persistence required
         return entity;
+    }
+
+    /** Without a job until it finds a place to work, if Et Futurum has the jobs; it keeps its profession otherwise. */
+    private static void unemployed(NBTTagCompound villager) {
+        NBTTagCompound data = new NBTTagCompound();
+        data.setString("Job", "none");
+        data.setInteger("Level", 1);
+        villager.setTag("EtFuturumVillager", data);
     }
 
     @SuppressWarnings("unchecked")

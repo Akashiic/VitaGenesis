@@ -87,6 +87,7 @@ quantidades são os de lá):
 | Mansão da floresta | Roofed Forest e Pale Garden | vindicator, evoker (e os vex dele), allay preso |
 | Posto de saqueadores | planície, deserto, savana, taiga, neve, montanha | pillagers em volta, allay ou golem preso |
 | Bastião em ruínas | Nether, menos Basalt Deltas | piglin, piglin bruto, hoglin |
+| Vilas | planície, deserto, savana, neve e taiga, cada um com o seu estilo | aldeões sem emprego, blocos de trabalho, sino, golem, gatos |
 | Ruínas de trilha | enterradas em taigas, selvas e bétulas altas | cascalho suspeito com cacos e moldes |
 | Acampamento abandonado | florestas, taigas, savana, pântano, um modelo por bioma | baú e barris |
 | Ruínas oceânicas | fundo dos oceanos, de pedra ou de arenito | drowned, baú, areia ou cascalho suspeito |
@@ -97,6 +98,9 @@ quantidades são os de lá):
 - **As do fundo** nascem junto com a camada, também embaixo de chunks antigos. **Todas as outras** só nascem
   onde nenhum chunk do lugar delas existia: num mundo pré-gerado, só fora da área pré-gerada.
 - `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima.
+- **Vilas**: nos lugares das vilas da 1.7.10, metade é da 26.4 e metade continua antiga, com as casas que outros mods
+  põem nelas (`villageShare`: 0 só antigas, 1 só novas). Na neve e na taiga, onde a 1.7.10 não tem vilas, são todas da
+  26.4. Se outro mod trocar o gerador de vilas do terreno, só ele faz vilas. Vila que já existe não muda.
 - Cada uma tem a sua chave em `structures`, e as listas de biomas também ficam ali.
 - Os baús não trazem os mapas de estrutura: o Chrono ainda não tem esse item. Naufrágio e portal em ruínas já são
   gerados pelo Chrono.

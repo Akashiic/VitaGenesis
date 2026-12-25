@@ -97,6 +97,16 @@ public final class StructureTest {
             "minecraft:cobblestone",
             "minecraft:chest",
             "etfuturum:banner");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.VILLAGE,
+            0,
+            255,
+            "etfuturum:bell",
+            "etfuturum:grass_path",
+            "minecraft:farmland",
+            "minecraft:chest");
         WorldServer nether = DimensionManager.getWorld(-1);
         this.structure(
             nether,
@@ -148,6 +158,8 @@ public final class StructureTest {
 
     /** The nearest one that has all its parts. */
     public static int[] find(WorldServer world, CaveFeatures caves, StructureKind kind) {
+        // with fields and paths
+        if (kind == StructureKind.VILLAGE) return village(world, caves, "Plains");
         int cells = kind == StructureKind.BURIED_TREASURE || kind == StructureKind.NETHER_FOSSIL ? 100 : 12;
         int[] at = null;
         for (int i = 0; i < 10; i++) {
@@ -157,6 +169,18 @@ public final class StructureTest {
             return at;
         }
         return at;
+    }
+
+    /** The nearest village in a biome, or null. */
+    public static int[] village(WorldServer world, CaveFeatures caves, String biome) {
+        for (int i = 0; i < 400; i++) {
+            int x = (i % 20 - 10) * 512;
+            int z = (i / 20 - 10) * 512;
+            int[] at = Structures.locate(world, caves, StructureKind.VILLAGE, x, z, 0);
+            if (at != null && world.getWorldChunkManager()
+                .getBiomeGenAt(at[0], at[2]).biomeName.equals(biome)) return at;
+        }
+        return null;
     }
 
     private void structure(WorldServer world, CaveFeatures caves, StructureKind kind, int minY, int maxY,

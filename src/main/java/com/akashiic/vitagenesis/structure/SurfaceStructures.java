@@ -42,9 +42,7 @@ final class SurfaceStructures {
     private static final int BASTION = 3;
     /** Chunks between an outpost and a village, or a bastion and a fortress. */
     private static final int DISTANCE = 10;
-    private static final int VILLAGE_SPACING = 32;
-    private static final int VILLAGE_SEPARATION = 8;
-    private static final int VILLAGE_SALT = 10387312;
+    private static final int VILLAGE_SHARE_SALT = 1912;
     private static final int TRAIL_RUINS_Y = -15;
     private static final float TREASURE_PROBABILITY = 0.01F;
     private static final int MAX_HEIGHTS = 64;
@@ -60,6 +58,7 @@ final class SurfaceStructures {
     private final Map<Long, int[]> heights = new HashMap<>();
     /** Names in the configuration that were complained about. */
     private final Set<String> unknown = new HashSet<>();
+    private boolean villagesAsked;
 
     SurfaceStructures(WorldServer world, GameData data, BlockWriter writer, StructureKind... kinds) {
         this.world = world;
@@ -136,6 +135,7 @@ final class SurfaceStructures {
     private static int margin(StructureKind kind) {
         switch (kind) {
             case PILLAGER_OUTPOST:
+            case VILLAGE:
             case ABANDONED_CAMP:
                 return SLOPE;
             case TRAIL_RUINS:
@@ -253,6 +253,11 @@ final class SurfaceStructures {
             case BASTION:
                 pieces = this.bastion(chunkX, chunkZ);
                 break;
+            case VILLAGE:
+                pieces = this.newVillage(chunkX, chunkZ) && this.villagesShared(chunkX, chunkZ)
+                    ? this.jigsaw("village_" + this.villageStyle(chunkX, chunkZ), chunkX, chunkZ, 0, 255)
+                    : null;
+                break;
             case TRAIL_RUINS:
                 pieces = this.trailRuins(chunkX, chunkZ);
                 break;
@@ -305,14 +310,51 @@ final class SurfaceStructures {
     }
 
     private List<? extends Piece> camp(int chunkX, int chunkZ) {
+        String variant = this.variant(StructureKind.ABANDONED_CAMP, chunkX, chunkZ, StructureConfig.campBiomes);
+        return variant == null ? null
+            : this.jigsaw(StructureKind.ABANDONED_CAMP.id + "_" + variant, chunkX, chunkZ, 0, 255);
+    }
+
+    /** Which one of its files a structure has in the biome of a chunk, or null for none. */
+    private String variant(StructureKind kind, int chunkX, int chunkZ, String[] biomes) {
         BiomeGenBase biome = this.world.getWorldChunkManager()
             .getBiomeGenAt((chunkX << 4) + 8, (chunkZ << 4) + 8);
-        String variant = biome == null ? null : StructureConfig.campOf(biome.biomeName);
-        if (variant == null) return null;
-        String file = StructureKind.ABANDONED_CAMP.id + "_" + variant;
-        if (this.data.has("worldgen/structure/" + file)) return this.jigsaw(file, chunkX, chunkZ, 0, 255);
-        if (this.unknown.add(variant)) VitaGenesis.LOG.warn("There is no abandoned camp named {}", variant);
+        String variant = biome == null ? null : StructureConfig.variant(biomes, biome.biomeName);
+        if (variant == null || this.data.has("worldgen/structure/" + kind.id + "_" + variant)) return variant;
+        if (this.unknown.add(kind.id + "_" + variant))
+            VitaGenesis.LOG.warn("There is no {} named {}", kind.id, variant);
         return null;
+    }
+
+    private String villageStyle(int chunkX, int chunkZ) {
+        return this.variant(StructureKind.VILLAGE, chunkX, chunkZ, StructureConfig.villageBiomes);
+    }
+
+    /**
+     * Whether a village place belongs to a village of the current version: by chance, and always where 1.7.10 has none.
+     * Asked while the terrain is made, so it must not ask for the terrain.
+     */
+    boolean newVillage(int chunkX, int chunkZ) {
+        if (!Structures.enabled(StructureKind.VILLAGE)) return false;
+        StructureGrid grid = StructureKind.VILLAGE.grid;
+        int[] at = grid.start(this.seed, Math.floorDiv(chunkX, grid.spacing), Math.floorDiv(chunkZ, grid.spacing));
+        if (at[0] != chunkX || at[1] != chunkZ || this.villageStyle(chunkX, chunkZ) == null) return false;
+        return StructureGrid.kept(this.seed + VILLAGE_SHARE_SALT, chunkX, chunkZ, (float) StructureConfig.villageShare)
+            || !this.oldVillage(chunkX, chunkZ);
+    }
+
+    private boolean oldVillage(int chunkX, int chunkZ) {
+        return this.world.getWorldChunkManager()
+            .areBiomesViable((chunkX << 4) + 8, (chunkZ << 4) + 8, 0, MapGenVillage.villageSpawnBiomes);
+    }
+
+    /** Whether the terrain generator leaves the places of the new villages free; it tells with its first chunk. */
+    private boolean villagesShared(int chunkX, int chunkZ) {
+        if (!Structures.villagesShared(this.world) && !this.villagesAsked) {
+            this.villagesAsked = true;
+            this.provide(chunkX, chunkZ);
+        }
+        return Structures.villagesShared(this.world);
     }
 
     private List<? extends Piece> oceanRuin(int chunkX, int chunkZ) {
@@ -354,16 +396,15 @@ final class SurfaceStructures {
                 .contains(biome.biomeName);
     }
 
-    /** Whether a village of 1.7.10 may start within {@link #DISTANCE} chunks. */
+    /** Whether a village may start within {@link #DISTANCE} chunks. */
     private boolean village(int chunkX, int chunkZ) {
         boolean[] found = { false };
-        new StructureGrid(VILLAGE_SALT, VILLAGE_SPACING, VILLAGE_SEPARATION, false).near(
+        StructureKind.VILLAGE.grid.near(
             this.seed,
             chunkX,
             chunkZ,
             DISTANCE,
-            (x, z) -> found[0] |= this.world.getWorldChunkManager()
-                .areBiomesViable((x << 4) + 8, (z << 4) + 8, 0, MapGenVillage.villageSpawnBiomes));
+            (x, z) -> found[0] |= this.oldVillage(x, z) || this.newVillage(x, z));
         return found[0];
     }
 
