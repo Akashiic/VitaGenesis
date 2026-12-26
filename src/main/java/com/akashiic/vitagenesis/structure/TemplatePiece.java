@@ -31,6 +31,7 @@ abstract class TemplatePiece extends Piece {
         Template.Settings settings = new Template.Settings();
         settings.rotation = rotation;
         settings.mirror = mirror;
+        settings.plainJigsaws = true;
         return settings;
     }
 

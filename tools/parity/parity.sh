@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reference values of the Nether noise, computed by the classes of the official 26.4.1 server (nothing is started: no
+# Reference values of the Nether noise and structures, computed by the classes of the official 26.4.1 server (nothing is started: no
 # world, no EULA). The unit tests compare the backport with the hashes in src/test/resources/parity, bit by bit.
 # Usage: tools/parity/parity.sh            compares the committed hashes with the game
 #        tools/parity/parity.sh --update   writes them
@@ -26,8 +26,10 @@ CP=$(find "$WORK/server/META-INF/versions" "$WORK/server/META-INF/libraries" -na
 OUT=$WORK/reference
 ARGS=("$OUT")
 [ "${1:-}" = --values ] && ARGS+=("$WORK/values")
-SOURCE=$PWD/tools/parity/Reference.java
-(cd "$WORK" && "$JAVA" -cp "$CP" "$SOURCE" "${ARGS[@]}") # the game writes its logs/ where it runs
+TOOLS=$PWD/tools/parity
+for SOURCE in Reference StructureReference; do # the game writes its logs/ where it runs
+  (cd "$WORK" && "$JAVA" -cp "$CP" "$TOOLS/$SOURCE.java" "${ARGS[@]}")
+done
 if [ "${1:-}" = --update ]; then
   mkdir -p "$COMMITTED"
   cp "$OUT"/*.txt "$COMMITTED/"
