@@ -253,7 +253,7 @@ final class NetherTest {
             for (int cz = 1; cz < SIZE - 1; cz++) {
                 Chunk chunk = world.getChunkFromChunkCoords(minX + cx, minZ + cz);
                 // asked below, a chunk without biomes would get them: look at what it has first
-                byte[] raw = NetherGeneration.biome(biome).biomeID < 255 ? chunk.getBiomeArray() : null;
+                byte[] raw = NetherGeneration.biome(biome).biomeID < 255 ? biomes(chunk) : null;
                 if (raw != null) for (byte id : raw) if (id == -1) unstored++;
                 boolean plain = true;
                 for (int i = 0; i < 9; i++) plain &= !fortress[(cx - 1 + i / 3) * SIZE + cz - 1 + i % 3];
@@ -299,6 +299,15 @@ final class NetherTest {
         this.report.check(dark == 0, dark + " blocks with the wrong light");
         this.report.check(biomes == 0, biomes + " columns with another biome");
         this.report.check(unstored == 0, unstored + " columns without a stored biome");
+    }
+
+    /** @return null with EndlessIDs, which keeps them elsewhere and refuses this array */
+    private static byte[] biomes(Chunk chunk) {
+        try {
+            return chunk.getBiomeArray();
+        } catch (UnsupportedOperationException e) {
+            return null;
+        }
     }
 
     /** Each block has its own light, or what is left of the light of the brightest one beside it. */

@@ -324,6 +324,8 @@ public final class StructureTest {
                         (int) Math.floor(((Entity) o).posZ)) == kind)
                         living.merge(EntityList.getEntityString((Entity) o), 1, Integer::sum);
             }
+        // the one of a new tile entity: the mob of the structure file has no name here
+        this.report.check(!tiles.containsKey("MobSpawner Pig"), kind.id + " spawners have their mob");
         StringBuilder found = new StringBuilder();
         boolean all = true;
         for (String name : contents) {
