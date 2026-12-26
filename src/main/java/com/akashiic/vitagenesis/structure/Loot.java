@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import java.util.TreeSet;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
@@ -79,6 +80,25 @@ final class Loot {
         List<ItemStack> result = new ArrayList<>();
         this.table(this.data.object("loot_table/" + ModernState.plain(table)), random, result);
         return result;
+    }
+
+    /** The items of a table that neither 1.7.10 nor Et Futurum has. */
+    Set<String> missing(String table) {
+        Set<String> names = new TreeSet<>();
+        this.names(this.data.object("loot_table/" + ModernState.plain(table)), names);
+        names.removeIf(name -> this.items.get(name) != null);
+        return names;
+    }
+
+    private void names(JsonObject table, Set<String> names) {
+        if (table.has("pools")) for (JsonElement pool : table.getAsJsonArray("pools")) for (JsonElement e : pool
+            .getAsJsonObject()
+            .getAsJsonArray("entries")) {
+                JsonObject entry = e.getAsJsonObject();
+                if (type(entry).equals("item")) names.add(
+                    entry.get("name")
+                        .getAsString());
+            }
     }
 
     private void table(JsonObject table, Random random, List<ItemStack> result) {

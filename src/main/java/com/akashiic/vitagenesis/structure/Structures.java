@@ -3,6 +3,7 @@ package com.akashiic.vitagenesis.structure;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -214,6 +215,12 @@ public final class Structures {
         if (!enabled(StructureKind.FORTRESS)) return null;
         SurfaceStructures surface = surface(world);
         return surface == null || !surface.has(StructureKind.FORTRESS) ? null : surface;
+    }
+
+    /** The items of a loot table that no mod has, for the self test. */
+    public static Set<String> missingLoot(World world, String table) {
+        SurfaceStructures surface = surface(world);
+        return surface == null ? Collections.emptySet() : surface.missingLoot(table);
     }
 
     static NetherBeard beard(World world, int chunkX, int chunkZ) {

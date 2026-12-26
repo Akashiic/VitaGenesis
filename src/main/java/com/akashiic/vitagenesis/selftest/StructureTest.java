@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import net.minecraft.block.Block;
@@ -141,6 +142,11 @@ public final class StructureTest {
             "minecraft:obsidian",
             "etfuturum:magma",
             "minecraft:chest");
+        for (String table : new String[] { "nether_bridge", "ruined_portal", "bastion_bridge", "bastion_hoglin_stable",
+            "bastion_other", "bastion_treasure" }) {
+            Set<String> missing = Structures.missingLoot(nether, "chests/" + table);
+            this.report.check(missing.isEmpty(), "loot of " + table + " without: " + missing);
+        }
         this.structure(
             overworld,
             caves,

@@ -407,6 +407,10 @@ final class SurfaceStructures {
         return this.start(kind, chunkX, chunkZ, null) != null;
     }
 
+    Set<String> missingLoot(String table) {
+        return this.writer.loot.missing(table);
+    }
+
     /** Fills a chest from a loot table of 26.4. */
     void fill(TileEntityChest chest, String table) {
         TileData.merge(
