@@ -14,11 +14,12 @@ public final class NetherStructures {
      * once by every generator, before anything else here: the terrain is what all the structures of the world ask.
      */
     public static MapGenNetherBridge fortresses(World world, NetherTerrain terrain) {
-        return new MapGenNetherBridge();
+        Structures.terrain(world, terrain);
+        return new Fortresses();
     }
 
     /** What the fossils near a chunk do to its terrain, or null if there are none. */
     public static NetherBeard beard(World world, int chunkX, int chunkZ) {
-        return null;
+        return Structures.beard(world, chunkX, chunkZ);
     }
 }

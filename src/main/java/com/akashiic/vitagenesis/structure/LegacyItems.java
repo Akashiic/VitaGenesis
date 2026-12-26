@@ -35,6 +35,7 @@ final class LegacyItems {
         ITEMS.put("lapis_lazuli", MC + "dye@4");
         ITEMS.put("ink_sac", MC + "dye@0");
         ITEMS.put("melon_slice", MC + "melon");
+        ITEMS.put("glistering_melon_slice", MC + "speckled_melon");
         ITEMS.put("cod", MC + "fish");
         ITEMS.put("salmon", MC + "fish@1");
         ITEMS.put("cooked_cod", MC + "cooked_fished");

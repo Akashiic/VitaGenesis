@@ -1,5 +1,7 @@
 package com.akashiic.vitagenesis;
 
+import net.minecraftforge.common.MinecraftForge;
+
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -43,6 +45,7 @@ public class VitaGenesis {
     public static final Logger LOG = LogManager.getLogger("VitaGenesis");
 
     private final VitaGenerator generator = new VitaGenerator();
+    private final LocateCommand locate = new LocateCommand(this.generator);
 
     /** Below Core API with deep generators. */
     static final int REQUIRED_BELLOW_API = 4;
@@ -94,6 +97,7 @@ public class VitaGenesis {
         GameRegistry.registerWorldGenerator(new OceanLife(), OceanLife.WEIGHT);
         BellowAPI.registerGenerator(GENERATOR_ID, this.generator);
         WorldEvents.register(this.generator::features);
+        MinecraftForge.EVENT_BUS.register(this.locate);
     }
 
     @Mod.EventHandler
@@ -118,7 +122,7 @@ public class VitaGenesis {
 
     @Mod.EventHandler
     public void serverStarting(FMLServerStartingEvent event) {
-        event.registerServerCommand(new LocateCommand(this.generator));
+        event.registerServerCommand(this.locate);
     }
 
     /** Headless verification: {@code -Dvitagenesis.selftest=true [-Dvitagenesis.selftest.exit=true]}. */

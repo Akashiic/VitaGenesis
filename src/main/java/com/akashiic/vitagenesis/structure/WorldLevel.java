@@ -68,12 +68,12 @@ abstract class WorldLevel implements StructureLevel {
         if (p == null || !this.contains(x, y, z)) return;
         this.put(x, y, z, p.block, p.meta);
         if (!p.block.hasTileEntity(p.meta)) return;
-        NBTTagCompound data = this.writer.tile(state, nbt, this.random(x, y, z));
+        NBTTagCompound data = this.writer.tile(state, nbt, random(this.seed, x, y, z));
         if (!data.hasNoTags()) TileData.merge(this.tile(x, y, z), data);
     }
 
     /** The same contents whatever order the chunks come in. */
-    private Random random(int x, int y, int z) {
-        return new Random(Mth.seed(x, y, z) ^ this.seed * 0x9E3779B97F4A7C15L);
+    static Random random(long seed, int x, int y, int z) {
+        return new Random(Mth.seed(x, y, z) ^ seed * 0x9E3779B97F4A7C15L);
     }
 }

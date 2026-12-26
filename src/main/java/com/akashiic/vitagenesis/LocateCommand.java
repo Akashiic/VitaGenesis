@@ -8,11 +8,17 @@ import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.util.ChatComponentText;
 import net.minecraft.world.World;
+import net.minecraftforge.event.CommandEvent;
 
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
 
-/** {@code /vitagenesis locate <structure>}: the nearest structure of VitaGenesis, for operators. */
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+
+/**
+ * {@code /vitagenesis locate <structure>}: the nearest structure of VitaGenesis, for operators. The {@code /locate} of Et
+ * Futurum finds them too, for those who may use it.
+ */
 final class LocateCommand extends CommandBase {
 
     /** Cells of the grid of the structure in each direction. */
@@ -52,6 +58,24 @@ final class LocateCommand extends CommandBase {
         if (args.length == 2 && args[0].equals("locate"))
             for (StructureKind k : StructureKind.values()) if (k.id.equals(args[1])) kind = k;
         if (kind == null) throw new WrongUsageException(this.getCommandUsage(sender));
+        this.locate(sender, kind);
+    }
+
+    /** {@code /locate <structure>} and {@code /locate structure <structure>} for the structures that are made here. */
+    @SubscribeEvent
+    public void locate(CommandEvent event) {
+        String[] args = event.parameters;
+        if (!event.command.getCommandName()
+            .equals("locate") || args.length == 0) return;
+        String id = args[args.length == 2 && args[0].equals("structure") ? 1 : 0];
+        if (id.startsWith("minecraft:")) id = id.substring("minecraft:".length());
+        for (StructureKind kind : StructureKind.values()) if (kind.id.equals(id) && Structures.enabled(kind)) {
+            event.setCanceled(true);
+            this.locate(event.sender, kind);
+        }
+    }
+
+    private void locate(ICommandSender sender, StructureKind kind) {
         World world = sender.getEntityWorld();
         int[] at = Structures.locate(
             world,

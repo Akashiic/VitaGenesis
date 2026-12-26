@@ -40,6 +40,15 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean pillagerOutposts;
 
+    @Config.Comment({ "Fortresses at the places of 26.4, which they share with the bastions, with its loot and creatures.",
+        "false: at the places of 1.7.10, and no bastion near one." })
+    @Config.DefaultBoolean(true)
+    public static boolean fortresses;
+
+    @Config.Comment("Ruined portals in the Nether.")
+    @Config.DefaultBoolean(true)
+    public static boolean netherRuinedPortals;
+
     @Config.Comment("Bastion remnants in the Nether: piglins, piglin brutes and hoglins.")
     @Config.DefaultBoolean(true)
     public static boolean bastions;
@@ -77,8 +86,8 @@ public class StructureConfig {
     public static boolean buriedTreasures;
 
     @Config.Comment({
-        "Nether fossils, some with a dried ghast: in the biomes of netherFossilBiomes, and on soul sand in",
-        "all others." })
+        "Nether fossils, some with a dried ghast: in the biomes of netherFossilBiomes, and in the terrain of 1.7.10",
+        "on soul sand in all others." })
     @Config.DefaultBoolean(true)
     public static boolean netherFossils;
 
@@ -86,7 +95,7 @@ public class StructureConfig {
     @Config.DefaultIntList({ 0 })
     public static int[] surfaceDimensions;
 
-    @Config.Comment("Dimensions with bastion remnants and Nether fossils.")
+    @Config.Comment("Dimensions with fortresses, bastion remnants, ruined portals and fossils of the Nether of 26.4.")
     @Config.DefaultIntList({ -1 })
     public static int[] netherDimensions;
 
@@ -139,7 +148,7 @@ public class StructureConfig {
     @Config.DefaultStringList({ "Beach", "Cold Beach" })
     public static String[] buriedTreasureBiomes;
 
-    @Config.Comment("Names of the biomes with Nether fossils on every ground.")
+    @Config.Comment("Names of the biomes with Nether fossils.")
     @Config.DefaultStringList({ "Soul Sand Valley" })
     public static String[] netherFossilBiomes;
 

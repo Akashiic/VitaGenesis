@@ -5,12 +5,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
 import net.minecraft.block.material.Material;
+import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -19,9 +21,12 @@ import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.chunk.storage.AnvilChunkLoader;
 import net.minecraft.world.gen.ChunkProviderServer;
 import net.minecraft.world.gen.structure.MapGenVillage;
+import net.minecraft.world.gen.structure.StructureBoundingBox;
+import net.minecraft.world.gen.structure.StructureComponent;
 
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
+import com.akashiic.vitagenesis.feature.TileData;
 import com.akashiic.vitagenesis.surface.OceanLife;
 import com.google.gson.JsonObject;
 
@@ -37,15 +42,16 @@ final class SurfaceStructures {
     private static final int MANSION_MIN_Y = 60;
     private static final int OUTPOST_ONE_OF = 5;
     private static final int BASTION_Y = 33;
-    /** Weights of fortresses and bastions; the fortresses are those of 1.7.10. */
+    /** Weights of fortresses and bastions, which share their places. */
     private static final int FORTRESS = 2;
     private static final int BASTION = 3;
-    /** Chunks between an outpost and a village, or a bastion and a fortress. */
+    /** Chunks between an outpost and a village, or a bastion and a fortress at a place of 1.7.10. */
     private static final int DISTANCE = 10;
     private static final int VILLAGE_SHARE_SALT = 1912;
     private static final int TRAIL_RUINS_Y = -15;
     private static final float TREASURE_PROBABILITY = 0.01F;
     private static final int MAX_HEIGHTS = 64;
+    private static final int MAX_STARTS = 4096;
 
     private final WorldServer world;
     private final long seed;
@@ -53,12 +59,23 @@ final class SurfaceStructures {
     private final BlockWriter writer;
     private final StructureData decisions;
     private final StructureKind[] kinds;
-    private final Map<String, Start> starts = new HashMap<>();
+    /** The plans that were asked last. One that is forgotten is made again, and is the same. */
+    private final Map<String, Start> starts = new LinkedHashMap<String, Start>(64, 0.75F, true) {
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Start> eldest) {
+            return this.size() > MAX_STARTS;
+        }
+    };
     /** Ground of chunks as the generator of the world makes them, and then the same without fluids. */
     private final Map<Long, int[]> heights = new HashMap<>();
     /** Names in the configuration that were complained about. */
     private final Set<String> unknown = new HashSet<>();
     private boolean villagesAsked;
+    private boolean fortressesAsked;
+    /** Null while the fortresses of the world are not at the places of 26.4. */
+    private Fortresses fortresses;
+    private NetherTerrain provided;
 
     SurfaceStructures(WorldServer world, GameData data, BlockWriter writer, StructureKind... kinds) {
         this.world = world;
@@ -78,8 +95,9 @@ final class SurfaceStructures {
     void generate(Chunk chunk) {
         ChunkLevel level = null;
         for (StructureKind kind : this.kinds) {
-            if (!Structures.enabled(kind)) continue;
-            if (kind.small()) {
+            // the generator of the world builds the fortresses
+            if (!Structures.enabled(kind) || kind == StructureKind.FORTRESS) continue;
+            if (this.small(kind)) {
                 level = this.small(kind, chunk, level);
                 continue;
             }
@@ -96,6 +114,12 @@ final class SurfaceStructures {
             }
         }
         if (level != null) level.finish();
+    }
+
+    /** Whether a structure never leaves its chunk. The fossils do in the terrain of 26.4, which is shaped for them. */
+    private boolean small(StructureKind kind) {
+        return kind == StructureKind.BURIED_TREASURE
+            || kind == StructureKind.NETHER_FOSSIL && Structures.terrain(this.world) == null;
     }
 
     /** A structure that is only in this chunk. It needs no other one, so what already exists does not matter. */
@@ -120,7 +144,7 @@ final class SurfaceStructures {
                 this.data,
                 chunk,
                 this.biome((x << 4) + 8, (z << 4) + 8, StructureConfig.netherFossilBiomes),
-                StructureGrid.random(this.seed, x, z));
+                this.seed);
         return piece == null ? null : new Start(kind, x, z, Collections.singletonList(piece));
     }
 
@@ -140,6 +164,8 @@ final class SurfaceStructures {
                 return SLOPE;
             case TRAIL_RUINS:
                 return ChunkLevel.BURIED;
+            case RUINED_PORTAL_NETHER:
+                return NetherPortal.SPREAD;
             default:
                 return 0;
         }
@@ -207,11 +233,11 @@ final class SurfaceStructures {
             if (!decided) {
                 // what is not planned now never is: only the plans that were refused are worth remembering
                 if (start != null) {
-                    if (!this.free(start, current)) start = null;
+                    if (!this.free(start, current) || this.oldFortress(start)) start = null;
                     this.decisions.decide(kind, chunkX, chunkZ, start == null ? null : start.box);
                 }
                 // chunks are saved at other times than this data: a crash must not forget a structure that was begun
-                if (start != null) this.world.perWorldStorage.saveAllData();
+                if (start != null && kind != StructureKind.NETHER_FOSSIL) this.world.perWorldStorage.saveAllData();
             } else if (start == null) {
                 VitaGenesis.LOG.warn(
                     "The {} at chunk {}, {} cannot be planned again: the settings of the world generation changed",
@@ -234,6 +260,12 @@ final class SurfaceStructures {
         return true;
     }
 
+    /** Whether a fortress of 1.7.10 that is not wholly built yet is in the way. */
+    private boolean oldFortress(Start start) {
+        return start.kind.grid == StructureKind.BASTION.grid && this.fortresses != null
+            && this.fortresses.oldIn(start.box);
+    }
+
     /** Whether a chunk is loaded or saved. */
     private boolean exists(int chunkX, int chunkZ) {
         ChunkProviderServer provider = this.world.theChunkProviderServer;
@@ -252,6 +284,16 @@ final class SurfaceStructures {
                 break;
             case BASTION:
                 pieces = this.bastion(chunkX, chunkZ);
+                break;
+            case FORTRESS:
+                pieces = this.fortress(chunkX, chunkZ);
+                break;
+            case RUINED_PORTAL_NETHER:
+                pieces = Collections
+                    .singletonList(NetherPortal.plan(this.data, this.seed, chunkX, chunkZ, this.terrain()));
+                break;
+            case NETHER_FOSSIL:
+                pieces = this.fossil(chunkX, chunkZ);
                 break;
             case VILLAGE:
                 pieces = this.newVillage(chunkX, chunkZ) && this.villagesShared(chunkX, chunkZ)
@@ -297,11 +339,110 @@ final class SurfaceStructures {
         return this.jigsaw(StructureKind.PILLAGER_OUTPOST.id, chunkX, chunkZ, 0, 255);
     }
 
+    /**
+     * The game draws one of the two for each place, and the other one if that cannot be there: bastions are not in basalt
+     * deltas, fortresses are everywhere.
+     */
     private List<? extends Piece> bastion(int chunkX, int chunkZ) {
         if (StructureGrid.random(this.seed, chunkX, chunkZ)
-            .nextInt(FORTRESS + BASTION) < FORTRESS || this.fortress(chunkX, chunkZ)
-            || this.biome((chunkX << 4) + 8, (chunkZ << 4) + 8, StructureConfig.noBastionBiomes)) return null;
-        return this.jigsaw(StructureKind.BASTION.id, chunkX, chunkZ, BASTION_Y, 126);
+            .nextInt(FORTRESS + BASTION) < FORTRESS || !this.sharesFortresses(chunkX, chunkZ)
+                && this.oldFortress(chunkX, chunkZ)) return null;
+        List<PoolPiece> pieces = this.jigsaw(StructureKind.BASTION.id, chunkX, chunkZ, BASTION_Y, 126);
+        if (pieces == null) return null;
+        Box first = pieces.get(0).box;
+        BiomeGenBase biome = this.terrain()
+            .biome((first.minX + first.maxX) / 2, BASTION_Y, (first.minZ + first.maxZ) / 2);
+        return named(biome, StructureConfig.noBastionBiomes) ? null : pieces;
+    }
+
+    private List<? extends Piece> fortress(int chunkX, int chunkZ) {
+        if (Structures.enabled(StructureKind.BASTION) && this.bastion(chunkX, chunkZ) != null) return null;
+        List<Piece> pieces = new ArrayList<>();
+        for (Object part : Fortresses.plan(this.world, this.seed, chunkX, chunkZ)
+            .getComponents()) {
+            StructureBoundingBox b = ((StructureComponent) part).getBoundingBox();
+            pieces.add(new FortressPiece(new Box(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ)));
+        }
+        return pieces;
+    }
+
+    /** Only says where it is: {@link Fortresses} builds it. */
+    private static final class FortressPiece extends Piece {
+
+        FortressPiece(Box box) {
+            super(box);
+        }
+
+        @Override
+        void place(StructureLevel level, int[] reference, Random random) {}
+    }
+
+    /** Whether the fortresses are at the places of 26.4; their generator tells with the first chunk. */
+    private boolean sharesFortresses(int chunkX, int chunkZ) {
+        if (!Structures.enabled(StructureKind.FORTRESS)) return false;
+        if (this.fortresses == null && !this.fortressesAsked) {
+            this.fortressesAsked = true;
+            this.provide(chunkX, chunkZ);
+        }
+        return this.fortresses != null;
+    }
+
+    void fortresses(Fortresses fortresses) {
+        this.fortresses = fortresses;
+    }
+
+    /** Whether a chunk is one of the places of fortresses and bastions. */
+    boolean complexAt(int chunkX, int chunkZ) {
+        StructureGrid grid = StructureKind.FORTRESS.grid;
+        int[] at = grid.start(this.seed, Math.floorDiv(chunkX, grid.spacing), Math.floorDiv(chunkZ, grid.spacing));
+        return at[0] == chunkX && at[1] == chunkZ;
+    }
+
+    void nearComplexes(int chunkX, int chunkZ, int reach, StructureGrid.Visitor visitor) {
+        StructureKind.FORTRESS.grid.near(this.seed, chunkX, chunkZ, reach, visitor);
+    }
+
+    /** Whether a structure starts at a place of its grid. Decided for good when the first chunk around it is made. */
+    boolean starts(StructureKind kind, int chunkX, int chunkZ) {
+        return this.start(kind, chunkX, chunkZ, null) != null;
+    }
+
+    /** Fills a chest from a loot table of 26.4. */
+    void fill(TileEntityChest chest, String table) {
+        TileData.merge(
+            chest,
+            this.writer.tile(
+                ModernState.parse("chest"),
+                TemplatePiece.loot(table),
+                WorldLevel.random(this.seed, chest.xCoord, chest.yCoord, chest.zCoord)));
+    }
+
+    private List<? extends Piece> fossil(int chunkX, int chunkZ) {
+        TemplatePiece piece = SmallStructures.fossil(this.data, this.seed, chunkX, chunkZ, this.terrain());
+        return piece == null || !named(
+            this.terrain()
+                .biome(piece.x, piece.y, piece.z),
+            StructureConfig.netherFossilBiomes) ? null : Collections.singletonList(piece);
+    }
+
+    /** What the fossils do to the terrain of a chunk, or null. */
+    NetherBeard beard(int chunkX, int chunkZ) {
+        if (!Structures.enabled(StructureKind.NETHER_FOSSIL)) return null;
+        List<Box> boxes = new ArrayList<>();
+        StructureKind kind = StructureKind.NETHER_FOSSIL;
+        kind.grid.near(this.seed, chunkX, chunkZ, kind.reach, (x, z) -> {
+            Start start = this.start(kind, x, z, null);
+            if (start != null && start.box.grown(NetherBeard.REACH)
+                .intersectsChunk(chunkX, chunkZ)) boxes.add(start.box);
+        });
+        return boxes.isEmpty() ? null : new NetherBeard(boxes);
+    }
+
+    private NetherTerrain terrain() {
+        NetherTerrain terrain = Structures.terrain(this.world);
+        if (terrain != null) return terrain;
+        if (this.provided == null) this.provided = new ProvidedTerrain(this.world, this::provide);
+        return this.provided;
     }
 
     private List<? extends Piece> trailRuins(int chunkX, int chunkZ) {
@@ -389,8 +530,13 @@ final class SurfaceStructures {
     }
 
     private boolean biome(int x, int z, String[] names) {
-        BiomeGenBase biome = this.world.getWorldChunkManager()
-            .getBiomeGenAt(x, z);
+        return named(
+            this.world.getWorldChunkManager()
+                .getBiomeGenAt(x, z),
+            names);
+    }
+
+    private static boolean named(BiomeGenBase biome, String[] names) {
         return biome != null && names != null
             && Arrays.asList(names)
                 .contains(biome.biomeName);
@@ -409,7 +555,7 @@ final class SurfaceStructures {
     }
 
     /** Whether a fortress of 1.7.10 starts within {@link #DISTANCE} chunks. */
-    private boolean fortress(int chunkX, int chunkZ) {
+    private boolean oldFortress(int chunkX, int chunkZ) {
         for (int x = chunkX - DISTANCE >> 4; x <= chunkX + DISTANCE >> 4; x++)
             for (int z = chunkZ - DISTANCE >> 4; z <= chunkZ + DISTANCE >> 4; z++) {
                 Random random = new Random(x ^ z << 4 ^ this.seed);
@@ -467,6 +613,18 @@ final class SurfaceStructures {
         return null;
     }
 
+    /** Whether a position is in one of the pieces of a structure, not only in the box around it. */
+    boolean inside(StructureKind kind, int x, int y, int z) {
+        boolean[] found = { false };
+        kind.grid.near(this.seed, x >> 4, z >> 4, kind.reach, (cx, cz) -> {
+            Box box = this.decisions.box(kind, cx, cz);
+            if (box == null || !box.contains(x, y, z)) return;
+            Start start = this.start(kind, cx, cz, null);
+            if (start != null && start.inside(x, y, z)) found[0] = true;
+        });
+        return found[0];
+    }
+
     /** Whether one of the structures reaches into an area. */
     boolean touches(int x0, int z0, int x1, int z1) {
         boolean[] found = { false };
@@ -509,12 +667,12 @@ final class SurfaceStructures {
     private Box located(StructureKind kind, int chunkX, int chunkZ) {
         if (this.decisions.decided(kind, chunkX, chunkZ)) return this.decisions.box(kind, chunkX, chunkZ);
         Start start;
-        if (kind.small()) {
+        if (this.small(kind)) {
             start = this.exists(chunkX, chunkZ) || !this.smallPossible(kind, chunkX, chunkZ) ? null
                 : this.planSmall(kind, this.provide(chunkX, chunkZ));
         } else {
             start = this.plan(kind, chunkX, chunkZ);
-            if (start != null && !this.free(start, null)) start = null;
+            if (start != null && (!this.free(start, null) || this.oldFortress(start))) start = null;
         }
         return start == null ? null : start.box;
     }

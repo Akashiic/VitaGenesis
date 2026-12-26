@@ -9,7 +9,10 @@ import net.minecraft.world.biome.BiomeGenBase;
  */
 public interface NetherTerrain {
 
-    /** The biome at a block, in all three dimensions. */
+    /**
+     * The biome of the cell of 4 blocks a position is in ({@code getNoiseBiome}): not the one of the block, whose borders
+     * are blurred ({@code BiomeManager}).
+     */
     BiomeGenBase biome(int x, int y, int z);
 
     /**
@@ -22,10 +25,12 @@ public interface NetherTerrain {
     /**
      * A whole chunk with its surface and caves, bent by the fossils, but without fortresses.
      *
-     * @param out 32768 codes, at {@code (x << 4 | z) << 7 | y}: {@link #AIR}, {@link #LAVA}, anything else is solid
+     * @param out 32768 codes, at {@code (x << 4 | z) << 7 | y}: the constants here, anything else is solid
      */
     void blocks(int chunkX, int chunkZ, byte[] out);
 
     byte AIR = 0;
     byte LAVA = 1;
+    byte BEDROCK = 2;
+    byte NETHERRACK = 3;
 }
