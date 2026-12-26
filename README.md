@@ -86,6 +86,8 @@ quantidades são os de lá):
 | Câmaras de desafio | camada profunda, piso ≤ −64 | spawners de desafio (breeze, bogged, husk e outros), cofres |
 | Mansão da floresta | Roofed Forest e Pale Garden | vindicator, evoker (e os vex dele), allay preso |
 | Posto de saqueadores | planície, deserto, savana, taiga, neve, montanha | pillagers em volta, allay ou golem preso |
+| Fortaleza do Nether | nos lugares da 26.4, sorteados com os bastiões | blaze, esqueleto wither, baús da 26.4 |
+| Portal em ruínas do Nether | todo o Nether | obsidiana, baú, magma |
 | Bastião em ruínas | Nether, menos Basalt Deltas | piglin, piglin bruto, hoglin |
 | Vilas | planície, deserto, savana, neve e taiga, cada um com o seu estilo | aldeões sem emprego, blocos de trabalho, sino, golem, gatos |
 | Ruínas de trilha | enterradas em taigas, selvas e bétulas altas | cascalho suspeito com cacos e moldes |
@@ -93,17 +95,18 @@ quantidades são os de lá):
 | Ruínas oceânicas | fundo dos oceanos, de pedra ou de arenito | drowned, baú, areia ou cascalho suspeito |
 | Iglu | Ice Plains e Cold Taiga | metade tem laboratório com aldeão e aldeão zumbi |
 | Tesouro enterrado | praias | baú com coração do mar |
-| Fóssil do Nether | Soul Sand Valley, ou sobre areia das almas | ossos, às vezes um dried ghast |
+| Fóssil do Nether | Soul Sand Valley; no terreno da 1.7.10, também sobre areia das almas | ossos, às vezes um dried ghast |
 
 - **As do fundo** nascem junto com a camada, também embaixo de chunks antigos. **Todas as outras** só nascem
   onde nenhum chunk do lugar delas existia: num mundo pré-gerado, só fora da área pré-gerada.
-- `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima.
+- `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima. O `/locate` do Et Futurum Chrono também acha
+  todas elas, com os nomes da 26.4 (`fortress`, `bastion_remnant`, `ruined_portal_nether`, `nether_fossil`).
 - **Vilas**: nos lugares das vilas da 1.7.10, metade é da 26.4 e metade continua antiga, com as casas que outros mods
   põem nelas (`villageShare`: 0 só antigas, 1 só novas). Na neve e na taiga, onde a 1.7.10 não tem vilas, são todas da
   26.4. Se outro mod trocar o gerador de vilas do terreno, só ele faz vilas. Vila que já existe não muda.
 - Cada uma tem a sua chave em `structures`, e as listas de biomas também ficam ali.
-- Os baús não trazem os mapas de estrutura: o Chrono ainda não tem esse item. Naufrágio e portal em ruínas já são
-  gerados pelo Chrono.
+- Os baús não trazem os mapas de estrutura: o Chrono ainda não tem esse item. Naufrágio e portal em ruínas da
+  superfície já são gerados pelo Chrono.
 - Nas cavernas de enxofre nascem cubos de enxofre; no Deep Dark, na cidade e nas câmaras não nasce mob comum.
 - **Arquivos do jogo**: são da Mojang e não vêm no mod. No primeiro início o servidor baixa o jogo 26.4.1 da Mojang
   (43 MB) e guarda os ~4 MB de que precisa na pasta `vitagenesis/`, ao lado de `config/`. Sem internet, ponha ali o
@@ -160,8 +163,8 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.deepDark` | true | Deep Dark (Et Futurum Chrono) |
 | `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
 | `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
-| `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` | true | cada estrutura |
-| `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e dos bastiões |
+| `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |
+| `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e das do Nether |
 | `structures.mansionBiomes` / `outpostBiomes` / `noBastionBiomes` | listas | biomas, pelo nome |
 | `structures.spawns` | true | mobs da 26.4 no lugar certo (Deep Dark, estruturas, cavernas de enxofre) |
 | `layer.dimensions` | 0 | dimensões em que o VitaGenesis gera a camada; as outras com camada do Below Core (habilitadas à mão ou reclamadas por outro mod, como a Mining e a The Other do Akashic ATM Family) ficam com o subsolo delas |

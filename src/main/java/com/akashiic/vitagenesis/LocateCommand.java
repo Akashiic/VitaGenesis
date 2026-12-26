@@ -16,10 +16,11 @@ import com.akashiic.vitagenesis.structure.Structures;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /**
- * {@code /vitagenesis locate <structure>}: the nearest structure of VitaGenesis, for operators. The {@code /locate} of Et
+ * {@code /vitagenesis locate <structure>}: the nearest structure of VitaGenesis, for operators. The {@code /locate} of
+ * Et
  * Futurum finds them too, for those who may use it.
  */
-final class LocateCommand extends CommandBase {
+public final class LocateCommand extends CommandBase {
 
     /** Cells of the grid of the structure in each direction. */
     private static final int CELLS = 8;

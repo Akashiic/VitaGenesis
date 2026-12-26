@@ -11,7 +11,8 @@ chunk quando cada um é carregado (inclusive os antigos, por retrogen). O VitaGe
 1.18 faz: cavernas, aquíferos, veios, biomas de caverna e seus recursos.
 
 **Nada em Y ≥ 0 é alterado num chunk que já existe.** Na camada não é só cuidado do VitaGenesis: toda escrita passa
-pela API do Below Core, que só aceita `minY..-1`. A exceção são as plantas de superfície dos chunks novos (§8.2). As cavernas ainda se fecham antes de Y 0 (§4.4), então nunca se abrem para o mundo 1.7.10 de cima
+pela API do Below Core, que só aceita `minY..-1`. As exceções só valem em chunks novos: as plantas de superfície (§8.2), os oceanos
+(§8.3) e as estruturas acima de 0, inclusive as do Nether (§8.5 e §8.6). As cavernas ainda se fecham antes de Y 0 (§4.4), então nunca se abrem para o mundo 1.7.10 de cima
 (cuja camada Y 0 é sólida: era bedrock e o Below Core a troca pelo bloco profundo).
 
 ## 2. Integração com o Below Core
@@ -367,6 +368,38 @@ os da 1.7.10; as árvores grandes, as de cerejeira e
 de carvalho pálido e o bambu dos acampamentos não são plantados; os mapas de estrutura não existem no
 Chrono e ficam fora dos baús.
 
+### 8.6 Estruturas do Nether
+
+Fortaleza, bastião, portal em ruínas e fóssil nascem onde e como a 26.4.1 os faz com a mesma semente. O gerador do
+Nether entrega o terreno por `NetherTerrain` (bioma da célula de ruído, coluna sem superfície nem cavernas, chunk
+pronto) e recebe de `NetherStructures` o gerador de fortalezas e o `NetherBeard`, a densidade que os fósseis somam ao
+terreno. Sem um `NetherTerrain` (o Nether da 1.7.10 ou de outro mod), `ProvidedTerrain` lê o terreno de chunks que o
+gerador do mundo faz e que são descartados.
+
+| parte | classe |
+|---|---|
+| lugares (`nether_complexes` 27/4, `ruined_portals` 40/15, `nether_fossils` 2/1) e sorteio fortaleza 2 : bastião 3 | `StructureKind`, `SurfaceStructures` |
+| fortaleza | `Fortresses` |
+| portal em ruínas | `NetherPortal`, `RecordedLevel` |
+| fóssil | `SmallStructures`, `NetherBeard` |
+| conquistas de entrar no bastião e de abrir um baú dele (`AdvancementAPI` do Chrono) | `BastionVisits` |
+
+| escolha | motivo |
+|---|---|
+| `Fortresses` estende o `MapGenNetherBridge` e usa as peças da 1.7.10 | a planta não mudou desde então: com o sorteio da 26.4 sai a mesma; o `Fortress.dat` e as consultas de outros mods seguem valendo |
+| as consultas da fortaleza olham só as células da grade perto da posição | são feitas a cada mob que tenta nascer; a 1.7.10 percorre todas as fortalezas já geradas |
+| fortaleza começada antes do VitaGenesis continua, e nada novo nasce por cima | nada de meia estrutura |
+| o portal é montado inteiro de uma vez num nível virtual e cada chunk escreve a sua parte | os sorteios dele dependem dos blocos que encontra |
+| no bastião nascem os mobs do bioma | `spawn_overrides` vazio na 26.4.1 |
+
+Diferenças da 26.4: a 1.7.10 decide se o esqueleto da fortaleza é wither depois de nascer (4 em 5, os mesmos 8 : 2);
+baú que um jogador põe dentro de um bastião também conta para a conquista de saquear.
+
+`tools/parity/StructureReference.java` monta as quatro estruturas com as classes do servidor oficial, sobre um terreno
+inventado, e o teste `NetherStructuresParityTest` compara: 225 chunks de cada uma em 3 sementes, 4 800 lugares por
+grade e a densidade dos fósseis num chunk, tudo igual. Da fortaleza e do bastião compara as caixas das peças; do portal
+e do fóssil, os blocos. O que depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o
@@ -394,6 +427,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - `NormalNoise`: desvio e máximo;
 - seno por tabela;
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1);
+- estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
 - regressão do dimensionamento da grade do aquífero (reprova sem a correção: `ArrayIndexOutOfBounds`).

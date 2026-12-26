@@ -44,9 +44,7 @@ final class NetherPortal extends TemplatePiece {
         String name = random.nextFloat() < GIANT ? "ruined_portal/giant_portal_" + (1 + random.nextInt(GIANTS))
             : "ruined_portal/portal_" + (1 + random.nextInt(PORTALS));
         Rotation rotation = Rotation.random(random);
-        Template.Settings settings = settings(
-            rotation,
-            random.nextFloat() < 0.5F ? Mirror.NONE : Mirror.FRONT_BACK);
+        Template.Settings settings = settings(rotation, random.nextFloat() < 0.5F ? Mirror.NONE : Mirror.FRONT_BACK);
         Template template = data.template(name);
         settings.pivotX = template.sizeX / 2;
         settings.pivotZ = template.sizeZ / 2;
@@ -102,10 +100,7 @@ final class NetherPortal extends TemplatePiece {
         int middleX = middle(this.box.minX, this.box.maxX);
         int middleZ = middle(this.box.minZ, this.box.maxZ);
         FeatureRandom random = new FeatureRandom();
-        random.setFeatureSeed(
-            random.setDecorationSeed(this.seed, middleX & ~15, middleZ & ~15),
-            INDEX,
-            STEP);
+        random.setFeatureSeed(random.setDecorationSeed(this.seed, middleX & ~15, middleZ & ~15), INDEX, STEP);
         RecordedLevel level = new RecordedLevel(this.terrain);
         super.place(level, null, random);
         for (int i = 0; i < level.containers; i++) random.nextLong();

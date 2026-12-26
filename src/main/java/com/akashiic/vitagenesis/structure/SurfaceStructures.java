@@ -340,13 +340,14 @@ final class SurfaceStructures {
     }
 
     /**
-     * The game draws one of the two for each place, and the other one if that cannot be there: bastions are not in basalt
+     * The game draws one of the two for each place, and the other one if that cannot be there: bastions are not in
+     * basalt
      * deltas, fortresses are everywhere.
      */
     private List<? extends Piece> bastion(int chunkX, int chunkZ) {
         if (StructureGrid.random(this.seed, chunkX, chunkZ)
-            .nextInt(FORTRESS + BASTION) < FORTRESS || !this.sharesFortresses(chunkX, chunkZ)
-                && this.oldFortress(chunkX, chunkZ)) return null;
+            .nextInt(FORTRESS + BASTION) < FORTRESS
+            || !this.sharesFortresses(chunkX, chunkZ) && this.oldFortress(chunkX, chunkZ)) return null;
         List<PoolPiece> pieces = this.jigsaw(StructureKind.BASTION.id, chunkX, chunkZ, BASTION_Y, 126);
         if (pieces == null) return null;
         Box first = pieces.get(0).box;

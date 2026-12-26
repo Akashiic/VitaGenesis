@@ -7,24 +7,44 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.AchievementEvent;
+import net.minecraftforge.event.entity.player.PlayerOpenContainerEvent;
 
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.structure.BastionVisits;
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
+import com.mojang.authlib.GameProfile;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** The nearest structure of every kind: what is in it, who lives there and who may spawn. */
 public final class StructureTest {
@@ -249,6 +269,7 @@ public final class StructureTest {
         int empty = 0;
         int emptyPots = 0;
         int[] spawner = at;
+        int[] chest = at;
         int containers = 0;
         int items = 0;
         for (int cx = centre[0] - radius; cx <= centre[0] + radius; cx++)
@@ -280,6 +301,7 @@ public final class StructureTest {
                     tiles.merge(name, 1, Integer::sum);
                     if (name.equals("Chest") && te instanceof IInventory) {
                         containers++;
+                        chest = new int[] { x, y, z };
                         int n = tag.getTagList("Items", 10)
                             .tagCount();
                         items += n;
@@ -319,7 +341,108 @@ public final class StructureTest {
         int pots = tiles.getOrDefault("FlowerPot", 0);
         if (kind == StructureKind.MANSION) this.report
             .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");
+        if (kind == StructureKind.BASTION) this.advancements(world, chest);
+        if (kind == StructureKind.FORTRESS || kind == StructureKind.BASTION) this.command(world, kind, at);
         this.spawns(world, kind, kind == StructureKind.FORTRESS ? spawner : at);
+    }
+
+    /** Those for being in a bastion and for opening one of its chests, and none outside. */
+    private void advancements(WorldServer world, int[] chest) {
+        BastionVisits visits = BastionVisits.create();
+        if (visits == null) {
+            this.report.line("no advancements: Et Futurum has none for bastions");
+            return;
+        }
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP player = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.nameUUIDFromBytes(new byte[] { 1 }), "selftest"),
+            new ItemInWorldManager(world));
+        new NetHandlerPlayServer(server, new NetworkManager(false), player);
+        List<String> awarded = new ArrayList<>();
+        Object listener = new AchievementListener(player, awarded);
+        MinecraftForge.EVENT_BUS.register(listener);
+        TickEvent.PlayerTickEvent tick = new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player);
+        player.setPosition(chest[0] + 0.5D, 126, chest[2] + 0.5D);
+        visits.tick(tick);
+        String before = awarded.toString();
+        player.setPosition(chest[0] + 0.5D, chest[1], chest[2] + 0.5D);
+        visits.tick(tick);
+        player.openContainer = new ContainerChest(
+            player.inventory,
+            (IInventory) world.getTileEntity(chest[0], chest[1], chest[2]));
+        visits.opened(new PlayerOpenContainerEvent(player, player.openContainer));
+        MinecraftForge.EVENT_BUS.unregister(listener);
+        this.report.check(
+            before.equals("[]") && awarded.toString()
+                .contains("find_bastion")
+                && awarded.toString()
+                    .contains("loot_bastion"),
+            "bastion advancements: " + awarded + ", outside " + before);
+    }
+
+    public static final class AchievementListener {
+
+        private final EntityPlayerMP player;
+        private final List<String> awarded;
+
+        AchievementListener(EntityPlayerMP player, List<String> awarded) {
+            this.player = player;
+            this.awarded = awarded;
+        }
+
+        @SubscribeEvent
+        public void awarded(AchievementEvent event) {
+            if (event.entityPlayer == this.player) this.awarded.add(event.achievement.statId);
+        }
+    }
+
+    /** The {@code /locate} of Et Futurum finds what is made here. */
+    private void command(WorldServer world, StructureKind kind, int[] at) {
+        List<String> answers = new ArrayList<>();
+        ICommandSender sender = new ICommandSender() {
+
+            @Override
+            public String getCommandSenderName() {
+                return "selftest";
+            }
+
+            @Override
+            public IChatComponent func_145748_c_() {
+                return new ChatComponentText("selftest");
+            }
+
+            @Override
+            public void addChatMessage(IChatComponent message) {
+                answers.add(message.getUnformattedText());
+            }
+
+            @Override
+            public boolean canCommandSenderUseCommand(int level, String command) {
+                return true;
+            }
+
+            @Override
+            public ChunkCoordinates getPlayerCoordinates() {
+                return new ChunkCoordinates(at[0], at[1], at[2]);
+            }
+
+            @Override
+            public World getEntityWorld() {
+                return world;
+            }
+        };
+        String expected = kind.id + ": " + at[0] + " " + at[1] + " " + at[2];
+        for (String command : new String[] { "locate " + kind.id, "locate structure minecraft:" + kind.id,
+            "vitagenesis locate " + kind.id })
+            MinecraftServer.getServer()
+                .getCommandManager()
+                .executeCommand(sender, command);
+        this.report.check(
+            answers.size() == 3 && answers.stream()
+                .allMatch(expected::equals),
+            "/locate " + kind.id + ": " + answers);
     }
 
     private void spawns(WorldServer world, StructureKind kind, int[] at) {

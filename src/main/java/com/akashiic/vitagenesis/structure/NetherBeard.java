@@ -18,8 +18,7 @@ public final class NetherBeard {
             double dx = x - REACH;
             double dy = y - REACH + 0.5D;
             double dz = z - REACH;
-            WEIGHTS[(z * KERNEL + x) * KERNEL + y] = (float) Math
-                .pow(Math.E, -(dx * dx + dy * dy + dz * dz) / 16.0D);
+            WEIGHTS[(z * KERNEL + x) * KERNEL + y] = (float) Math.pow(Math.E, -(dx * dx + dy * dy + dz * dz) / 16.0D);
         }
     }
 

@@ -40,7 +40,8 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean pillagerOutposts;
 
-    @Config.Comment({ "Fortresses at the places of 26.4, which they share with the bastions, with its loot and creatures.",
+    @Config.Comment({
+        "Fortresses at the places of 26.4, which they share with the bastions, with its loot and creatures.",
         "false: at the places of 1.7.10, and no bastion near one." })
     @Config.DefaultBoolean(true)
     public static boolean fortresses;

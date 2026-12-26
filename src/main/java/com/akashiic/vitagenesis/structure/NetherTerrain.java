@@ -10,7 +10,8 @@ import net.minecraft.world.biome.BiomeGenBase;
 public interface NetherTerrain {
 
     /**
-     * The biome of the cell of 4 blocks a position is in ({@code getNoiseBiome}): not the one of the block, whose borders
+     * The biome of the cell of 4 blocks a position is in ({@code getNoiseBiome}): not the one of the block, whose
+     * borders
      * are blurred ({@code BiomeManager}).
      */
     BiomeGenBase biome(int x, int y, int z);

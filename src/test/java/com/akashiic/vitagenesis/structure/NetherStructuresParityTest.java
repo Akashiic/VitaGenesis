@@ -28,13 +28,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Compares the structures of the Nether with those of the classes of the official 26.4.1 server, over the same made-up
- * terrain: tools/parity/StructureReference.java wrote the hashes. What is made of structure files is only compared where
+ * terrain: tools/parity/StructureReference.java wrote the hashes. What is made of structure files is only compared
+ * where
  * parity.sh has left the official server, because those files are not part of this mod.
  */
 class NetherStructuresParityTest {
 
-    private static final File GAME = new File(
-        "build/parity/server/META-INF/versions/26.4.1/server-26.4.1.jar");
+    private static final File GAME = new File("build/parity/server/META-INF/versions/26.4.1/server-26.4.1.jar");
     private static final Path VALUES = Paths.get("build/parity/values");
     private static final int HEIGHT = 128;
 
@@ -77,19 +77,11 @@ class NetherStructuresParityTest {
     @Test
     void groundOfTheFossils() {
         NetherBeard beard = new NetherBeard(
-            Arrays.asList(
-                new Box(3, 40, 5, 9, 44, 12),
-                new Box(-6, 60, -3, 4, 63, 1),
-                new Box(20, 50, 8, 26, 55, 13)));
+            Arrays.asList(new Box(3, 40, 5, 9, 44, 12), new Box(-6, 60, -3, 4, 63, 1), new Box(20, 50, 8, 26, 55, 13)));
         this.compare("beard", (seed, cx, cz) -> {
             List<String> found = new ArrayList<>();
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < HEIGHT; y++) found.add(
-                x + " "
-                    + y
-                    + " "
-                    + z
-                    + " "
-                    + Integer.toHexString(Float.floatToIntBits(beard.density(x, y, z) + 0.0F)));
+                x + " " + y + " " + z + " " + Integer.toHexString(Float.floatToIntBits(beard.density(x, y, z) + 0.0F)));
             return found;
         });
     }
@@ -182,10 +174,8 @@ class NetherStructuresParityTest {
                 String[] w = line.substring(kind.length() + 1)
                     .split(" ");
                 boolean chunk = w.length > 3;
-                Collection<String> found = made.of(
-                    Long.parseLong(w[0]),
-                    chunk ? Integer.parseInt(w[1]) : 0,
-                    chunk ? Integer.parseInt(w[2]) : 0);
+                Collection<String> found = made
+                    .of(Long.parseLong(w[0]), chunk ? Integer.parseInt(w[1]) : 0, chunk ? Integer.parseInt(w[2]) : 0);
                 String all = String.join("\n", found);
                 String expected = w[w.length - 2] + " " + w[w.length - 1];
                 String name = line.substring(0, line.length() - expected.length() - 1);

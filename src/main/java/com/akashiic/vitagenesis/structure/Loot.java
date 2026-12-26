@@ -91,14 +91,14 @@ final class Loot {
     }
 
     private void names(JsonObject table, Set<String> names) {
-        if (table.has("pools")) for (JsonElement pool : table.getAsJsonArray("pools")) for (JsonElement e : pool
-            .getAsJsonObject()
-            .getAsJsonArray("entries")) {
-                JsonObject entry = e.getAsJsonObject();
-                if (type(entry).equals("item")) names.add(
-                    entry.get("name")
-                        .getAsString());
-            }
+        if (table.has("pools"))
+            for (JsonElement pool : table.getAsJsonArray("pools")) for (JsonElement e : pool.getAsJsonObject()
+                .getAsJsonArray("entries")) {
+                    JsonObject entry = e.getAsJsonObject();
+                    if (type(entry).equals("item")) names.add(
+                        entry.get("name")
+                            .getAsString());
+                }
     }
 
     private void table(JsonObject table, Random random, List<ItemStack> result) {

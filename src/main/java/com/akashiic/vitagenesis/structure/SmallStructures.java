@@ -57,7 +57,8 @@ final class SmallStructures {
     }
 
     /**
-     * The bones of a giant ({@code NetherFossilPieces}) in the terrain of 1.7.10, moved to the middle of the chunk as far as it has to be to
+     * The bones of a giant ({@code NetherFossilPieces}) in the terrain of 1.7.10, moved to the middle of the chunk as
+     * far as it has to be to
      * stay
      * inside.
      *

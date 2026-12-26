@@ -163,7 +163,8 @@ final class Fortresses extends MapGenNetherBridge {
     }
 
     /**
-     * Whether a position is in the box around a whole fortress: there its creatures spawn on nether bricks. 1.7.10 looks
+     * Whether a position is in the box around a whole fortress: there its creatures spawn on nether bricks. 1.7.10
+     * looks
      * at the first fortress only, and not at the height.
      */
     @Override
@@ -224,8 +225,7 @@ final class Fortresses extends MapGenNetherBridge {
         } else if (piece instanceof StructureNetherBridgePieces.Entrance
             || piece instanceof StructureNetherBridgePieces.NetherStalkRoom) {
                 for (int x : new int[] { box.minX, box.maxX }) for (int z : new int[] { box.minZ, box.maxZ })
-                    if (area.isVecInside(x, box.maxY, z)
-                        && world.getBlock(x, box.maxY, z) != Blocks.nether_brick_fence)
+                    if (area.isVecInside(x, box.maxY, z) && world.getBlock(x, box.maxY, z) != Blocks.nether_brick_fence)
                         world.setBlock(x, box.maxY, z, Blocks.nether_brick_fence, 0, 2);
             }
     }
