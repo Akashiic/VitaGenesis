@@ -173,7 +173,7 @@ final class SurfaceStructures {
 
     private void place(Start start, ChunkLevel level, Chunk chunk) {
         level.measure();
-        if (margin(start.kind) > 0) {
+        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER) {
             if (start.kind == StructureKind.TRAIL_RUINS) level.bury(start);
             else this.slope(start, level);
             level.measure();

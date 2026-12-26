@@ -122,6 +122,26 @@ public final class StructureTest {
             "minecraft:chest");
         this.structure(nether, caves, StructureKind.NETHER_FOSSIL, 0, 127, "etfuturum:bone");
         this.structure(
+            nether,
+            caves,
+            StructureKind.FORTRESS,
+            0,
+            127,
+            "minecraft:nether_brick",
+            "minecraft:nether_brick_fence",
+            "minecraft:nether_brick_stairs",
+            "minecraft:mob_spawner",
+            "minecraft:chest");
+        this.structure(
+            nether,
+            caves,
+            StructureKind.RUINED_PORTAL_NETHER,
+            0,
+            127,
+            "minecraft:obsidian",
+            "etfuturum:magma",
+            "minecraft:chest");
+        this.structure(
             overworld,
             caves,
             StructureKind.TRAIL_RUINS,
@@ -194,7 +214,7 @@ public final class StructureTest {
             this.report.line(kind.id + " skipped: switched off, or its Et Futurum blocks and creatures are missing");
             return;
         }
-        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal();
+        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal() || kind == StructureKind.FORTRESS;
         int radius = large ? RADIUS : SMALL_RADIUS;
         long t0 = System.nanoTime();
         int[] at = find(world, caves, kind);
@@ -222,6 +242,7 @@ public final class StructureTest {
         Map<String, Integer> living = new TreeMap<>();
         int empty = 0;
         int emptyPots = 0;
+        int[] spawner = at;
         int containers = 0;
         int items = 0;
         for (int cx = centre[0] - radius; cx <= centre[0] + radius; cx++)
@@ -246,7 +267,10 @@ public final class StructureTest {
                     if (name.contains("uspicious")) name += tag.hasKey("item") ? " with an item" : " empty";
                     if (name.contains("lichen")) name += " " + Block.blockRegistry.getNameForObject(b);
                     if (name.contains("vault")) name += tag.getBoolean("ominous") ? " ominous" : "";
-                    if (name.equals("MobSpawner")) name += " " + tag.getString("EntityId");
+                    if (name.equals("MobSpawner")) {
+                        name += " " + tag.getString("EntityId");
+                        spawner = new int[] { x, y, z };
+                    }
                     tiles.merge(name, 1, Integer::sum);
                     if (name.equals("Chest") && te instanceof IInventory) {
                         containers++;
@@ -282,12 +306,14 @@ public final class StructureTest {
         // the others have none, or not always
         if (kind.ordinal() <= StructureKind.BASTION.ordinal() || kind == StructureKind.BURIED_TREASURE
             || kind == StructureKind.OCEAN_RUIN
+            || kind == StructureKind.FORTRESS
+            || kind == StructureKind.RUINED_PORTAL_NETHER
             || kind == StructureKind.IGLOO) this.report.check(containers > empty, chests);
         else this.report.line(chests);
         int pots = tiles.getOrDefault("FlowerPot", 0);
         if (kind == StructureKind.MANSION) this.report
             .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");
-        this.spawns(world, kind, at);
+        this.spawns(world, kind, kind == StructureKind.FORTRESS ? spawner : at);
     }
 
     private void spawns(WorldServer world, StructureKind kind, int[] at) {
@@ -306,6 +332,9 @@ public final class StructureTest {
                 break;
             case PILLAGER_OUTPOST:
                 ok = names.size() == 1 && names.contains("EntityPillager");
+                break;
+            case FORTRESS:
+                ok = names.contains("EntityBlaze") && !names.contains("none");
                 break;
             default:
                 ok = !names.contains("none");

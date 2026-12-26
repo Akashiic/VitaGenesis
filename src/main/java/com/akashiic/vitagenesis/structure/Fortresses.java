@@ -41,6 +41,14 @@ final class Fortresses extends MapGenNetherBridge {
     /** Fortresses at other places than the grid has, which were begun before VitaGenesis came. */
     private List<StructureStart> old;
 
+    /** Learns its world with the first chunk, as every generator of structures. */
+    Fortresses() {}
+
+    /** Can be asked before the first chunk is made. */
+    Fortresses(World world) {
+        this.worldObj = world;
+    }
+
     @SuppressWarnings("unchecked")
     private void open(World world) {
         if (this.worldObj == world && this.old != null) return;
@@ -133,6 +141,14 @@ final class Fortresses extends MapGenNetherBridge {
         return found[0];
     }
 
+    /** False, and not an exception, before the world is known: every tick of a player may ask. */
+    @Override
+    public boolean hasStructureAt(int x, int y, int z) {
+        if (this.worldObj == null) return false;
+        this.open(this.worldObj);
+        return super.hasStructureAt(x, y, z);
+    }
+
     /** The fortress one of whose pieces has a position: its creatures spawn there. */
     @Override
     protected StructureStart func_143028_c(int x, int y, int z) {
@@ -152,6 +168,8 @@ final class Fortresses extends MapGenNetherBridge {
      */
     @Override
     public boolean func_142038_b(int x, int y, int z) {
+        if (this.worldObj == null) return false;
+        this.open(this.worldObj);
         if (this.structures == null) return super.func_142038_b(x, y, z);
         return this.find(
             x,

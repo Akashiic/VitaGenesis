@@ -15,7 +15,7 @@ public final class NetherStructures {
      */
     public static MapGenNetherBridge fortresses(World world, NetherTerrain terrain) {
         Structures.terrain(world, terrain);
-        return new Fortresses();
+        return new Fortresses(world);
     }
 
     /** What the fossils near a chunk do to its terrain, or null if there are none. */
