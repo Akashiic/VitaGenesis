@@ -1,6 +1,7 @@
 package com.akashiic.vitagenesis.nether.terrain;
 
 import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
+import com.akashiic.vitagenesis.nether.noise.Sine;
 import com.akashiic.vitagenesis.noise.Mth;
 
 /**
@@ -20,18 +21,6 @@ final class NetherCaves {
     private static final double FLOOR_LEVEL = -0.7F;
     private static final int MIN_Y = 1;
     private static final int MAX_Y = 120;
-
-    /** The sine of 26.4, which rounds to the nearest entry of its table and not down, as those before it. */
-    private static final double SIN_SCALE = 10430.378350470453D;
-    private static final float[] SIN = new float[65536];
-
-    static {
-        for (int i = 0; i < SIN.length; i++) SIN[i] = (float) Math.sin(i / SIN_SCALE);
-        SIN[0] = 0.0F;
-        SIN[16384] = 1.0F;
-        SIN[32768] = 0.0F;
-        SIN[49152] = -1.0F;
-    }
 
     private final int minX;
     private final int minZ;
@@ -59,15 +48,6 @@ final class NetherCaves {
         return (this.mask[(x << 4 | z) << 1 | y >> 6] >>> (y & 63) & 1L) != 0L;
     }
 
-    private static float sin(double v) {
-        return v >= 0.0D ? SIN[(int) ((long) (v * SIN_SCALE + 0.5D) & 65535L)]
-            : -SIN[(int) ((long) (-v * SIN_SCALE + 0.5D) & 65535L)];
-    }
-
-    private static float cos(double v) {
-        return SIN[(int) ((long) (Math.abs(v) * SIN_SCALE + 16384.0D + 0.5D) & 65535L)];
-    }
-
     private void start(LegacyRandom random, int fromX, int fromZ) {
         int count = random.nextInt(random.nextInt(random.nextInt(MAX_COUNT + 1) + 1) + 1);
         for (int i = 0; i < count; i++) {
@@ -77,7 +57,7 @@ final class NetherCaves {
             int tunnels = 1;
             if (random.nextInt(4) == 0) {
                 float thickness = 1.0F + random.nextFloat() * 6.0F;
-                double radius = 1.5D + sin((float) (Math.PI / 2.0D)) * thickness;
+                double radius = 1.5D + Sine.sin((float) (Math.PI / 2.0D)) * thickness;
                 this.carveEllipsoid(x + 1.0D, y, z, radius, radius * ROOM_HEIGHT);
                 tunnels += random.nextInt(4);
             }
@@ -99,11 +79,11 @@ final class NetherCaves {
         float yawChange = 0.0F;
         float pitchChange = 0.0F;
         for (int step = from; step < length; step++) {
-            double radius = 1.5D + sin((float) Math.PI * step / length) * thickness;
-            float cosPitch = cos(pitch);
-            x += cos(yaw) * cosPitch;
-            y += sin(pitch);
-            z += sin(yaw) * cosPitch;
+            double radius = 1.5D + Sine.sin((float) Math.PI * step / length) * thickness;
+            float cosPitch = Sine.cos(pitch);
+            x += Sine.cos(yaw) * cosPitch;
+            y += Sine.sin(pitch);
+            z += Sine.sin(yaw) * cosPitch;
             pitch *= steep ? 0.92F : 0.7F;
             pitch += pitchChange * 0.1F;
             yaw += yawChange * 0.1F;

@@ -184,6 +184,13 @@ public final class NetherBiomes {
             return this.cells[((x - 2 >> 2) + 1 + (corner >> 1)) * SIZE + (z - 2 >> 2) + 1 + (corner & 1)];
         }
 
+        /** The biomes of the cells of the chunk as bits, by their constants: each biome of its blocks is among them. */
+        public int all() {
+            int all = 0;
+            for (byte cell : this.cells) all |= 1 << cell;
+            return all;
+        }
+
         /** The biomes at {@link #STORED_Y}, in the order of the biomes of a 1.7.10 chunk: z, then x. */
         public byte[] stored() {
             byte[] biomes = new byte[256];

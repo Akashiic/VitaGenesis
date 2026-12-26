@@ -13,6 +13,8 @@ import net.minecraft.world.gen.ChunkProviderHell;
 import com.akashiic.vitagenesis.NetherConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
+import com.akashiic.vitagenesis.nether.decor.DecorBlocks;
+import com.akashiic.vitagenesis.nether.decor.DecorationEvents;
 
 /**
  * Hands the Nether of VitaGenesis to Et Futurum Chrono, which has the provider of the dimension and the biomes. By
@@ -31,7 +33,7 @@ public final class NetherGeneration {
 
     public static void register() {
         if (!NetherConfig.enabled) return;
-        List<String> missing = NetherBlocks.resolve();
+        List<String> missing = DecorBlocks.resolve();
         if (!missing.isEmpty()) {
             off("these blocks of Et Futurum Chrono are missing or disabled: " + missing);
             return;
@@ -49,7 +51,8 @@ public final class NetherGeneration {
             // refuses, with the reason in the log, if one of the biomes is null
             active = (Boolean) api.getMethod("registerGenerator", String.class, Function.class, Function.class)
                 .invoke(null, VitaGenesis.MODID, generator, manager);
-            if (!active) off("Et Futurum Chrono refused it, see above");
+            if (active) DecorationEvents.register(NetherGenerator::decoration);
+            else off("Et Futurum Chrono refused it, see above");
         } catch (ClassNotFoundException e) {
             off("it needs Et Futurum Chrono with " + API);
         } catch (InvocationTargetException e) {

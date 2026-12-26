@@ -2,8 +2,10 @@ package com.akashiic.vitagenesis.selftest;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -12,12 +14,15 @@ import java.util.zip.CRC32;
 import net.minecraft.block.Block;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.init.Blocks;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
+import net.minecraft.world.gen.ChunkProviderServer;
 import net.minecraft.world.gen.structure.MapGenNetherBridge;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.NetherConfig;
@@ -27,22 +32,24 @@ import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.nether.NetherGeneration;
 import com.akashiic.vitagenesis.nether.NetherGenerator;
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
+import com.akashiic.vitagenesis.nether.decor.DecorBlocks;
+import com.akashiic.vitagenesis.nether.feature.FeatureArea;
+import com.akashiic.vitagenesis.nether.feature.FeatureBlocks;
+import com.akashiic.vitagenesis.nether.feature.NetherFeatures;
 import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
 import com.akashiic.vitagenesis.nether.terrain.NetherTerrainGenerator;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+
 /**
- * The Nether in the game: its chunks have the blocks and biomes of the terrain that the unit tests compare with 26.4.1,
- * except for the fortresses; it loads no chunk by accident, and a second server reads the same.
+ * The Nether in the game: its chunks have the blocks, features and biomes that the unit tests compare with 26.4.1,
+ * except round the fortresses; it loads no chunk by accident, and a second server reads the same.
  */
 final class NetherTest {
 
     private static final String CHECKSUM_FILE = "vitagenesis-selftest-nether-checksum.txt";
-    /** Block names by the codes of {@link NetherChunk}. */
-    private static final String[] NAMES = { "minecraft:air:0", "minecraft:lava:0", "minecraft:bedrock:0",
-        "minecraft:netherrack:0", "etfuturum:basalt:0", "etfuturum:blackstone:0", "minecraft:soul_sand:0",
-        "etfuturum:soul_soil:0", "minecraft:gravel:0", "etfuturum:nylium:0", "etfuturum:nylium:1",
-        "etfuturum:nether_wart:0", "etfuturum:nether_wart:1" };
     private static final int RADIUS = 4;
+    private static final int SIZE = 2 * RADIUS + 1;
 
     private final StructureTest.Report report;
     private final boolean reload;
@@ -78,20 +85,28 @@ final class NetherTest {
         if (!(provider instanceof NetherGenerator generator)) return;
         NetherTerrainGenerator reference = new NetherTerrainGenerator(world.getSeed());
 
-        if (!this.reload) this.cascade(world);
+        if (!this.reload) {
+            this.cascade(world);
+            this.older(world, generator);
+            this.row(world, -1);
+            this.row(world, 0);
+        } else this.waiting(world, generator);
         CRC32 sum = new CRC32();
         Map<String, Integer> blocks = new TreeMap<>();
+        List<int[]> centres = new ArrayList<>();
         for (byte biome = 0; biome < NetherBiomes.COUNT; biome++) {
-            int[] centre = find(reference.biomes(), biome);
+            int[] centre = find(reference.biomes(), biome, centres);
+            centres.add(centre);
             long start = System.nanoTime();
             SelfTest.load(world, centre, RADIUS);
-            double millis = (System.nanoTime() - start) / 1e6 / ((2 * RADIUS + 1) * (2 * RADIUS + 1));
+            double millis = (System.nanoTime() - start) / 1e6 / (SIZE * SIZE);
             this.area(world, generator, reference, centre, biome, millis, sum, blocks);
         }
         this.report.line("blocks " + blocks);
-        // the wart blocks of the ground are so rare, in the game too, that no area can be asked to have one
-        for (int code = 1; code < NetherChunk.NETHER_WART; code++) {
-            this.report.check(blocks.containsKey(NAMES[code]), NAMES[code] + " generated");
+        // the ages of vines differ, their middle does not
+        for (byte code = 1; code <= FeatureBlocks.TWISTING_VINES_PLANT; code++) {
+            if (code == FeatureBlocks.FOREIGN || code == FeatureBlocks.FOREIGN_SOLID) continue;
+            this.report.check(blocks.containsKey(name(code)), name(code) + " generated");
         }
         this.managers(world, reference);
         this.fortresses(world, generator);
@@ -128,13 +143,88 @@ final class NetherTest {
         this.report.check(loaded == 36, "36 chunks asked for, " + loaded + " loaded");
     }
 
-    /** The chunk nearest to the origin whose corners are in a biome. */
-    private static int[] find(NetherBiomes biomes, byte biome) {
+    /** Three chunks beside each other of the 3 x 3 for {@link #waiting}. */
+    private void row(WorldServer world, int z) {
+        for (int x = -1; x <= 1; x++) world.theChunkProviderServer.loadChunk(6000 + x, 6000 + z);
+    }
+
+    /**
+     * A chunk whose neighbours are never all there at once: the server before generated only two of the three rows. It
+     * waits for its features although all of it is populated, and gets them when the chunks around come from the disk.
+     */
+    private void waiting(WorldServer world, NetherGenerator generator) {
+        this.row(world, 0);
+        this.row(world, 1);
+        int before = this.changes(world, generator, 6000, 6000);
+        boolean populated = world.getChunkFromChunkCoords(6000, 6000).isTerrainPopulated;
+        boolean alone = !world.theChunkProviderServer.chunkExists(6000, 5999);
+        this.row(world, -1);
+        FMLCommonHandler.instance()
+            .onPostWorldTick(world);
+        int after = this.changes(world, generator, 6000, 6000);
+        this.report.check(
+            populated && alone && before == 0 && after > 0,
+            "features of a chunk that had to wait: " + before + " blocks before, " + after + " after");
+    }
+
+    /** A chunk of before this generator is one without its mark. */
+    private void older(WorldServer world, NetherGenerator generator) {
+        int x = 7000;
+        int z = 7000;
+        for (int cx = x - 1; cx <= x + 1; cx++) {
+            for (int cz = z - 1; cz <= z + 1; cz++) {
+                if (cx == x + 1 && cz == z + 1) {
+                    try {
+                        Field marks = Class.forName("com.akashiic.vitagenesis.nether.decor.ChunkMarks")
+                            .getDeclaredField("MARKS");
+                        marks.setAccessible(true);
+                        ((Map<?, ?>) marks.get(null)).remove(world.getChunkFromChunkCoords(x, z - 1));
+                    } catch (ReflectiveOperationException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+                world.theChunkProviderServer.loadChunk(cx, cz);
+            }
+        }
+        int old = this.changes(world, generator, x, z - 1);
+        int others = this.changes(world, generator, x, z + 1) + this.changes(world, generator, x - 1, z)
+            + this.changes(world, generator, x + 1, z);
+        this.report
+            .check(old == 0 && others > 0, "blocks changed in an old chunk: " + old + ", in those around: " + others);
+    }
+
+    /** How many blocks of a chunk are not those of the terrain. */
+    private int changes(WorldServer world, NetherGenerator generator, int cx, int cz) {
+        byte[] codes = generator.terrain(cx, cz);
+        Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
+        int changes = 0;
+        for (int i = 0; i < codes.length; i++) {
+            if (!name(chunk, i >> 11, i & 127, i >> 7 & 15).equals(name(codes[i]))) changes++;
+        }
+        return changes;
+    }
+
+    private static String name(byte code) {
+        return Block.blockRegistry.getNameForObject(DecorBlocks.block(code)) + ":" + DecorBlocks.meta(code);
+    }
+
+    private static String name(Chunk chunk, int x, int y, int z) {
+        Block block = chunk.getBlock(x, y, z);
+        return Block.blockRegistry.getNameForObject(block) + ":" + chunk.getBlockMetadata(x, y, z);
+    }
+
+    /** The chunk nearest to the origin whose corners are in a biome, with an area of its own. */
+    private static int[] find(NetherBiomes biomes, byte biome, List<int[]> others) {
         for (int r = 0; r < 400; r++) {
             for (int x = -r; x <= r; x++) {
                 for (int z = -r; z <= r; z += Math.abs(x) == r ? 1 : 2 * r) {
                     int cx = x << 2;
                     int cz = z << 2;
+                    boolean free = true;
+                    for (int[] other : others) {
+                        free &= Math.max(Math.abs(other[0] - x), Math.abs(other[1] - z)) > SIZE;
+                    }
+                    if (!free) continue;
                     if (biomes.cell(cx, cz) == biome && biomes.cell(cx + 3, cz + 3) == biome
                         && biomes.cell(cx + 3, cz) == biome
                         && biomes.cell(cx, cz + 3) == biome) return new int[] { x, z };
@@ -146,53 +236,137 @@ final class NetherTest {
 
     private void area(WorldServer world, NetherGenerator generator, NetherTerrainGenerator reference, int[] centre,
         byte biome, double millis, CRC32 sum, Map<String, Integer> histogram) {
+        int minX = centre[0] - RADIUS;
+        int minZ = centre[1] - RADIUS;
+        Replay replay = new Replay(generator, reference.biomes(), world.getSeed(), minX, minZ);
+        boolean[] fortress = new boolean[SIZE * SIZE];
+        for (int i = 0; i < fortress.length; i++) {
+            fortress[i] = this.hasFortress(world, generator.genNetherBridge, minX + i / SIZE, minZ + i % SIZE);
+        }
+        int compared = 0;
         int different = 0;
-        int unexplained = 0;
         int biomes = 0;
         int unstored = 0;
+        int dark = 0;
         // the chunks at the edge are not decorated
-        for (int cx = centre[0] - RADIUS + 1; cx < centre[0] + RADIUS; cx++) {
-            for (int cz = centre[1] - RADIUS + 1; cz < centre[1] + RADIUS; cz++) {
-                Chunk chunk = world.getChunkFromChunkCoords(cx, cz);
+        for (int cx = 1; cx < SIZE - 1; cx++) {
+            for (int cz = 1; cz < SIZE - 1; cz++) {
+                Chunk chunk = world.getChunkFromChunkCoords(minX + cx, minZ + cz);
                 // asked below, a chunk without biomes would get them: look at what it has first
                 byte[] raw = NetherGeneration.biome(biome).biomeID < 255 ? chunk.getBiomeArray() : null;
                 if (raw != null) for (byte id : raw) if (id == -1) unstored++;
-                byte[] codes = generator.terrain(cx, cz);
+                boolean plain = true;
+                for (int i = 0; i < 9; i++) plain &= !fortress[(cx - 1 + i / 3) * SIZE + cz - 1 + i % 3];
+                if (plain) compared++;
                 int here = 0;
                 for (int x = 0; x < 16; x++) {
                     for (int z = 0; z < 16; z++) {
-                        for (int y = 0; y < NetherChunk.HEIGHT; y++) {
-                            String name = Block.blockRegistry.getNameForObject(chunk.getBlock(x, y, z)) + ":"
-                                + chunk.getBlockMetadata(x, y, z);
+                        for (int y = 0; y < Replay.HEIGHT; y++) {
+                            String name = name(chunk, x, y, z);
                             histogram.merge(name, 1, Integer::sum);
                             sum.update(name.getBytes(StandardCharsets.UTF_8));
-                            if (!name.equals(NAMES[codes[NetherChunk.index(x, y, z)]])) here++;
+                            sum.update(chunk.getSavedLightValue(EnumSkyBlock.Block, x, y, z));
+                            if (!plain) continue;
+                            // a spring is lava that flows
+                            String wanted = name(replay.block((minX + cx << 4) + x, y, (minZ + cz << 4) + z));
+                            if (!name.replace("flowing_", "")
+                                .equals(wanted)) here++;
                         }
                         BiomeGenBase stored = chunk.getBiomeGenForWorldCoords(x, z, world.getWorldChunkManager());
                         sum.update(stored.biomeID);
                         byte expected = reference.biomes()
-                            .at((cx << 4) + x, NetherBiomes.STORED_Y, (cz << 4) + z);
+                            .at((minX + cx << 4) + x, NetherBiomes.STORED_Y, (minZ + cz << 4) + z);
                         if (stored != NetherGeneration.biome(expected)) biomes++;
                     }
                 }
                 different += here;
-                if (here > 0 && !this.hasFortress(world, generator.genNetherBridge, cx, cz)) {
-                    unexplained += here;
-                    VitaGenesis.LOG.error("[selftest] Nether chunk {} {}: {} blocks differ", cx, cz, here);
-                }
+                if (here > 0) VitaGenesis.LOG.error("[selftest] Nether chunk {}: {} blocks differ", chunk, here);
+                // light may come from the next chunk, and that of the outermost ones is not complete
+                boolean inner = cx > 1 && cz > 1 && cx < SIZE - 2 && cz < SIZE - 2;
+                if (plain && inner && !this.reload) dark += this.wrongLight(world, minX + cx << 4, minZ + cz << 4);
             }
         }
         this.report.line(
             String.format(
-                "%s at chunk %d %d: %.1f ms per chunk loaded, %d blocks of fortresses",
+                "%s at chunk %d %d: %.1f ms per chunk loaded, %d of %d chunks away from fortresses",
                 NetherGeneration.biome(biome).biomeName,
                 centre[0],
                 centre[1],
                 millis,
-                different));
-        this.report.check(unexplained == 0, unexplained + " blocks differ from the terrain outside of fortresses");
+                compared,
+                (SIZE - 2) * (SIZE - 2)));
+        this.report.check(compared > 0 && different == 0, different + " blocks differ from the terrain and features");
+        this.report.check(dark == 0, dark + " blocks with the wrong light");
         this.report.check(biomes == 0, biomes + " columns with another biome");
         this.report.check(unstored == 0, unstored + " columns without a stored biome");
+    }
+
+    /** Each block has its own light, or what is left of the light of the brightest one beside it. */
+    private int wrongLight(WorldServer world, int minX, int minZ) {
+        int wrong = 0;
+        for (int x = minX; x < minX + 16; x++) {
+            for (int z = minZ; z < minZ + 16; z++) {
+                for (int y = 1; y < NetherChunk.HEIGHT - 1; y++) {
+                    Block block = world.getBlock(x, y, z);
+                    int beside = 0;
+                    for (ForgeDirection d : ForgeDirection.VALID_DIRECTIONS) {
+                        beside = Math.max(
+                            beside,
+                            world.getSavedLightValue(EnumSkyBlock.Block, x + d.offsetX, y + d.offsetY, z + d.offsetZ));
+                    }
+                    int light = Math.max(
+                        block.getLightValue(world, x, y, z),
+                        beside - Math.max(1, block.getLightOpacity(world, x, y, z)));
+                    if (world.getSavedLightValue(EnumSkyBlock.Block, x, y, z) != Math.max(0, light)) wrong++;
+                }
+            }
+        }
+        return wrong;
+    }
+
+    /** The same chunks without the game, with their features in the order in which the chunks were loaded. */
+    private static final class Replay implements FeatureArea.Source {
+
+        static final int HEIGHT = 136;
+        private static final int WIDTH = SIZE * 16;
+
+        private final byte[] blocks = new byte[WIDTH * WIDTH * 256];
+        private final int minX;
+        private final int minZ;
+
+        Replay(NetherGenerator generator, NetherBiomes biomes, long seed, int minChunkX, int minChunkZ) {
+            this.minX = minChunkX << 4;
+            this.minZ = minChunkZ << 4;
+            for (int cx = 0; cx < SIZE; cx++) {
+                for (int cz = 0; cz < SIZE; cz++) {
+                    byte[] codes = generator.terrain(minChunkX + cx, minChunkZ + cz);
+                    for (int i = 0; i < codes.length; i++) {
+                        this.blocks[this.index(
+                            this.minX + (cx << 4 | i >> 11),
+                            i & 127,
+                            this.minZ + (cz << 4 | i >> 7 & 15))] = codes[i];
+                    }
+                }
+            }
+            NetherFeatures features = new NetherFeatures(seed);
+            FeatureArea area = new FeatureArea();
+            for (int cx = minChunkX + 1; cx < minChunkX + SIZE - 1; cx++) {
+                for (int cz = minChunkZ + 1; cz < minChunkZ + SIZE - 1; cz++) {
+                    area.reset(cx, cz, this);
+                    features.decorate(area, biomes.chunk(cx, cz), cx, cz, 0);
+                    area.changes((x, y, z, block) -> this.blocks[this.index(x, y, z)] = block);
+                }
+            }
+        }
+
+        @Override
+        public byte block(int x, int y, int z) {
+            return this.blocks[this.index(x, y, z)];
+        }
+
+        private int index(int x, int y, int z) {
+            return ((x - this.minX) * WIDTH + z - this.minZ) << 8 | y;
+        }
     }
 
     private boolean hasFortress(WorldServer world, MapGenNetherBridge fortresses, int cx, int cz) {

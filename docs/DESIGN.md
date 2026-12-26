@@ -148,7 +148,7 @@ colunas, menos de 0,02 ms o clima e o bedrock.
 
 ### 3.2 Terreno e biomas do Nether (porte da 26.4.1)
 
-Desligado por padrão (`nether.enabled`) enquanto faltar a decoração. Ligado, o Et Futurum Chrono (`NetherAPI`, por
+Desligado por padrão (`nether.enabled`) até a integração com o modpack ser testada. Ligado, o Et Futurum Chrono (`NetherAPI`, por
 reflexão) entrega a dimensão ao VitaGenesis, e o gerador da 1.7.10 não faz mais nada nela.
 
 | peça | o que é |
@@ -159,7 +159,7 @@ reflexão) entrega a dimensão ao VitaGenesis, e o gerador da 1.7.10 não faz ma
 | `ShapedTerrain` | o terreno de um mundo com a densidade dos fósseis (`NetherBeard`); guarda os últimos 64 chunks e é o que as estruturas consultam (`NetherTerrain`) |
 | `NetherGenerator` | estende `ChunkProviderHell`, que outros mods procuram pela classe e pelo campo `genNetherBridge` |
 | `NetherChunkManager` | o bioma por coluna, para o resto do jogo |
-| `NetherDecorator` | os eventos do gerador da vanilla, na ordem dela; as features entram ali |
+| `NetherEvents` | os eventos do gerador da vanilla, na ordem dela; o que um mod proibir vale para as features (§3.3) |
 
 - **Regra de ouro.** É a terceira exceção acima de 0, só em chunks novos: um chunk novo do Nether é inteiro do
   VitaGenesis, e um que já existe não muda.
@@ -176,6 +176,53 @@ reflexão) entrega a dimensão ao VitaGenesis, e o gerador da 1.7.10 não faz ma
 blocos) com os que o `NoiseBasedChunkGenerator` da 26.4.1 gera, com cavernas e sem estruturas: nenhum bloco diferente.
 
 **Custo** em Java 8, fora do jogo: 0,9 ms por chunk em média, p99 de 2,2 ms.
+
+### 3.3 Features do Nether (porte da 26.4.1)
+
+Tudo o que fica sobre o terreno dos cinco biomas: minérios, detritos antigos, glowstone, fogo, lava que escorre,
+fungos gigantes, vinhas, plantas, cogumelos, pilares, colunas, deltas e manchas de basalto.
+
+| peça | o que é |
+|---|---|
+| `feature/NetherFeatures` | `applyBiomeDecoration` sem as estruturas: a ordem, a semente de cada feature, onde ela tenta e em qual bioma |
+| `feature/OreFeatures`, `BasaltFeatures`, `HugeFungus` | as features maiores |
+| `feature/FeatureArea` | os 3 × 3 chunks em códigos (`FeatureBlocks`); lê um bloco só quando alguém pergunta e guarda o que mudou |
+| `decor/NetherDecoration` | decide quando um chunk recebe as features e grava o resultado |
+| `decor/LoadedChunks` | lê e escreve direto nas seções dos chunks carregados, sem avisar vizinhos |
+| `decor/BlockLight` | a luz dos blocos em volta do chunk, de uma vez |
+| `decor/ChunkMarks` | a marca de cada chunk, gravada no save (`vitagenesis:nether`) |
+
+`feature` não conhece o jogo: é o que os testes comparam com a 26.4.1.
+
+- **Quando.** As features alcançam os oito chunks em volta, e a 1.7.10 popula entre quatro. Um chunk recebe as suas
+  quando os 3 × 3 estão carregados e as populações que constroem nele (a dele e as de −x, −z) terminaram. Em geral isso
+  acontece no fim da população que completa o quadrado, dentro do mesmo passo do jogo. Se um vizinho foi descarregado
+  antes, o chunk espera, também no save, e entra numa fila quando o vizinho volta do disco; a fila gasta até 5 ms por
+  tick. Nenhuma feature carrega ou gera um chunk.
+- **Regra de ouro.** Só um chunk com a marca muda. Os que existiam antes não a têm, mesmo ao lado de um novo.
+- **O que não é do Nether da 26.4 fica.** Blocos de fortalezas, de outras estruturas e de outros mods nunca são
+  trocados por uma feature. No jogo oficial, um pilar de basalto pode atravessar uma estrutura.
+- **Luz.** A luz do chunk inteiro (o mar de lava também) é espalhada uma vez, depois das features. Por isso o gerador
+  não chama mais `resetRelightChecks`, que faria o mesmo aos poucos perto dos jogadores. A borda do que está carregado
+  fica sem a luz da lava até ganhar as features.
+- **Clientes** que já têm um chunk vizinho recebem de novo só as seções que mudaram.
+- **Eventos.** `NETHER_LAVA`, `FIRE`, `GLOWSTONE`, `SHROOM` e `QUARTZ` negados por outro mod valem para as features
+  equivalentes daquele chunk.
+- **Blocos desligados.** Sem `magma`, `ancient_debris` ou `nether_gold_ore` no Et Futurum, aparece um aviso no log e o
+  bloco que seria trocado fica. Sem os blocos das florestas, o Nether novo não liga.
+- **Diferenças que ficam.** A ponta de uma vinha guarda metade da idade, então a idade pode variar em 1. Onde as
+  features de dois chunks se cruzam, o resultado depende de qual foi decorado antes; no jogo oficial também.
+- **Fora de propósito.** `spring_lava` e os dois cogumelos normais estão nos biomas da 26.4, mas nunca colocam nada no
+  Nether.
+
+**Paridade.** `FeatureParityTest` compara 60 áreas de 6 × 6 chunks (3 sementes, 5 lugares até a borda do mundo), cada
+uma com 4 × 4 decorados na mesma ordem: 960 chunks decorados, todos os blocos e idades de vinha iguais aos do
+`applyBiomeDecoration` da 26.4.1. A referência (`tools/parity/FeatureReference.java`) dá ao jogo um `WorldGenLevel` que
+só responde o que as features perguntam. No servidor, a fase `nether` do self-test refaz as mesmas áreas fora do jogo e
+exige os mesmos blocos no mundo, e confere a luz de cada bloco.
+
+**Custo** no servidor de teste (Java 21, 4 × 784 chunks), com a luz: 1,1 a 2,2 ms por chunk em média, p99 de 2,7 a
+5,8 ms, máximo de 13,4 ms. A luz é cerca de 70 %. Com terreno e população, um chunk novo custa de 2,9 a 4,0 ms.
 
 ## 4. Cavernas por ruído
 
@@ -461,7 +508,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - Xoroshiro: determinismo e uniformidade;
 - `NormalNoise`: desvio e máximo;
 - seno por tabela;
-- ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2);
+- ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
@@ -489,8 +536,9 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
    confere blocos, tile entities, baús, criaturas e quem pode nascer ali. `tools/clienttest.sh structures` tira
    capturas de cada uma. No Crucible, `tools/crucibletest.sh` faz as quatro fases.
 5. `nether` e `nether-reload` (com o Et Futurum Chrono): liga `nether.enabled`, gera em volta de cada um dos cinco
-   biomas e exige os blocos e biomas do terreno do §3.2 (fora das fortalezas), nenhum chunk carregado sem pedido, as
-   criaturas das fortalezas e, numa JVM nova, tudo igual.
+   biomas e exige os blocos e biomas do §3.2 com as features do §3.3 (fora das fortalezas), a luz de cada bloco,
+   nenhum chunk carregado sem pedido, nada mudado num chunk que já existia, as criaturas das fortalezas e, numa JVM
+   nova, tudo igual, com o chunk que esperava por um vizinho ganhando as features.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |
 |---|---|---|---|
