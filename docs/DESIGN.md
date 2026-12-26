@@ -531,6 +531,21 @@ verdejante e de uma de gotejamento. Cliente e servidor têm:
 Para comparação, o Below Core mediu ~11 ms por chunk de geração com a camada de −64. O estágio de terreno puro, no
 teste unitário, custa ~3,0 ms em −64 e ~3,5 ms em −128.
 
+**Linha de base do Nether** (`tools/netherbench.sh`, 2026-12-26; Forge puro reofuscado, Java 21.0.13, heap de 4 GB,
+contêiner com 4 threads de um Xeon a 2,1 GHz; 3 sementes, 1 296 chunks cada). "Novo" é só o terreno do §3.2 com as
+estruturas, sem a decoração:
+
+| média (p99), ms | 1.7.10 | Netherlicious 3.2.8 | novo |
+|---|---|---|---|
+| terreno, por chunk | 2,26 (3,35) | 3,15 (7,66) | 1,44 (3,20) |
+| população, por chunk | 1,60 (26,7) | 8,75 (64,9) | sem decoração |
+| custo inteiro por chunk criado | 3,60 | 10,80 | 1,67 |
+| cascatas por 100 chunks | 11,8 | 27,8 | 0 |
+| 200 mobs, por tick | 4,4 | 4,5 | 5,4 (192 mobs) |
+| tick com 10 jogadores voando | 125 (681) | 167 (1 532) | 115 (254) |
+
+Os números só valem entre si: quem medir outra versão roda a linha de base de novo na mesma máquina.
+
 ## 11. Riscos abertos (beta)
 
 - **Opções experimentais do EFR**: musgo/azaleia e dripstone são "experimentos". O próprio EFR avisa que podem mudar
