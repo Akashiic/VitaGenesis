@@ -5,25 +5,46 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.UUID;
 
 import net.minecraft.block.Block;
+import net.minecraft.command.ICommandSender;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EnumCreatureType;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.network.NetHandlerPlayServer;
+import net.minecraft.network.NetworkManager;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.management.ItemInWorldManager;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.DimensionManager;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.AchievementEvent;
+import net.minecraftforge.event.entity.player.PlayerOpenContainerEvent;
 
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.structure.BastionVisits;
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
+import com.mojang.authlib.GameProfile;
+
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** The nearest structure of every kind: what is in it, who lives there and who may spawn. */
 public final class StructureTest {
@@ -122,6 +143,31 @@ public final class StructureTest {
             "minecraft:chest");
         this.structure(nether, caves, StructureKind.NETHER_FOSSIL, 0, 127, "etfuturum:bone");
         this.structure(
+            nether,
+            caves,
+            StructureKind.FORTRESS,
+            0,
+            127,
+            "minecraft:nether_brick",
+            "minecraft:nether_brick_fence",
+            "minecraft:nether_brick_stairs",
+            "minecraft:mob_spawner",
+            "minecraft:chest");
+        this.structure(
+            nether,
+            caves,
+            StructureKind.RUINED_PORTAL_NETHER,
+            0,
+            127,
+            "minecraft:obsidian",
+            "etfuturum:magma",
+            "minecraft:chest");
+        for (String table : new String[] { "nether_bridge", "ruined_portal", "bastion_bridge", "bastion_hoglin_stable",
+            "bastion_other", "bastion_treasure" }) {
+            Set<String> missing = Structures.missingLoot(nether, "chests/" + table);
+            this.report.check(missing.isEmpty(), "loot of " + table + " without: " + missing);
+        }
+        this.structure(
             overworld,
             caves,
             StructureKind.TRAIL_RUINS,
@@ -194,7 +240,7 @@ public final class StructureTest {
             this.report.line(kind.id + " skipped: switched off, or its Et Futurum blocks and creatures are missing");
             return;
         }
-        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal();
+        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal() || kind == StructureKind.FORTRESS;
         int radius = large ? RADIUS : SMALL_RADIUS;
         long t0 = System.nanoTime();
         int[] at = find(world, caves, kind);
@@ -222,6 +268,8 @@ public final class StructureTest {
         Map<String, Integer> living = new TreeMap<>();
         int empty = 0;
         int emptyPots = 0;
+        int[] spawner = at;
+        int[] chest = at;
         int containers = 0;
         int items = 0;
         for (int cx = centre[0] - radius; cx <= centre[0] + radius; cx++)
@@ -246,10 +294,14 @@ public final class StructureTest {
                     if (name.contains("uspicious")) name += tag.hasKey("item") ? " with an item" : " empty";
                     if (name.contains("lichen")) name += " " + Block.blockRegistry.getNameForObject(b);
                     if (name.contains("vault")) name += tag.getBoolean("ominous") ? " ominous" : "";
-                    if (name.equals("MobSpawner")) name += " " + tag.getString("EntityId");
+                    if (name.equals("MobSpawner")) {
+                        name += " " + tag.getString("EntityId");
+                        spawner = new int[] { x, y, z };
+                    }
                     tiles.merge(name, 1, Integer::sum);
                     if (name.equals("Chest") && te instanceof IInventory) {
                         containers++;
+                        chest = new int[] { x, y, z };
                         int n = tag.getTagList("Items", 10)
                             .tagCount();
                         items += n;
@@ -282,12 +334,115 @@ public final class StructureTest {
         // the others have none, or not always
         if (kind.ordinal() <= StructureKind.BASTION.ordinal() || kind == StructureKind.BURIED_TREASURE
             || kind == StructureKind.OCEAN_RUIN
+            || kind == StructureKind.FORTRESS
+            || kind == StructureKind.RUINED_PORTAL_NETHER
             || kind == StructureKind.IGLOO) this.report.check(containers > empty, chests);
         else this.report.line(chests);
         int pots = tiles.getOrDefault("FlowerPot", 0);
         if (kind == StructureKind.MANSION) this.report
             .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");
-        this.spawns(world, kind, at);
+        if (kind == StructureKind.BASTION) this.advancements(world, chest);
+        if (kind == StructureKind.FORTRESS || kind == StructureKind.BASTION) this.command(world, kind, at);
+        this.spawns(world, kind, kind == StructureKind.FORTRESS ? spawner : at);
+    }
+
+    /** Those for being in a bastion and for opening one of its chests, and none outside. */
+    private void advancements(WorldServer world, int[] chest) {
+        BastionVisits visits = BastionVisits.create();
+        if (visits == null) {
+            this.report.line("no advancements: Et Futurum has none for bastions");
+            return;
+        }
+        MinecraftServer server = MinecraftServer.getServer();
+        EntityPlayerMP player = new EntityPlayerMP(
+            server,
+            world,
+            new GameProfile(UUID.nameUUIDFromBytes(new byte[] { 1 }), "selftest"),
+            new ItemInWorldManager(world));
+        new NetHandlerPlayServer(server, new NetworkManager(false), player);
+        List<String> awarded = new ArrayList<>();
+        Object listener = new AchievementListener(player, awarded);
+        MinecraftForge.EVENT_BUS.register(listener);
+        TickEvent.PlayerTickEvent tick = new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player);
+        player.setPosition(chest[0] + 0.5D, 126, chest[2] + 0.5D);
+        visits.tick(tick);
+        String before = awarded.toString();
+        player.setPosition(chest[0] + 0.5D, chest[1], chest[2] + 0.5D);
+        visits.tick(tick);
+        player.openContainer = new ContainerChest(
+            player.inventory,
+            (IInventory) world.getTileEntity(chest[0], chest[1], chest[2]));
+        visits.opened(new PlayerOpenContainerEvent(player, player.openContainer));
+        MinecraftForge.EVENT_BUS.unregister(listener);
+        this.report.check(
+            before.equals("[]") && awarded.toString()
+                .contains("find_bastion")
+                && awarded.toString()
+                    .contains("loot_bastion"),
+            "bastion advancements: " + awarded + ", outside " + before);
+    }
+
+    public static final class AchievementListener {
+
+        private final EntityPlayerMP player;
+        private final List<String> awarded;
+
+        AchievementListener(EntityPlayerMP player, List<String> awarded) {
+            this.player = player;
+            this.awarded = awarded;
+        }
+
+        @SubscribeEvent
+        public void awarded(AchievementEvent event) {
+            if (event.entityPlayer == this.player) this.awarded.add(event.achievement.statId);
+        }
+    }
+
+    /** The {@code /locate} of Et Futurum finds what is made here. */
+    private void command(WorldServer world, StructureKind kind, int[] at) {
+        List<String> answers = new ArrayList<>();
+        ICommandSender sender = new ICommandSender() {
+
+            @Override
+            public String getCommandSenderName() {
+                return "selftest";
+            }
+
+            @Override
+            public IChatComponent func_145748_c_() {
+                return new ChatComponentText("selftest");
+            }
+
+            @Override
+            public void addChatMessage(IChatComponent message) {
+                answers.add(message.getUnformattedText());
+            }
+
+            @Override
+            public boolean canCommandSenderUseCommand(int level, String command) {
+                return true;
+            }
+
+            @Override
+            public ChunkCoordinates getPlayerCoordinates() {
+                return new ChunkCoordinates(at[0], at[1], at[2]);
+            }
+
+            @Override
+            public World getEntityWorld() {
+                return world;
+            }
+        };
+        String expected = kind.id + ": " + at[0] + " " + at[1] + " " + at[2];
+        for (String command : new String[] { "locate " + kind.id, "locate structure minecraft:" + kind.id,
+            "vitagenesis locate " + kind.id })
+            MinecraftServer.getServer()
+                .getCommandManager()
+                .executeCommand(sender, command);
+        this.report.check(
+            answers.size() == 3 && answers.stream()
+                .allMatch(expected::equals),
+            "/locate " + kind.id + ": " + answers);
     }
 
     private void spawns(WorldServer world, StructureKind kind, int[] at) {
@@ -306,6 +461,9 @@ public final class StructureTest {
                 break;
             case PILLAGER_OUTPOST:
                 ok = names.size() == 1 && names.contains("EntityPillager");
+                break;
+            case FORTRESS:
+                ok = names.contains("EntityBlaze") && !names.contains("none");
                 break;
             default:
                 ok = !names.contains("none");

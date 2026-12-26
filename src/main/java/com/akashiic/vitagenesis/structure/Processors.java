@@ -1,8 +1,11 @@
 package com.akashiic.vitagenesis.structure;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -68,6 +71,37 @@ final class Processors {
         }
     }
 
+    private static final String[] FACINGS = { "north", "east", "south", "west" };
+    private static final Map<String, String> BLACKSTONE = new HashMap<>();
+
+    static {
+        for (String stone : new String[] { "cobblestone", "mossy_cobblestone" }) {
+            BLACKSTONE.put(stone, "blackstone");
+            for (String shape : new String[] { "_stairs", "_slab", "_wall" })
+                BLACKSTONE.put(stone + shape, "blackstone" + shape);
+        }
+        for (String stone : new String[] { "stone_brick", "mossy_stone_brick" }) {
+            BLACKSTONE.put(stone + "s", "polished_blackstone_bricks");
+            for (String shape : new String[] { "_stairs", "_slab", "_wall" })
+                BLACKSTONE.put(stone + shape, "polished_blackstone_brick" + shape);
+        }
+        BLACKSTONE.put("stone", "polished_blackstone");
+        BLACKSTONE.put("stone_stairs", "polished_blackstone_stairs");
+        BLACKSTONE.put("stone_slab", "polished_blackstone_slab");
+        BLACKSTONE.put("smooth_stone_slab", "polished_blackstone_slab");
+        BLACKSTONE.put("chiseled_stone_bricks", "chiseled_polished_blackstone");
+        BLACKSTONE.put("cracked_stone_bricks", "cracked_polished_blackstone_bricks");
+        BLACKSTONE.put("iron_bars", "iron_chain");
+    }
+
+    private static final Processors NETHER_PORTAL = new Processors(
+        Arrays.asList(
+            Processors::portalRules,
+            Processors::age,
+            (level, b) -> !level.isProtected(b.x, b.y, b.z),
+            Processors::submerge,
+            Processors::blacken),
+        Collections.emptyList());
     static final Processors NONE = new Processors(Collections.emptyList(), Collections.emptyList());
 
     private final List<Processor> list;
@@ -81,6 +115,69 @@ final class Processors {
     /** Those of the pieces of an ocean ruin. */
     static Processors ruin(float integrity, Cap cap) {
         return new Processors(Collections.singletonList(rot(integrity, null)), Collections.singletonList(cap));
+    }
+
+    /** Those of the ruined portals in the Nether ({@code RuinedPortalPiece.makeSettings}). */
+    static Processors netherPortal() {
+        return NETHER_PORTAL;
+    }
+
+    private static boolean portalRules(StructureLevel level, Block b) {
+        float draw = new Random(Mth.seed(b.x, b.y, b.z)).nextFloat();
+        if (b.state.is("gold_block") && draw < 0.3F) b.state = ModernState.parse("air");
+        else if (b.state.is("lava") && draw < 0.2F || b.state.is("netherrack") && draw < 0.07F)
+            b.state = ModernState.parse("magma_block");
+        return true;
+    }
+
+    /** {@code BlockAgeProcessor} without moss. */
+    private static boolean age(StructureLevel level, Block b) {
+        Random random = new Random(Mth.seed(b.x, b.y, b.z));
+        String id = b.state.id;
+        if (id.equals("stone_bricks") || id.equals("stone") || id.equals("chiseled_stone_bricks")) {
+            if (random.nextFloat() >= 0.5F) return true;
+            ModernState stairs = ModernState.parse("stone_brick_stairs")
+                .with("facing", FACINGS[random.nextInt(4)])
+                .with("half", random.nextInt(2) == 0 ? "top" : "bottom");
+            // the mossy ones that never are
+            random.nextInt(4);
+            random.nextInt(2);
+            random.nextFloat();
+            b.state = random.nextInt(2) == 0 ? ModernState.parse("cracked_stone_bricks") : stairs;
+        } else if (id.endsWith("_stairs")) {
+            if (random.nextFloat() >= 0.5F) return true;
+            random.nextFloat();
+            b.state = ModernState.parse(random.nextInt(2) == 0 ? "stone_slab" : "stone_brick_slab");
+        } else if (id.equals("obsidian") && random.nextFloat() < 0.15F) {
+            b.state = ModernState.parse("crying_obsidian");
+        }
+        return true;
+    }
+
+    /** {@code LavaSubmergedBlockProcessor}: only whole blocks displace lava. */
+    private static boolean submerge(StructureLevel level, Block b) {
+        String id = b.state.id;
+        boolean open = id.equals("air") || id.equals("chest")
+            || id.equals("iron_bars")
+            || id.endsWith("_stairs")
+            || id.endsWith("_wall")
+            || id.endsWith("_slab") && !b.state.get("type", "bottom")
+                .equals("double");
+        if (open && level.isBlock(b.x, b.y, b.z, "lava")) b.state = ModernState.parse("lava");
+        return true;
+    }
+
+    /** {@code BlackstoneReplaceProcessor}. */
+    private static boolean blacken(StructureLevel level, Block b) {
+        String to = BLACKSTONE.get(b.state.id);
+        if (to == null) return true;
+        ModernState state = ModernState.parse(to);
+        for (String property : new String[] { "facing", "half", "type" }) {
+            String value = b.state.get(property, null);
+            if (value != null) state = state.with(property, value);
+        }
+        b.state = state;
+        return true;
     }
 
     boolean capped() {
