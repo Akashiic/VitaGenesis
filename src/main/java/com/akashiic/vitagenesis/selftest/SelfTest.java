@@ -54,6 +54,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code reload}: a new JVM reads every area back and compares the checksum (blocks, metadata, block light) and the
  * "lit" marks.</li>
  * <li>{@code nether} and {@code nether-reload}: {@link NetherTest}, in a world of its own.</li>
+ * <li>{@code nether-structures}: the structures of the Nether in its new terrain, in another new world.</li>
  * </ul>
  * The report is {@code vitagenesis-selftest-<phase>.txt} in the server directory.
  */
@@ -148,6 +149,9 @@ public final class SelfTest {
                 return;
             case "structures":
                 new StructureTest(this.report()).run();
+                return;
+            case "nether-structures":
+                NetherTest.structures(this.report());
                 return;
             case "nether":
             case "nether-reload":
@@ -321,8 +325,8 @@ public final class SelfTest {
      */
     /** Self test only: the features of {@link TestFeatures}, through the public API. */
     public static void registerFeatures() {
-        if (System.getProperty("vitagenesis.selftest.phase", "full")
-            .startsWith("nether")) NetherTest.configure();
+        String phase = System.getProperty("vitagenesis.selftest.phase", "full");
+        if (phase.startsWith("nether")) NetherTest.configure(phase.equals("nether-structures"));
         TestFeatures.register();
     }
 

@@ -23,6 +23,7 @@ import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.NetherConfig;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
+import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.nether.NetherGeneration;
 import com.akashiic.vitagenesis.nether.NetherGenerator;
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
@@ -52,9 +53,17 @@ final class NetherTest {
     }
 
     /** The terrain alone: the structures of 26.4 are off, which leaves the fortresses of 1.7.10. */
-    static void configure() {
+    static void configure(boolean structures) {
         NetherConfig.enabled = true;
-        StructureConfig.netherDimensions = new int[0];
+        if (!structures) StructureConfig.netherDimensions = new int[0];
+    }
+
+    /** The structures of 26.4 in this terrain. */
+    static void structures(StructureTest.Report report) {
+        WorldServer world = DimensionManager.getWorld(-1);
+        IChunkProvider provider = world.theChunkProviderServer.currentChunkProvider;
+        report.check(provider instanceof NetherGenerator, "generator of the Nether: " + provider.getClass());
+        if (provider instanceof NetherGenerator) new StructureTest(report).runNether(new CaveFeatures(world.getSeed()));
     }
 
     void run() throws IOException {

@@ -5,7 +5,8 @@
 #                 both are measured and checked, a checksum of their deep layer is written
 #   3. reload:    a fresh JVM reads both areas back and compares the checksum and the lit marks
 #   4. structures: in another new world, the nearest structure of every kind (downloads the game's files once)
-#   5. nether:    in another new world, chunks of the Nether of 26.4; nether-reload reads them back (Et Futurum Chrono only)
+#   5. nether:    in another new world, chunks of the Nether of 26.4; nether-reload reads them back (Et Futurum Chrono only);
+#                 nether-structures: its fortress, bastion, portal and fossil, in one more new world
 # Usage: tools/selftest.sh [floor, default -64] [extra gradle args]
 # Needs a Below Core checkout built with ./gradlew build in ../BelowCore (or -Pbellow.dir=<path>).
 set -euo pipefail
@@ -49,5 +50,7 @@ phase structures "$@"
 rm -rf "$RUN/world"
 phase nether "$@"
 phase nether-reload "$@"
+rm -rf "$RUN/world"
+phase nether-structures "$@"
 grep -h "^RESULT\|^FAIL" "$RUN"/vitagenesis-selftest-*.txt || true
 ! grep -q "^RESULT FAIL" "$RUN"/vitagenesis-selftest-*.txt

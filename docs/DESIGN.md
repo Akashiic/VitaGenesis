@@ -406,7 +406,7 @@ Chrono e ficam fora dos baús.
 Fortaleza, bastião, portal em ruínas e fóssil nascem onde e como a 26.4.1 os faz com a mesma semente. O gerador do
 Nether entrega o terreno por `NetherTerrain` (bioma da célula de ruído, coluna sem superfície nem cavernas, chunk
 pronto) e recebe de `NetherStructures` o gerador de fortalezas e o `NetherBeard`, a densidade que os fósseis somam ao
-terreno. Sem um `NetherTerrain` (o Nether da 1.7.10 ou de outro mod), `ProvidedTerrain` lê o terreno de chunks que o
+terreno (§3.2, `ShapedTerrain`). Sem um `NetherTerrain` (o Nether da 1.7.10 ou de outro mod), `ProvidedTerrain` lê o terreno de chunks que o
 gerador do mundo faz e que são descartados.
 
 | parte | classe |
@@ -432,6 +432,8 @@ baú que um jogador põe dentro de um bastião também conta para a conquista de
 inventado, e o teste `NetherStructuresParityTest` compara: 225 chunks de cada uma em 3 sementes, 4 800 lugares por
 grade e a densidade dos fósseis num chunk, tudo igual. Da fortaleza e do bastião compara as caixas das peças; do portal
 e do fóssil, os blocos. O que depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
+A fase `nether-structures` do self-test acha as quatro no terreno novo e confere blocos, baús, spawners, mobs, conquistas
+e `/locate`.
 
 ## 9. Luz e fluidos
 

@@ -129,6 +129,45 @@ public final class StructureTest {
             "etfuturum:grass_path",
             "minecraft:farmland",
             "minecraft:chest");
+        this.runNether(caves);
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.TRAIL_RUINS,
+            0,
+            255,
+            "etfuturum:packed_mud",
+            "etfuturum:suspicious_gravel",
+            "minecraft:gravel",
+            "minecraft:stained_hardened_clay");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.ABANDONED_CAMP,
+            0,
+            255,
+            "etfuturum:campfire",
+            "etfuturum:white_wool_stairs",
+            "etfuturum:straw_bed");
+        this.structure(overworld, caves, StructureKind.OCEAN_RUIN, 0, 255, "minecraft:chest");
+        this.structure(
+            overworld,
+            caves,
+            StructureKind.IGLOO,
+            0,
+            255,
+            "minecraft:snow",
+            "minecraft:bed",
+            "minecraft:furnace",
+            "minecraft:monster_egg",
+            "minecraft:brewing_stand",
+            "minecraft:chest");
+        this.structure(overworld, caves, StructureKind.BURIED_TREASURE, 0, 255, "minecraft:chest");
+        this.sulfurCubes(overworld, caves);
+    }
+
+    /** Those of the Nether, whichever terrain it has. */
+    void runNether(CaveFeatures caves) {
         WorldServer nether = DimensionManager.getWorld(-1);
         this.structure(
             nether,
@@ -167,40 +206,6 @@ public final class StructureTest {
             Set<String> missing = Structures.missingLoot(nether, "chests/" + table);
             this.report.check(missing.isEmpty(), "loot of " + table + " without: " + missing);
         }
-        this.structure(
-            overworld,
-            caves,
-            StructureKind.TRAIL_RUINS,
-            0,
-            255,
-            "etfuturum:packed_mud",
-            "etfuturum:suspicious_gravel",
-            "minecraft:gravel",
-            "minecraft:stained_hardened_clay");
-        this.structure(
-            overworld,
-            caves,
-            StructureKind.ABANDONED_CAMP,
-            0,
-            255,
-            "etfuturum:campfire",
-            "etfuturum:white_wool_stairs",
-            "etfuturum:straw_bed");
-        this.structure(overworld, caves, StructureKind.OCEAN_RUIN, 0, 255, "minecraft:chest");
-        this.structure(
-            overworld,
-            caves,
-            StructureKind.IGLOO,
-            0,
-            255,
-            "minecraft:snow",
-            "minecraft:bed",
-            "minecraft:furnace",
-            "minecraft:monster_egg",
-            "minecraft:brewing_stand",
-            "minecraft:chest");
-        this.structure(overworld, caves, StructureKind.BURIED_TREASURE, 0, 255, "minecraft:chest");
-        this.sulfurCubes(overworld, caves);
     }
 
     /** The nearest one that has all its parts. */
@@ -213,6 +218,8 @@ public final class StructureTest {
             at = Structures.locate(world, caves, kind, i * 1500, 0, cells);
             // the laboratory below
             if (at == null || kind == StructureKind.IGLOO && at[1] > 50) continue;
+            // lava takes the place of the chest of a portal, as in the game
+            if (kind == StructureKind.RUINED_PORTAL_NETHER && at[1] < 32) continue;
             return at;
         }
         return at;
