@@ -18,7 +18,9 @@
   geração da camada escreve só pela API do Below Core, que só aceita `minY..-1`. As exceções acima de 0,
   só em chunks novos: o pacote `surface` (plantas e oceanos; decisão do dono do projeto em 2026-12-23), com a marca
   gravada no chunk (`NewChunks`), desligável em `surface.plants` e `surface.oceans`; e as estruturas acima de 0
-  do pacote `structure`, que só nascem onde nenhum chunk do lugar delas existia, desligáveis em `structures`.
+  do pacote `structure`, que só nascem onde nenhum chunk do lugar delas existia, desligáveis em `structures`;
+  e o Nether da 26.4 (pacote `nether`, pedido do dono do projeto em 2026-12-26), inteiro em chunks novos do Nether,
+  desligado por padrão em `nether.enabled` até ficar completo.
 - Arquitetura e decisões em `docs/DESIGN.md`; uso em `README.md`.
 - Prioridade: qualidade técnica e segurança acima de velocidade; testar com evidência antes de afirmar.
 - Limitações do Below Core ou da API: pare e reporte ao usuário (ele corrige o Below Core); não contorne com

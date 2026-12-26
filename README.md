@@ -159,6 +159,7 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.flowingFluids` | true | fluidos com lado aberto começam a escorrer |
 | `features.deepDark` | true | Deep Dark (Et Futurum Chrono) |
 | `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
+| `nether.enabled` | false | terreno e biomas do Nether da 26.4 em chunks novos do Nether (Et Futurum Chrono); incompleto, ainda sem plantas, glowstone e minérios |
 | `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` | true | cada estrutura |
 | `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e dos bastiões |

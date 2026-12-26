@@ -7,33 +7,60 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
+
+import com.mojang.serialization.Lifecycle;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.MappedRegistry;
+import net.minecraft.core.RegistrationInfo;
+import net.minecraft.core.Registry;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.tags.TagLoader;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.PalettedContainerFactory;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
+import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
 import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.synth.BlendedNoise;
 import net.minecraft.world.level.levelgen.synth.Noise;
 import net.minecraft.world.level.levelgen.synth.NormalNoise;
@@ -72,6 +99,13 @@ public final class Reference {
         SharedConstants.tryDetectVersion();
         PrintStream out = System.out;
         Bootstrap.bootStrap();
+        // caves do not open the blocks of a tag (the bedrock), and tags are data that only a world loads
+        try (MultiPackResourceManager data = new MultiPackResourceManager(
+            PackType.SERVER_DATA,
+            List.of(ServerPacksSource.createVanillaPackSource().fullResources()))) {
+            TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+                .forEach(Registry.PendingTags::apply);
+        }
         Reference reference = new Reference(args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null);
         HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
         for (long seed : SEEDS) reference.run(registries, seed);
@@ -144,9 +178,50 @@ public final class Reference {
             this.each("terrain.txt", "biome", seed, new DensityVolume(256, 1, 256, x >> 2, 0, z >> 2, 1, 1, 1),
                 (bx, by, bz) -> index(biomes.getNoiseBiome(bx, by, bz)));
             BiomeManager zoomed = new BiomeManager(biomes, BiomeManager.obfuscateSeed(seed));
+            // a corner every 7 chunks: other places of the biomes and caves than those of the density
+            for (int i = 0; i < 40; i++) {
+                ChunkPos pos = new ChunkPos((x >> 4) + i % 8 * 7, (z >> 4) + i / 8 * 7);
+                ChunkAccess built = this.build(registries, state, seed, biomes, zoomed, pos);
+                this.each("terrain.txt", "block", seed,
+                    new DensityVolume(16, 128, 16, pos.getMinBlockX(), 0, pos.getMinBlockZ(), 1, 1, 1),
+                    (bx, by, bz) -> TerrainBlocks.index(built.getBlockState(new BlockPos(bx, by, bz))));
+            }
             this.each("terrain.txt", "zoomed_biome", seed, new DensityVolume(128, 32, 128, x, 0, z, 1, 4, 1),
                 (bx, by, bz) -> index(zoomed.getBiome(bx, by, bz)));
         }
+    }
+
+    /** One chunk as {@code NoiseBasedChunkGenerator} leaves it, with caves and without structures and features. */
+    private ChunkAccess build(HolderLookup.Provider registries, RandomState state, long seed, NoiseBiomeResolver biomes,
+        BiomeManager zoomed, ChunkPos pos) {
+        NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(
+            MultiNoiseBiomeSource.createFromPreset(
+                registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+                    .getOrThrow(MultiNoiseBiomeSourceParameterLists.NETHER)),
+            registries.lookupOrThrow(Registries.NOISE_SETTINGS)
+                .getOrThrow(NoiseGeneratorSettings.NETHER));
+        MappedRegistry<Biome> registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
+        registries.lookupOrThrow(Registries.BIOME)
+            .listElements()
+            .forEach(b -> registry.register(b.key(), b.value(), RegistrationInfo.BUILT_IN));
+        // the biomes come straight from their source: the holders of the chunk would be those of the other registry
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, LevelHeightAccessor.create(0, 256),
+            PalettedContainerFactory.create(registry.freeze()), null) {
+
+            @Override
+            public Holder<Biome> getBiome(int x, int y, int z) {
+                return zoomed.getBiome(x, y, z);
+            }
+        };
+        StructureManager noStructures = new StructureManager(null, null, null) {
+
+            @Override
+            public List<StructureStart> startsForStructure(int x, int z, Predicate<Structure> matcher) {
+                return List.of();
+            }
+        };
+        return generator.buildTerrain(chunk, Blender.empty(), state, noStructures, null, null)
+            .join();
     }
 
     private void randoms(long seed) throws IOException {
@@ -224,6 +299,31 @@ public final class Reference {
 
     private static int fold(long bits) {
         return (int) (bits ^ bits >>> 32);
+    }
+
+    /** The constants of {@code NetherChunk}. Loaded after the bootstrap. */
+    private static final class TerrainBlocks {
+
+        static final List<Block> ALL = List.of(
+            Blocks.AIR,
+            Blocks.LAVA,
+            Blocks.BEDROCK,
+            Blocks.NETHERRACK,
+            Blocks.BASALT,
+            Blocks.BLACKSTONE,
+            Blocks.SOUL_SAND,
+            Blocks.SOUL_SOIL,
+            Blocks.GRAVEL,
+            Blocks.CRIMSON_NYLIUM,
+            Blocks.WARPED_NYLIUM,
+            Blocks.NETHER_WART_BLOCK,
+            Blocks.WARPED_WART_BLOCK);
+
+        static int index(BlockState state) {
+            int i = ALL.indexOf(state.getBlock());
+            if (i < 0) throw new IllegalStateException("Not a block of the Nether terrain: " + state);
+            return i;
+        }
     }
 
     private interface IntAt {
