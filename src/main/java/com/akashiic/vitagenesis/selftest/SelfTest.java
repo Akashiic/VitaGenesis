@@ -53,6 +53,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * written.</li>
  * <li>{@code reload}: a new JVM reads every area back and compares the checksum (blocks, metadata, block light) and the
  * "lit" marks.</li>
+ * <li>{@code nether} and {@code nether-reload}: {@link NetherTest}, in a world of its own.</li>
  * </ul>
  * The report is {@code vitagenesis-selftest-<phase>.txt} in the server directory.
  */
@@ -146,22 +147,30 @@ public final class SelfTest {
                 this.reload(world, minY);
                 return;
             case "structures":
-                new StructureTest(new StructureTest.Report() {
-
-                    @Override
-                    public void check(boolean ok, String what) {
-                        SelfTest.this.check(ok, what);
-                    }
-
-                    @Override
-                    public void line(String text) {
-                        SelfTest.this.line(text);
-                    }
-                }).run();
+                new StructureTest(this.report()).run();
+                return;
+            case "nether":
+            case "nether-reload":
+                new NetherTest(this.report(), phase.equals("nether-reload")).run();
                 return;
             default:
                 this.fail("unknown phase " + phase);
         }
+    }
+
+    private StructureTest.Report report() {
+        return new StructureTest.Report() {
+
+            @Override
+            public void check(boolean ok, String what) {
+                SelfTest.this.check(ok, what);
+            }
+
+            @Override
+            public void line(String text) {
+                SelfTest.this.line(text);
+            }
+        };
     }
 
     static void load(WorldServer world, int[] centre) {
@@ -312,6 +321,8 @@ public final class SelfTest {
      */
     /** Self test only: the features of {@link TestFeatures}, through the public API. */
     public static void registerFeatures() {
+        if (System.getProperty("vitagenesis.selftest.phase", "full")
+            .startsWith("nether")) NetherTest.configure();
         TestFeatures.register();
     }
 

@@ -8,6 +8,7 @@ import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
+import com.akashiic.vitagenesis.nether.NetherGeneration;
 import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.structure.WorldEvents;
 import com.akashiic.vitagenesis.surface.OceanLife;
@@ -55,6 +56,7 @@ public class VitaGenesis {
             ConfigurationManager.registerConfig(LayerConfig.class);
             ConfigurationManager.registerConfig(SurfaceConfig.class);
             ConfigurationManager.registerConfig(StructureConfig.class);
+            ConfigurationManager.registerConfig(NetherConfig.class);
         } catch (ConfigException e) {
             throw new IllegalStateException(e);
         }
@@ -94,6 +96,7 @@ public class VitaGenesis {
         GameRegistry.registerWorldGenerator(new OceanLife(), OceanLife.WEIGHT);
         BellowAPI.registerGenerator(GENERATOR_ID, this.generator);
         WorldEvents.register(this.generator::features);
+        NetherGeneration.register();
     }
 
     @Mod.EventHandler

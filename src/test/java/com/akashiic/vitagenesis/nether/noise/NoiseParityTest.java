@@ -1,22 +1,15 @@
 package com.akashiic.vitagenesis.nether.noise;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
+
+import com.akashiic.vitagenesis.nether.Parity;
 
 /** The noise of the Nether against hashes of what the classes of 26.4.1 give (see tools/parity/parity.sh). */
 class NoiseParityTest {
@@ -25,31 +18,7 @@ class NoiseParityTest {
 
     @Test
     void everyValueIsThatOfTheGame() throws IOException {
-        int cases = 0;
-        StringBuilder wrong = new StringBuilder();
-        try (BufferedReader in = new BufferedReader(
-            new InputStreamReader(
-                NoiseParityTest.class.getResourceAsStream("/parity/noise.txt"),
-                StandardCharsets.UTF_8))) {
-            for (String line; (line = in.readLine()) != null;) {
-                if (line.startsWith("#")) continue;
-                cases++;
-                String[] f = line.split(" ");
-                int[] n = new int[9];
-                for (int i = 0; i < 9; i++) n[i] = Integer.parseInt(f[i + 2]);
-                SampleGrid grid = new SampleGrid(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8]);
-                int[] values = this.values(f[0], Long.parseLong(f[1]), grid);
-                assertEquals(grid.size(), values.length);
-                if (hash(values) != Long.parseUnsignedLong(f[11], 16)) {
-                    String key = line.substring(0, line.lastIndexOf(' '));
-                    wrong.append('\n')
-                        .append(key)
-                        .append(firstDifference(key, values));
-                }
-            }
-        }
-        assertTrue(cases > 0, "no reference values");
-        if (wrong.length() > 0) fail("Not the values of 26.4.1:" + wrong);
+        Parity.check("noise.txt", this::values);
     }
 
     @Test
@@ -101,9 +70,9 @@ class NoiseParityTest {
                 for (int i = 0; i < bits.length; i++) bits[i] = Float.floatToRawIntBits(density[i]);
                 return bits;
             case "temperature":
-                return each(grid, (x, y, z) -> Float.floatToRawIntBits(noises.temperature(x, z)));
+                return Parity.each(grid, (x, y, z) -> Float.floatToRawIntBits(noises.temperature(x, z)));
             case "vegetation":
-                return each(grid, (x, y, z) -> Float.floatToRawIntBits(noises.humidity(x, z)));
+                return Parity.each(grid, (x, y, z) -> Float.floatToRawIntBits(noises.humidity(x, z)));
             case "surface":
                 return column(grid, noises.surface);
             case "nether_state_selector":
@@ -119,7 +88,7 @@ class NoiseParityTest {
             case "patch":
                 return column(grid, noises.patch);
             case "surface_random":
-                return each(grid, (x, y, z) -> {
+                return Parity.each(grid, (x, y, z) -> {
                     random.setSeed(noises.surfaceRandom.seedAt(x, y, z));
                     return fold(Double.doubleToRawLongBits(random.nextDouble()));
                 });
@@ -133,19 +102,19 @@ class NoiseParityTest {
     }
 
     private static int[] bedrock(SampleGrid grid, LegacyRandom random, LegacyRandom.Positional factory) {
-        return each(grid, (x, y, z) -> {
+        return Parity.each(grid, (x, y, z) -> {
             random.setSeed(factory.seedAt(x, y, z));
             return Float.floatToRawIntBits(random.nextFloat());
         });
     }
 
     private static int[] column(SampleGrid grid, ColumnNoise noise) {
-        return each(grid, (x, y, z) -> Float.floatToRawIntBits(noise.get(x, z)));
+        return Parity.each(grid, (x, y, z) -> Float.floatToRawIntBits(noise.get(x, z)));
     }
 
     /** The same mix of draws as {@code Reference.draws}. */
     private static int[] draws(Random random, SampleGrid grid) {
-        return each(grid, (round, y, z) -> {
+        return Parity.each(grid, (round, y, z) -> {
             int h = random.nextInt();
             h = h * 31 + random.nextInt(Math.floorMod(round, 300) + 1);
             h = h * 31 + fold(random.nextLong());
@@ -155,57 +124,7 @@ class NoiseParityTest {
         });
     }
 
-    private static int[] each(SampleGrid grid, IntAt function) {
-        int[] values = new int[grid.size()];
-        for (int x = 0; x < grid.sizeX; x++) {
-            for (int z = 0; z < grid.sizeZ; z++) {
-                for (int y = 0; y < grid.sizeY; y++) {
-                    values[grid.index(x, y, z)] = function.at(grid.blockX(x), grid.blockY(y), grid.blockZ(z));
-                }
-            }
-        }
-        return values;
-    }
-
-    private static long hash(int[] values) {
-        long hash = 0xcbf29ce484222325L;
-        for (int value : values) {
-            hash = (hash ^ value) * 0x100000001b3L;
-            hash ^= hash >>> 32;
-        }
-        return hash;
-    }
-
-    /** Where the values part, if {@code parity.sh --values} left those of the game. */
-    private static String firstDifference(String key, int[] values) throws IOException {
-        Path file = Paths.get("build/parity/values", key.replace(' ', '_') + ".bin");
-        if (!Files.exists(file)) return "";
-        ByteBuffer game = ByteBuffer.wrap(Files.readAllBytes(file));
-        int first = -1;
-        int count = 0;
-        for (int i = 0; i < values.length; i++) {
-            if (game.getInt(i * 4) == values[i]) continue;
-            if (first < 0) first = i;
-            count++;
-        }
-        if (first < 0) return ": the values left there are the same, run parity.sh --values again";
-        return ": " + count
-            + " of "
-            + values.length
-            + " differ, the first at index "
-            + first
-            + ": "
-            + Float.intBitsToFloat(values[first])
-            + " instead of "
-            + Float.intBitsToFloat(game.getInt(first * 4));
-    }
-
     private static int fold(long bits) {
         return (int) (bits ^ bits >>> 32);
-    }
-
-    private interface IntAt {
-
-        int at(int x, int y, int z);
     }
 }

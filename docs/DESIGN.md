@@ -11,7 +11,8 @@ chunk quando cada um é carregado (inclusive os antigos, por retrogen). O VitaGe
 1.18 faz: cavernas, aquíferos, veios, biomas de caverna e seus recursos.
 
 **Nada em Y ≥ 0 é alterado num chunk que já existe.** Na camada não é só cuidado do VitaGenesis: toda escrita passa
-pela API do Below Core, que só aceita `minY..-1`. A exceção são as plantas de superfície dos chunks novos (§8.2). As cavernas ainda se fecham antes de Y 0 (§4.4), então nunca se abrem para o mundo 1.7.10 de cima
+pela API do Below Core, que só aceita `minY..-1`. As exceções, só em chunks novos: as plantas e os oceanos da superfície
+(§8.2, §8.3), as estruturas (§8.5) e o Nether (§3.2). As cavernas ainda se fecham antes de Y 0 (§4.4), então nunca se abrem para o mundo 1.7.10 de cima
 (cuja camada Y 0 é sólida: era bedrock e o Below Core a troca pelo bloco profundo).
 
 ## 2. Integração com o Below Core
@@ -136,12 +137,44 @@ Xoroshiro. `NetherNoises` junta tudo o que o terreno precisa de uma semente:
 **Paridade.** `tools/parity/parity.sh` baixa o servidor 26.4.1, chama as classes dele (sem abrir mundo) e grava em
 `src/test/resources/parity` um hash por região; `NoiseParityTest` exige os mesmos bits. São 3 sementes e 5 lugares, até
 a borda do mundo, com 1 993 590 valores em 261 regiões. Se algo diferir, `parity.sh --values` faz o teste dizer onde.
-`terrain.txt` traz também a densidade final e os biomas (`biome` em células de 4 blocos, `zoomed_biome` por bloco, na
-ordem nether_wastes, soul_sand_valley, crimson_forest, warped_forest, basalt_deltas), que ainda não têm porte. A
-densidade final só casa interpolando o chunk inteiro: no próprio jogo, um ponto isolado arredonda diferente.
+`terrain.txt` traz também a densidade final, os biomas (`biome` em células de 4 blocos, `zoomed_biome` por bloco, na
+ordem nether_wastes, soul_sand_valley, crimson_forest, warped_forest, basalt_deltas) e os blocos de chunks inteiros
+(`block`), para o terreno (§3.2). A densidade final só casa interpolando o chunk inteiro: no próprio jogo, um ponto
+isolado arredonda diferente.
 
 **Custo** medido fora do jogo, por chunk: 0,18 ms o ruído 3D (5 × 16 × 5), 0,24 ms os sete da superfície em todas as
 colunas, menos de 0,02 ms o clima e o bedrock.
+
+### 3.2 Terreno e biomas do Nether (porte da 26.4.1)
+
+Desligado por padrão (`nether.enabled`) enquanto faltar a decoração. Ligado, o Et Futurum Chrono (`NetherAPI`, por
+reflexão) entrega a dimensão ao VitaGenesis, e o gerador da 1.7.10 não faz mais nada nela.
+
+| peça | o que é |
+|---|---|
+| `NetherBiomes` | `MultiNoiseBiomeSource` em células de 4 blocos e o `BiomeManager`, que entorta as bordas em 3D |
+| `NetherDensity`, `NetherSurface`, `NetherCaves` | densidade final interpolada, `material_rule/nether` e `carver/nether_cave` |
+| `NetherTerrainGenerator` | junta tudo num array de códigos (`NetherChunk`); não conhece o mundo, serve a qualquer thread |
+| `ShapedTerrain` | o terreno de um mundo com a densidade dos fósseis (`NetherBeard`); guarda os últimos 64 chunks e é o que as estruturas consultam (`NetherTerrain`) |
+| `NetherGenerator` | estende `ChunkProviderHell`, que outros mods procuram pela classe e pelo campo `genNetherBridge` |
+| `NetherChunkManager` | o bioma por coluna, para o resto do jogo |
+| `NetherDecorator` | os eventos do gerador da vanilla, na ordem dela; as features entram ali |
+
+- **Regra de ouro.** É a terceira exceção acima de 0, só em chunks novos: um chunk novo do Nether é inteiro do
+  VitaGenesis, e um que já existe não muda.
+- **Um bioma por coluna.** A 1.7.10 não guarda biomas em 3D: o chunk grava o de y = 64. A superfície usa o de cada
+  altura, como o jogo, então a diferença só aparece na borda, em poucos blocos.
+- **Biomas gravados** por `Chunk.getBiomeGenForWorldCoords`, que pergunta ao manager e guarda a resposta. O
+  `getBiomeArray` lança exceção com o EndlessIDs.
+- **Eventos.** `InitNoiseField` não é disparado, porque o ruído que ele oferece não existe aqui. `ReplaceBiomeBlocks` vem
+  com o terreno pronto. `Pre` e `Post` saem sempre em par, mesmo com erro no meio.
+- **Blocos de wart no chão** das florestas existem na regra, mas o ruído quase nunca chega ao limite de 1,17: nenhum
+  apareceu em 36 milhões de colunas amostradas. No jogo é igual.
+
+**Paridade.** `TerrainParityTest` compara 600 chunks inteiros (3 sementes, 5 lugares até a borda do mundo; 19 660 800
+blocos) com os que o `NoiseBasedChunkGenerator` da 26.4.1 gera, com cavernas e sem estruturas: nenhum bloco diferente.
+
+**Custo** em Java 8, fora do jogo: 0,9 ms por chunk em média, p99 de 2,2 ms.
 
 ## 4. Cavernas por ruído
 
@@ -393,7 +426,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - Xoroshiro: determinismo e uniformidade;
 - `NormalNoise`: desvio e máximo;
 - seno por tabela;
-- ruído do Nether: os mesmos bits da 26.4.1 (§3.1);
+- ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
 - regressão do dimensionamento da grade do aquífero (reprova sem a correção: `ArrayIndexOutOfBounds`).
@@ -419,6 +452,9 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 4. `structures` (com o Et Futurum Chrono): num mundo novo, acha a estrutura mais próxima de cada tipo, gera em volta e
    confere blocos, tile entities, baús, criaturas e quem pode nascer ali. `tools/clienttest.sh structures` tira
    capturas de cada uma. No Crucible, `tools/crucibletest.sh` faz as quatro fases.
+5. `nether` e `nether-reload` (com o Et Futurum Chrono): liga `nether.enabled`, gera em volta de cada um dos cinco
+   biomas e exige os blocos e biomas do terreno do §3.2 (fora das fortalezas), nenhum chunk carregado sem pedido, as
+   criaturas das fortalezas e, numa JVM nova, tudo igual.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |
 |---|---|---|---|

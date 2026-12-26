@@ -3,13 +3,14 @@ package com.akashiic.vitagenesis;
 /** Time spent in each stage of the cave generator since the server started (main thread only). */
 public final class GenStats {
 
-    public static final String[] STAGES = { "terrain", "decoration", "fluids", "oceans" };
+    public static final String[] STAGES = { "terrain", "decoration", "fluids", "oceans", "nether terrain" };
 
     public static final int TERRAIN = 0;
     public static final int DECORATION = 1;
     public static final int FLUIDS = 2;
     /** Chunks with a sea, river or swamp or not. */
     public static final int OCEANS = 3;
+    public static final int NETHER = 4;
 
     private static final long[] NANOS = new long[STAGES.length];
     private static final long[] CALLS = new long[STAGES.length];
