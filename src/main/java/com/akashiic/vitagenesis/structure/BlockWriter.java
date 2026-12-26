@@ -65,7 +65,7 @@ final class BlockWriter {
     private final GameData data;
     private final LegacyBlocks blocks = new LegacyBlocks(name -> Block.blockRegistry.containsKey(name));
     private final LegacyItems items = new LegacyItems(name -> Item.itemRegistry.containsKey(name), this.blocks);
-    private final Loot loot;
+    final Loot loot;
     private final Map<ModernState, Placed> resolved = new HashMap<>();
     private final Set<String> missing = new HashSet<>();
 

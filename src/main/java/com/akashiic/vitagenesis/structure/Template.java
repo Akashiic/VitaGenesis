@@ -105,6 +105,8 @@ final class Template {
         Processors processors = Processors.NONE;
         /** Air of the file leaves the block of the world, as in the oldest structures. */
         boolean ignoreAir;
+        /** What the jigsaws turn into is neither turned nor processed ({@code TemplateStructurePiece}). */
+        boolean plainJigsaws;
         /** Every column follows the surface of the world. */
         boolean terrainMatching;
         int[] reference = { 0, 0, 0 };
@@ -264,6 +266,10 @@ final class Template {
                 ModernState state = this.palette[this.blocks[i * 4 + 3]];
                 if (state.is("structure_block") || s.ignoreAir && state.is("air")) continue;
                 ModernState last = this.finalStates.get(i);
+                if (last != null && s.plainJigsaws) {
+                    level.set(x, y, z, last, null);
+                    continue;
+                }
                 if (last != null) state = last;
                 if (state.is("structure_void")) continue; // the block of the world stays
                 Processors.Block block;

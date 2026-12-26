@@ -3,6 +3,7 @@ package com.akashiic.vitagenesis.structure;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +35,9 @@ public final class Structures {
 
     /** Dimensions whose generator of villages leaves places to the new ones. */
     private static final Set<Integer> SHARED_VILLAGES = new HashSet<>();
+
+    /** The generators of the Nether that know their own terrain. */
+    private static final Map<Integer, NetherTerrain> TERRAIN = new HashMap<>();
 
     private Structures() {}
 
@@ -71,6 +75,7 @@ public final class Structures {
         DEEP.clear();
         SURFACE.clear();
         SHARED_VILLAGES.clear();
+        TERRAIN.clear();
         writer = null;
         if (data == null) return;
         try {
@@ -117,6 +122,11 @@ public final class Structures {
                 return StructureConfig.buriedTreasures;
             case NETHER_FOSSIL:
                 return StructureConfig.netherFossils && exists("bone");
+            case FORTRESS:
+                return StructureConfig.fortresses;
+            case RUINED_PORTAL_NETHER:
+                return StructureConfig.netherRuinedPortals && CaveBlocks.blackstone != null
+                    && exists("crying_obsidian");
             default:
                 return false;
         }
@@ -166,7 +176,9 @@ public final class Structures {
                 kinds.add(StructureKind.BURIED_TREASURE);
             }
             if (contains(StructureConfig.netherDimensions, dimension)) {
+                kinds.add(StructureKind.FORTRESS);
                 kinds.add(StructureKind.BASTION);
+                kinds.add(StructureKind.RUINED_PORTAL_NETHER);
                 kinds.add(StructureKind.NETHER_FOSSIL);
             }
             SURFACE.put(
@@ -187,6 +199,33 @@ public final class Structures {
         if (chunk.isTerrainPopulated || ((IDeepChunk) chunk).bellow$isFromDisk()) return;
         SurfaceStructures surface = surface(chunk.worldObj);
         if (surface != null) surface.generate(chunk);
+    }
+
+    static void terrain(World world, NetherTerrain terrain) {
+        TERRAIN.put(world.provider.dimensionId, terrain);
+    }
+
+    /** What the generator of a world tells about its terrain, or null if it is not one of VitaGenesis. */
+    static NetherTerrain terrain(World world) {
+        return TERRAIN.get(world.provider.dimensionId);
+    }
+
+    /** The structures of a world whose fortresses are at the places of 26.4, or null. */
+    static SurfaceStructures fortressesIn(World world) {
+        if (!enabled(StructureKind.FORTRESS)) return null;
+        SurfaceStructures surface = surface(world);
+        return surface == null || !surface.has(StructureKind.FORTRESS) ? null : surface;
+    }
+
+    /** The items of a loot table that no mod has, for the self test. */
+    public static Set<String> missingLoot(World world, String table) {
+        SurfaceStructures surface = surface(world);
+        return surface == null ? Collections.emptySet() : surface.missingLoot(table);
+    }
+
+    static NetherBeard beard(World world, int chunkX, int chunkZ) {
+        SurfaceStructures surface = surface(world);
+        return surface == null || !surface.has(StructureKind.NETHER_FOSSIL) ? null : surface.beard(chunkX, chunkZ);
     }
 
     static void sharesVillages(World world) {
@@ -217,6 +256,12 @@ public final class Structures {
         }
         DeepStructures deep = deep(world, features);
         return deep == null ? null : deep.at(x, y, z, ceiling());
+    }
+
+    /** Whether a position is in one of the pieces of a structure above 0. */
+    static boolean inside(World world, StructureKind kind, int x, int y, int z) {
+        SurfaceStructures surface = enabled(kind) ? surface(world) : null;
+        return surface != null && surface.has(kind) && surface.inside(kind, x, y, z);
     }
 
     private static int ceiling() {

@@ -15,7 +15,10 @@ public enum StructureKind {
     OCEAN_RUIN("ocean_ruin", new StructureGrid(14357621, 20, 8, false), 3),
     IGLOO("igloo", new StructureGrid(14357618, 32, 8, false), 2),
     BURIED_TREASURE("buried_treasure", new StructureGrid(0, 1, 0, false), 0),
-    NETHER_FOSSIL("nether_fossil", new StructureGrid(14357921, 2, 1, false), 0);
+    NETHER_FOSSIL("nether_fossil", new StructureGrid(14357921, 2, 1, false), 2),
+    /** At the places of the bastions: each of them has one of the two. */
+    FORTRESS("fortress", BASTION.grid, StructureKind.REACH),
+    RUINED_PORTAL_NETHER("ruined_portal_nether", new StructureGrid(34222645, 40, 15, false), 2);
 
     /** Chunks the largest structures reach from the one they start in. */
     static final int REACH = 8;
@@ -23,17 +26,13 @@ public enum StructureKind {
     /** The file in {@code worldgen/structure}, for most of them. */
     public final String id;
     final StructureGrid grid;
-    /** Chunks it reaches from the one it starts in; 0 if it never leaves that one. */
+    /** Chunks it reaches from the one it starts in. */
     final int reach;
 
     StructureKind(String id, StructureGrid grid, int reach) {
         this.id = id;
         this.grid = grid;
         this.reach = reach;
-    }
-
-    boolean small() {
-        return this.reach == 0;
     }
 
     static StructureKind of(String id) {

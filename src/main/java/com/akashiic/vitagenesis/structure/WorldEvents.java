@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.gen.structure.MapGenNetherBridge;
 import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.terraingen.InitMapGenEvent;
@@ -21,6 +22,7 @@ import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
@@ -41,6 +43,12 @@ public final class WorldEvents {
         WorldEvents events = new WorldEvents(features);
         MinecraftForge.EVENT_BUS.register(events);
         MinecraftForge.TERRAIN_GEN_BUS.register(events);
+        BastionVisits visits = BastionVisits.create();
+        if (visits == null) return;
+        MinecraftForge.EVENT_BUS.register(visits);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(visits);
     }
 
     /** Before the other mods see the chunk. */
@@ -57,6 +65,13 @@ public final class WorldEvents {
     public void villages(InitMapGenEvent event) {
         if (event.type == InitMapGenEvent.EventType.VILLAGE && event.newGen.getClass() == MapGenVillage.class)
             event.newGen = new SharedVillages();
+    }
+
+    /** The fortresses of 1.7.10 go to the places of 26.4. Those of another mod are not replaced. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void fortresses(InitMapGenEvent event) {
+        if (event.type == InitMapGenEvent.EventType.NETHER_BRIDGE && event.newGen.getClass() == MapGenNetherBridge.class
+            && Structures.enabled(StructureKind.FORTRESS)) event.newGen = new Fortresses();
     }
 
     /** No lakes in structures. */
