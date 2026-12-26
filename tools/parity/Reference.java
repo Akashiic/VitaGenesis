@@ -1,0 +1,233 @@
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
+import net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.NoiseRouter;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.WorldgenRandom;
+import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
+import net.minecraft.world.level.levelgen.densityfunction.DensityBuffer;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
+import net.minecraft.world.level.levelgen.densityfunction.DensitySampler;
+import net.minecraft.world.level.levelgen.densityfunction.DensityVolume;
+import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
+import net.minecraft.world.level.levelgen.synth.BlendedNoise;
+import net.minecraft.world.level.levelgen.synth.Noise;
+import net.minecraft.world.level.levelgen.synth.NormalNoise;
+
+/**
+ * Evaluates the Nether noise with the classes of the official 26.4.1 server and writes one line per case:
+ * {@code kind seed minX minY minZ sizeX sizeY sizeZ stepX stepY stepZ hash}. Run by parity.sh.
+ *
+ * <p>
+ * Usage: Reference &lt;output directory&gt; [directory for the raw values]
+ */
+public final class Reference {
+
+    private static final long[] SEEDS = { 0L, -4172144997902289642L, 8675309123456789L };
+    private static final String[] SURFACE_NOISES = { "surface", "nether_state_selector", "nether_wart", "netherrack",
+        "soul_sand_layer", "gravel_layer", "patch" };
+    /** Block corners: origin, negative, far, and beyond the point where Perlin coordinates wrap. */
+    private static final int[][] CORNERS = { { 0, 0 }, { -128, -4096 }, { 99984, -250000 }, { -3749984, 3749936 },
+        { 29999872, -29999984 } };
+    private static final List<ResourceKey<Biome>> BIOMES = List.of(
+        Biomes.NETHER_WASTES,
+        Biomes.SOUL_SAND_VALLEY,
+        Biomes.CRIMSON_FOREST,
+        Biomes.WARPED_FOREST,
+        Biomes.BASALT_DELTAS);
+
+    private final Map<String, List<String>> files = new LinkedHashMap<>();
+    private final Path values;
+    private int written;
+
+    private Reference(Path values) {
+        this.values = values;
+    }
+
+    public static void main(String[] args) throws IOException {
+        SharedConstants.tryDetectVersion();
+        PrintStream out = System.out;
+        Bootstrap.bootStrap();
+        Reference reference = new Reference(args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null);
+        HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
+        for (long seed : SEEDS) reference.run(registries, seed);
+        Path dir = Files.createDirectories(Path.of(args[0]));
+        for (Map.Entry<String, List<String>> file : reference.files.entrySet()) {
+            List<String> lines = new ArrayList<>();
+            lines.add("# Minecraft 26.4.1, written by tools/parity/parity.sh. Do not edit.");
+            lines.add("# kind seed minX minY minZ sizeX sizeY sizeZ stepX stepY stepZ hash");
+            lines.addAll(file.getValue());
+            Files.write(dir.resolve(file.getKey()), lines);
+        }
+        out.println(reference.written + " cases");
+        System.exit(0);
+    }
+
+    private void run(HolderLookup.Provider registries, long seed) throws IOException {
+        NoiseGeneratorSettings settings = registries.lookupOrThrow(Registries.NOISE_SETTINGS)
+            .getOrThrow(NoiseGeneratorSettings.NETHER)
+            .value();
+        RandomState state = RandomState.createForTesting(registries.lookupOrThrow(Registries.NOISE), seed, settings);
+        NoiseRouter router = settings.noiseRouter();
+
+        this.randoms(seed);
+        for (int[] corner : CORNERS) {
+            int x = corner[0];
+            int z = corner[1];
+            // one chunk as the terrain samples it, and a wide area with every height
+            DensityVolume chunk = new DensityVolume(5, 17, 5, x, 0, z, 4, 8, 4);
+            DensityVolume area = new DensityVolume(33, 17, 33, x, 0, z, 4, 8, 4);
+            DensityVolume blocks = new DensityVolume(7, 128, 7, x + 3, 0, z + 5, 1, 1, 1);
+            BlendedNoise blended = new BlendedNoise(0.25, 0.375, 80.0, 60.0, 8.0);
+            for (DensityVolume v : List.of(chunk, area, blocks)) {
+                this.density("noise.txt", "base_3d_noise", seed, v, state.getSampler(blended));
+            }
+            DensityVolume climate = new DensityVolume(64, 1, 64, x, 0, z, 4, 1, 4);
+            this.density("noise.txt", "temperature", seed, climate, state.getSampler(router.temperature()));
+            this.density("noise.txt", "vegetation", seed, climate, state.getSampler(router.vegetation()));
+
+            DensityVolume columns = new DensityVolume(64, 1, 64, x, 0, z, 1, 1, 1);
+            for (String name : SURFACE_NOISES) {
+                Noise noise = state.getOrCreateNoise(
+                    ResourceKey.create(Registries.NOISE, Identifier.withDefaultNamespace(name)));
+                this.each("noise.txt", name, seed, columns, (bx, by, bz) -> Float.floatToRawIntBits(noise.get(bx, 0.0, bz)));
+            }
+            this.each("noise.txt", "surface_random", seed, columns, (bx, by, bz) -> {
+                RandomSource random = new LegacyRandomSource(seed).forkPositional()
+                    .at(bx, by, bz);
+                return fold(Double.doubleToRawLongBits(random.nextDouble()));
+            });
+            for (String name : new String[] { "bedrock_floor", "bedrock_roof" }) {
+                this.each("noise.txt", name, seed, new DensityVolume(16, 128, 16, x, 0, z, 1, 1, 1), (bx, by, bz) -> {
+                    RandomSource random = state.getOrCreateRandomFactory(Identifier.withDefaultNamespace(name))
+                        .at(bx, by, bz);
+                    return Float.floatToRawIntBits(random.nextFloat());
+                });
+            }
+
+            // For the terrain and biomes, which are built on top of the noise
+            // (the interpolation rounds differently for a single point: only the whole chunk is what the game generates)
+            DensityVolume terrain = new DensityVolume(16, 128, 16, x, 0, z, 1, 1, 1);
+            DensityBuffer density = DensityBuffer.createUnpooled(terrain.size());
+            state.getSampler(router.finalDensity())
+                .sampleVolume(SamplerContext.EMPTY_UNCACHED, density, terrain);
+            this.each("terrain.txt", "final_density", seed, terrain,
+                (bx, by, bz) -> Float.floatToRawIntBits(density.get(terrain.indexUnchecked(bx - x, by, bz - z))));
+            NoiseBiomeResolver biomes = MultiNoiseBiomeSource.createFromPreset(
+                registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+                    .getOrThrow(MultiNoiseBiomeSourceParameterLists.NETHER))
+                .createUncachedResolver(state);
+            this.each("terrain.txt", "biome", seed, new DensityVolume(256, 1, 256, x >> 2, 0, z >> 2, 1, 1, 1),
+                (bx, by, bz) -> index(biomes.getNoiseBiome(bx, by, bz)));
+            BiomeManager zoomed = new BiomeManager(biomes, BiomeManager.obfuscateSeed(seed));
+            this.each("terrain.txt", "zoomed_biome", seed, new DensityVolume(128, 32, 128, x, 0, z, 1, 4, 1),
+                (bx, by, bz) -> index(zoomed.getBiome(bx, by, bz)));
+        }
+    }
+
+    private void randoms(long seed) throws IOException {
+        DensityVolume rounds = new DensityVolume(2000, 1, 1, 0, 0, 0, 1, 1, 1);
+        this.each("noise.txt", "random_legacy", seed, rounds, draws(new LegacyRandomSource(seed)));
+        this.each("noise.txt", "random_named", seed, rounds,
+            draws(new LegacyRandomSource(seed).forkPositional().fromHashOf("minecraft:nether_wart")));
+        for (int[] corner : CORNERS) {
+            DensityVolume at = new DensityVolume(200, 1, 1, corner[0] >> 4, 0, corner[1] >> 4, 1, 1, 1);
+            WorldgenRandom carver = new WorldgenRandom(new LegacyRandomSource(0L));
+            carver.setLargeFeatureSeed(seed + 1L, at.minBlockX(), at.minBlockZ());
+            this.each("noise.txt", "random_carver", seed, at, draws(carver));
+            WorldgenRandom feature = new WorldgenRandom(new XoroshiroRandomSource(0L));
+            long decoration = feature.setDecorationSeed(seed, at.minBlockX() << 4, at.minBlockZ() << 4);
+            feature.setFeatureSeed(decoration, 21, 7);
+            this.each("noise.txt", "random_feature", seed, at, draws(feature));
+        }
+    }
+
+    /** A fixed mix of every kind of draw; each call of the function makes one more round. */
+    private static IntAt draws(RandomSource random) {
+        return (round, y, z) -> {
+            int h = random.nextInt();
+            h = h * 31 + random.nextInt(Math.floorMod(round, 300) + 1);
+            h = h * 31 + fold(random.nextLong());
+            h = h * 31 + Float.floatToRawIntBits(random.nextFloat());
+            h = h * 31 + fold(Double.doubleToRawLongBits(random.nextDouble()));
+            return h * 31 + (random.nextBoolean() ? 1 : 0);
+        };
+    }
+
+    private static int index(Holder<Biome> biome) {
+        for (int i = 0; i < BIOMES.size(); i++) if (biome.is(BIOMES.get(i))) return i;
+        throw new IllegalStateException("Not a Nether biome: " + biome);
+    }
+
+    /** The game samples whole volumes in the generator and single points elsewhere: both must agree. */
+    private void density(String file, String kind, long seed, DensityVolume v, DensitySampler sampler) throws IOException {
+        DensityBuffer buffer = DensityBuffer.createUnpooled(v.size());
+        sampler.sampleVolume(SamplerContext.EMPTY_UNCACHED, buffer, v);
+        int[] next = { 0 };
+        this.each(file, kind, seed, v, (x, y, z) -> {
+            float volume = buffer.get(next[0]++);
+            float point = sampler.sampleValue(SamplerContext.EMPTY_UNCACHED, x, y, z);
+            if (Float.floatToRawIntBits(volume) != Float.floatToRawIntBits(point)) {
+                throw new IllegalStateException(kind + " differs at " + x + " " + y + " " + z + ": " + volume + " " + point);
+            }
+            return Float.floatToRawIntBits(volume);
+        });
+    }
+
+    private void each(String file, String kind, long seed, DensityVolume v, IntAt function) throws IOException {
+        long hash = 0xcbf29ce484222325L;
+        String box = v.minBlockX() + " " + v.minBlockY() + " " + v.minBlockZ() + " " + v.sizeX() + " " + v.sizeY() + " "
+            + v.sizeZ() + " " + v.stepBlockX() + " " + v.stepBlockY() + " " + v.stepBlockZ();
+        String key = kind + " " + seed + " " + box;
+        try (DataOutputStream raw = this.values == null ? null
+            : new DataOutputStream(new java.io.BufferedOutputStream(
+                Files.newOutputStream(this.values.resolve(key.replace(' ', '_') + ".bin"))))) {
+            for (int x = 0; x < v.sizeX(); x++) {
+                for (int z = 0; z < v.sizeZ(); z++) {
+                    for (int y = 0; y < v.sizeY(); y++) {
+                        int value = function.at(v.blockX(x), v.blockY(y), v.blockZ(z));
+                        hash = (hash ^ value) * 0x100000001b3L;
+                        hash ^= hash >>> 32;
+                        if (raw != null) raw.writeInt(value);
+                    }
+                }
+            }
+        }
+        this.files.computeIfAbsent(file, f -> new ArrayList<>())
+            .add(key + " " + Long.toHexString(hash));
+        this.written++;
+    }
+
+    private static int fold(long bits) {
+        return (int) (bits ^ bits >>> 32);
+    }
+
+    private interface IntAt {
+
+        int at(int x, int y, int z);
+    }
+}

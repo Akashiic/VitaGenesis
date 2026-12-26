@@ -120,6 +120,29 @@ Não há um jar da 1.18 neste ambiente para comparar valor a valor. A fidelidade
 linha e por propriedades medidas: desvio de 1/3 nos ruídos de muitas oitavas, máximo nunca excedido, uniformidade do
 `nextInt` de Lemire, e as distribuições do §10.
 
+### 3.1 Ruído do Nether (porte da 26.4.1)
+
+O Nether novo (`nether/`) reproduz o terreno oficial da mesma semente, então tem a própria pilha em `nether/noise`: a
+26.4 calcula em `float` e o Nether ainda usa o sorteio antigo (`legacy_random_source`), e a pilha acima é `double` com
+Xoroshiro. `NetherNoises` junta tudo o que o terreno precisa de uma semente:
+
+| peça | o que é |
+|---|---|
+| `LegacyRandom` | o gerador do `java.util.Random` sem estado atômico, com a fábrica posicional (`seedAt` + `setSeed` numa instância só, sem criar objeto por bloco) e a semente dos carvers |
+| `FeatureRandom` | o sorteio das features: bits do Xoroshiro, contas do `java.util.Random` |
+| `BlendedNoise` | `nether/base_3d_noise`, amostrado de uma vez num `SampleGrid`; onde o seletor está num dos extremos, as 16 oitavas do outro lado não são calculadas (o resultado é o mesmo) |
+| `ColumnNoise` | os sete ruídos da superfície, a temperatura e a umidade, sempre em y = 0 |
+
+**Paridade.** `tools/parity/parity.sh` baixa o servidor 26.4.1, chama as classes dele (sem abrir mundo) e grava em
+`src/test/resources/parity` um hash por região; `NoiseParityTest` exige os mesmos bits. São 3 sementes e 5 lugares, até
+a borda do mundo, com 1 993 590 valores em 261 regiões. Se algo diferir, `parity.sh --values` faz o teste dizer onde.
+`terrain.txt` traz também a densidade final e os biomas (`biome` em células de 4 blocos, `zoomed_biome` por bloco, na
+ordem nether_wastes, soul_sand_valley, crimson_forest, warped_forest, basalt_deltas), que ainda não têm porte. A
+densidade final só casa interpolando o chunk inteiro: no próprio jogo, um ponto isolado arredonda diferente.
+
+**Custo** medido fora do jogo, por chunk: 0,18 ms o ruído 3D (5 × 16 × 5), 0,24 ms os sete da superfície em todas as
+colunas, menos de 0,02 ms o clima e o bedrock.
+
 ## 4. Cavernas por ruído
 
 `CaveNoise.base` é o ramo `underground` do roteador da 1.18: `cheese` (camadas, `cave_cheese`), entradas
@@ -370,6 +393,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - Xoroshiro: determinismo e uniformidade;
 - `NormalNoise`: desvio e máximo;
 - seno por tabela;
+- ruído do Nether: os mesmos bits da 26.4.1 (§3.1);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
 - regressão do dimensionamento da grade do aquífero (reprova sem a correção: `ArrayIndexOutOfBounds`).
