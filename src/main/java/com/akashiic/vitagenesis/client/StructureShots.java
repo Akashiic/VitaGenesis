@@ -28,6 +28,7 @@ import org.apache.commons.io.FileUtils;
 
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.selftest.EndTest;
 import com.akashiic.vitagenesis.selftest.SelfTest;
 import com.akashiic.vitagenesis.selftest.StructureTest;
 import com.akashiic.vitagenesis.structure.StructureKind;
@@ -108,6 +109,16 @@ public final class StructureShots {
         k = StructureKind.IGLOO;
         this.views.add(new View(k, "igloo", new int[] { 9, 12 }));
         this.views.add(new View(k, "igloo-laboratory", null, "minecraft:brewing_stand", "minecraft:monster_egg"));
+        k = StructureKind.END_CITY;
+        this.views.add(new View(k, "end-city", new int[] { 40, 24 }));
+        this.views.add(new View(k, "end-ship-wide", null, "etfuturum:dragon_head", "minecraft:obsidian"));
+        this.views.add(new View(k, "end-ship-chests", null, "minecraft:chest", "minecraft:brewing_stand"));
+        this.views.add(new View(k, "end-city-tower", null, "etfuturum:banner", "etfuturum:end_rod"));
+        // -Dvitagenesis.selftest.only=village,igloo looks at these alone
+        String only = System.getProperty("vitagenesis.selftest.only", "");
+        if (!only.isEmpty()) this.views.removeIf(
+            v -> !Arrays.asList(only.split(","))
+                .contains(v.kind.id));
     }
 
     public static void register() {
@@ -160,7 +171,10 @@ public final class StructureShots {
                     this.finish(mc);
                     return;
                 }
-                this.views.get(this.current).requested = true;
+                View next = this.views.get(this.current);
+                // night vision turns the fog of the End pink, full brightness doesn't
+                mc.gameSettings.gammaSetting = next.kind == StructureKind.END_CITY ? 1 : 0;
+                next.requested = true;
                 this.state = 2;
                 break;
             case 2:
@@ -202,13 +216,15 @@ public final class StructureShots {
     }
 
     private void prepare(MinecraftServer server, EntityPlayerMP player, View v) {
-        int dimension = v.kind == StructureKind.BASTION || v.kind == StructureKind.NETHER_FOSSIL ? -1 : 0;
+        int dimension = v.kind == StructureKind.BASTION || v.kind == StructureKind.NETHER_FOSSIL ? -1
+            : v.kind == StructureKind.END_CITY ? 1 : 0;
         WorldServer world = server.worldServerForDimension(dimension);
         world.setWorldTime(6000L);
         CaveFeatures caves = new CaveFeatures(world.getSeed());
         int[] at = v.kind == StructureKind.VILLAGE
             ? StructureTest.village(world, caves, v.name.substring("village-".length()))
-            : StructureTest.find(world, caves, v.kind);
+            : v.kind == StructureKind.END_CITY ? EndTest.withShip(world, caves)
+                : StructureTest.find(world, caves, v.kind);
         if (at == null) {
             v.failure = "not found";
             return;
@@ -220,7 +236,7 @@ public final class StructureShots {
             v.failure = "no spot";
             return;
         }
-        player.addPotionEffect(new PotionEffect(Potion.nightVision.id, 20 * 6000, 0));
+        if (dimension != 1) player.addPotionEffect(new PotionEffect(Potion.nightVision.id, 20 * 6000, 0));
         if (player.dimension != dimension) {
             server.getConfigurationManager()
                 .transferPlayerToDimension(player, dimension, new Teleporter(world) {
@@ -299,8 +315,8 @@ public final class StructureShots {
             if (b != null) markers.add(b);
         }
         int minY = v.kind.id.equals("ancient_city") || v.kind.id.equals("trial_chambers") ? -62 : 20;
-        for (int x = at[0] - 100; x <= at[0] + 100; x++)
-            for (int z = at[2] - 100; z <= at[2] + 100; z++) for (int y = minY; y < minY + 80; y++)
+        for (int x = at[0] - 100; x <= at[0] + 100; x++) for (int z = at[2] - 100; z <= at[2] + 100; z++)
+            for (int y = minY; y < minY + (v.kind == StructureKind.END_CITY ? 180 : 80); y++)
                 if (markers.contains(world.getBlock(x, y, z)) && Structures.at(world, caves, x, y, z) == v.kind)
                     found.add(new int[] { x, y, z });
         double[] best = null;

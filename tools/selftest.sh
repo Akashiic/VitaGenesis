@@ -14,6 +14,7 @@
 #                 (only by hand, on a pack: overworld-mods visits the biomes of other mods and lists the free ids;
 #                 overworld-light and overworld-light-old compare light and time of the new ground and that of 1.7.10)
 #                 overworld-old makes chunks of 1.7.10 in one more world and overworld-blend new ones around them
+#   7. end-structures: end cities and their ship on the outer islands of Et Futurum, twice for reading them back
 # Usage: tools/selftest.sh [floor, default -64] [extra gradle args]
 # Needs a Below Core checkout built with ./gradlew build in ../BelowCore (or -Pbellow.dir=<path>).
 set -euo pipefail
@@ -36,10 +37,11 @@ set_bellow() {
   # the Nether gets a deep layer too: VitaGenesis must leave it alone (layer.dimensions is 0 by default)
   perl -0pi -e 's/I:dimensions <\s*[^>]*>/I:dimensions <\n        0\n        -1\n     >/' "$BELLOW_CFG"
 }
-# Et Futurum's moss/azalea and dripstone are experiments, off by default: on for the test (the pack decides for itself)
+# Et Futurum's moss/azalea and dripstone, and the outer islands of the End, are experiments, off by default: on for the test (the pack decides for itself)
 efr_experiments() {
   local f=$RUN/config/etfuturum/experiments.cfg
-  [ -f "$f" ] && sed -i -e "s/B:enableMossAzalea=.*/B:enableMossAzalea=true/" -e "s/B:enableDripstone=.*/B:enableDripstone=true/" "$f" || true
+  [ -f "$f" ] && sed -i -e "s/B:enableMossAzalea=.*/B:enableMossAzalea=true/" -e "s/B:enableDripstone=.*/B:enableDripstone=true/" \
+    -e "s/B:endDimensionProvider=.*/B:endDimensionProvider=true/" "$f" || true
 }
 phase() {
   ./gradlew --no-daemon -q runServer21 -Pvita.selftest=true -Pvita.phase="$1" "${@:2}" > "build/selftest-$1.log" 2>&1 || true
@@ -72,5 +74,8 @@ phase overworld-plants "$@"
 rm -rf "$RUN/world"
 phase overworld-old "$@"
 phase overworld-blend "$@"
+rm -rf "$RUN/world"
+phase end-structures "$@"
+phase end-structures "$@"
 grep -h "^RESULT\|^FAIL" "$RUN"/vitagenesis-selftest-*.txt || true
 ! grep -q "^RESULT FAIL" "$RUN"/vitagenesis-selftest-*.txt

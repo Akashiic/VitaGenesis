@@ -55,6 +55,12 @@ abstract class TemplatePiece extends Piece {
         return Template.transform(this.x, this.y, this.z, fx, fy, fz, this.settings);
     }
 
+    /** The block of the file that is written to a position in the world, or null. */
+    final ModernState state(int bx, int by, int bz) {
+        return this.data.template(this.name)
+            .state(this.x, this.y, this.z, bx, by, bz, this.settings);
+    }
+
     abstract void marker(StructureLevel level, String marker, int mx, int my, int mz);
 
     static Map<String, Object> loot(String table) {

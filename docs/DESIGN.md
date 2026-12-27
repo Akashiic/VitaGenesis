@@ -695,6 +695,36 @@ exige que nenhum chunk fique sem plantas, que nenhuma planta caia e que não sob
 quebra um tronco ou folha perto: cortar uma árvore grande derruba mais folhas do que lá. Lagos, geodos, líquen e plantas das cavernas são do
 subterrâneo, não daqui. Icebergs do oceano e o poço do deserto ainda não existem.
 
+### 8.12 Cidades do End (porte da 26.4.1)
+
+A cidade, as pontes, as torres e o navio nascem onde e como a 26.4.1 os faz com a mesma semente, só em chunks novos.
+
+| Peça | Papel |
+|---|---|
+| `StructureKind.END_CITY` | a grade `end_cities` (20/11, triangular) |
+| `EndCity` | a planta (`EndCityPieces`): torre, pontes, torre larga e no máximo um navio |
+| `EndCityPiece` | um molde do jogo e os seus marcadores: baú com `end_city_treasure`, shulker e a moldura com a elytra |
+| `EndTerrain`, `EndStructures` | o que o gerador do End responde: bioma e altura de uma coluna, sem criar chunk |
+| `ChaosIslands` | as ilhas do Draconic Evolution, onde nenhuma cidade nasce |
+
+- **Terreno.** O gerador do End entrega o seu `EndTerrain` por `EndStructures.terrain`, uma vez, antes do primeiro chunk. Sem ele
+  (as ilhas do Chrono, ou o gerador de outro mod), a altura vem de chunks que o gerador do mundo faz e que são
+  descartados, só a mais de 64 chunks do centro. No End da 1.7.10 sem ilhas externas nenhuma cidade nasce.
+- **Quando.** A cidade é escrita quando o chunk entra no mundo, antes da população; coral e ilhas pequenas vêm depois e só
+  ocupam o ar. A planta é decidida quando o primeiro chunk da caixa dela nasce, e é recusada se algum já existia.
+- **Molduras e shulkers** são entidades: cada uma entra no chunk em que está, sem carregar o vizinho.
+- **Draconic Evolution.** Ele constrói as ilhas do caos por cima do que houver. Uma cidade cuja caixa encoste numa delas não nasce.
+
+**Paridade.** `tools/parity/EndCityReference.java` monta as cidades com as classes do servidor oficial, e
+`EndCityParityTest` compara 225 chunks da grade em 3 sementes, com 108 cidades: lugares, caixas, blocos, baús com a
+semente do saque, shulkers e molduras, tudo igual. Sem os arquivos do jogo, como no CI, os casos que dependem dos moldes são pulados.
+
+**Diferenças que ficam.**
+- No jogo oficial, um estandarte ou uma escada cuja parede fica num chunk que ainda não nasceu cai, e isso depende da ordem
+  dos chunks. Aqui eles ficam sempre.
+- As varas do End não têm luz logo depois de geradas num gerador que não a calcule; a 1.7.10 a refaz perto dos jogadores.
+- Os shulkers que nascem num vão de um bloco, sem espaço para abrir, se teleportam, como no jogo oficial (`canStayAt`).
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o
@@ -724,6 +754,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
 - estruturas do relevo novo: os mesmos lugares e peças, e o mesmo chão em volta (§8.10);
+- cidades do End: os mesmos lugares, peças, blocos e conteúdo (§8.12);
 - árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.11);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;

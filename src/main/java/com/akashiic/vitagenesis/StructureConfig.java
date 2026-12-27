@@ -103,6 +103,12 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean netherFossils;
 
+    @Config.Comment({
+        "End cities, some with a ship that has elytra, on the outer islands of the End: at the places of 26.4",
+        "in its biomes on the ground of 26.4, and wherever they can stand on any other." })
+    @Config.DefaultBoolean(true)
+    public static boolean endCities;
+
     @Config.Comment("Dimensions with the structures above 0 of the overworld.")
     @Config.DefaultIntList({ 0 })
     public static int[] surfaceDimensions;
@@ -110,6 +116,10 @@ public class StructureConfig {
     @Config.Comment("Dimensions with fortresses, bastion remnants, ruined portals and fossils of the Nether of 26.4.")
     @Config.DefaultIntList({ -1 })
     public static int[] netherDimensions;
+
+    @Config.Comment("Dimensions with end cities.")
+    @Config.DefaultIntList({ 1 })
+    public static int[] endDimensions;
 
     @Config.Comment("Names of the biomes with woodland mansions.")
     @Config.DefaultStringList({ "Roofed Forest", "Roofed Forest M", "Pale Garden" })

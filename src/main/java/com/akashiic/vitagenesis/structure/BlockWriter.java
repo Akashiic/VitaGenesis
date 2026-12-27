@@ -14,9 +14,11 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.item.EntityItemFrame;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagDouble;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.nbt.NBTTagString;
 import net.minecraft.world.World;
@@ -40,8 +42,6 @@ final class BlockWriter {
         }
     }
 
-    private static final String[] DYES = { "black", "red", "green", "brown", "blue", "purple", "cyan", "light_gray",
-        "gray", "pink", "lime", "yellow", "light_blue", "magenta", "orange", "white" };
     private static final String[] PATTERNS = { "square_bottom_left", "bl", "square_bottom_right", "br",
         "square_top_left", "tl", "square_top_right", "tr", "stripe_bottom", "bs", "stripe_top", "ts", "stripe_left",
         "ls", "stripe_right", "rs", "stripe_center", "cs", "stripe_middle", "ms", "stripe_downright", "drs",
@@ -232,7 +232,7 @@ final class BlockWriter {
     private void banner(ModernState state, Map<String, Object> nbt, NBTTagCompound tag) {
         boolean wall = state.id.endsWith("_wall_banner");
         String color = state.id.substring(0, state.id.length() - (wall ? "_wall_banner" : "_banner").length());
-        tag.setInteger("Base", dye(color));
+        tag.setInteger("Base", wool(color));
         tag.setBoolean("IsStanding", !wall);
         NBTTagList patterns = new NBTTagList();
         if (nbt != null) for (Object o : Nbt.list(nbt, "patterns")) {
@@ -241,17 +241,13 @@ final class BlockWriter {
             if (code == null) continue;
             NBTTagCompound pattern = new NBTTagCompound();
             pattern.setString("Pattern", code);
-            pattern.setInteger("Color", dye(Nbt.string(written, "color", "white")));
+            pattern.setInteger("Color", wool(Nbt.string(written, "color", "white")));
             patterns.appendTag(pattern);
         }
         tag.setTag("Patterns", patterns);
     }
 
-    static int dye(String color) {
-        for (int i = 0; i < DYES.length; i++) if (DYES[i].equals(color)) return i;
-        return DYES.length - 1;
-    }
-
+    /** Banners count the colors like wool too, not like dyes. */
     private static int wool(String color) {
         return Math.max(
             Arrays.asList(LegacyBlocks.COLORS)
@@ -351,6 +347,8 @@ final class BlockWriter {
             if (this.missing.add(id)) VitaGenesis.LOG.warn("Structures without {}: no such entity", id);
             return null;
         }
+        if (ModernState.plain(id)
+            .equals("shulker")) return shulker(entity, x, y, z);
         entity.setLocationAndAngles(x, y, z, yaw, 0.0F);
         if (!(entity instanceof EntityLiving)) {
             if (nbt.containsKey("color")) {
@@ -380,6 +378,40 @@ final class BlockWriter {
         if (held != null) living.setCurrentItemOrArmor(0, held);
         living.func_110163_bv(); // persistence required
         return entity;
+    }
+
+    /**
+     * On the block below, as the game leaves it: it looks for another side with its first tick. Et Futurum looks for
+     * one as soon as the shulker gets a position, which would load the chunks beside the one that is being made.
+     */
+    private static Entity shulker(Entity entity, double x, double y, double z) {
+        NBTTagCompound tag = new NBTTagCompound();
+        entity.writeToNBT(tag);
+        NBTTagList pos = new NBTTagList();
+        for (double d : new double[] { x, y, z }) pos.appendTag(new NBTTagDouble(d));
+        tag.setTag("Pos", pos);
+        tag.setInteger("APX", (int) Math.floor(x));
+        tag.setInteger("APY", (int) Math.floor(y));
+        tag.setInteger("APZ", (int) Math.floor(z));
+        tag.setByte("AttachFace", (byte) Dir.DOWN.ordinal());
+        tag.setBoolean("PersistenceRequired", true);
+        entity.readFromNBT(tag);
+        return entity;
+    }
+
+    /** @return null if the item does not exist */
+    Entity itemFrame(World world, int x, int y, int z, Dir facing, String item) {
+        ItemStack stack = this.loot.stack(item);
+        if (stack == null) return null;
+        // 1.7.10 has the frame in the block that it hangs on
+        EntityItemFrame frame = new EntityItemFrame(
+            world,
+            x - facing.dx,
+            y,
+            z - facing.dz,
+            LegacyBlocks.horizontal(facing));
+        frame.setDisplayedItem(stack);
+        return frame;
     }
 
     /** Without a job until it finds a place to work, if Et Futurum has the jobs; it keeps its profession otherwise. */

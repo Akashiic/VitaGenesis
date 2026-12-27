@@ -40,6 +40,23 @@ final class StructureCases {
         return b.minX + " " + b.minY + " " + b.minZ + " " + b.maxX + " " + b.maxY + " " + b.maxZ;
     }
 
+    /** A block with the properties that 1.7.10 has, unless they are the default ones. */
+    static String text(ModernState state) {
+        StringBuilder text = new StringBuilder(state.id);
+        for (String property : new String[] { "axis", "facing", "half", "type" }) {
+            String value = state.get(property, "");
+            boolean plain = value.isEmpty() || value.matches("y|left|right")
+                || value.equals("north")
+                || value.equals("bottom")
+                || value.equals("single");
+            if (!plain) text.append(' ')
+                .append(property)
+                .append('=')
+                .append(value);
+        }
+        return text.toString();
+    }
+
     /**
      * Lines: the kind, the seed, the chunk (not for places), how many values and their hash.
      *

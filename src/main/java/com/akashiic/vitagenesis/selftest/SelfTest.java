@@ -183,6 +183,9 @@ public final class SelfTest {
                 new OldStructureTest(this.report(), world).run();
                 new StructureTest(this.report()).runOverworld();
                 return;
+            case "end-structures":
+                new EndTest(this.report()).run();
+                return;
             case "overworld-old":
                 new OverworldTest(this.report(), world).old();
                 return;
