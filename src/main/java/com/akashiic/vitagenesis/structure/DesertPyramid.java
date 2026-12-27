@@ -59,10 +59,8 @@ public final class DesertPyramid extends ComponentScatteredFeaturePieces.DesertP
         super.addComponentParts(world, random, area);
         for (int x = 0; x < SIZE; x++) for (int z = 0; z < SIZE; z++) for (int y = 0; y < TOP; y++) {
             if (this.getBlockAtCurrentPosition(world, x, y, z, area) != Blocks.wool) continue;
-            int color = world.getBlockMetadata(
-                this.getXWithOffset(x, z),
-                this.getYWithOffset(y),
-                this.getZWithOffset(x, z));
+            int color = world
+                .getBlockMetadata(this.getXWithOffset(x, z), this.getYWithOffset(y), this.getZWithOffset(x, z));
             this.placeBlockAtCurrentPosition(world, Blocks.stained_hardened_clay, color, x, y, z, area);
         }
         // the parts in other chunks have to draw the same
@@ -80,8 +78,8 @@ public final class DesertPyramid extends ComponentScatteredFeaturePieces.DesertP
         this.addWalls(world, area, ROOM_Y + 3, CUT);
         this.clay(world, area, BLUE, 0, 0);
         for (int x = -1; x <= 1; x += 2) for (int z = -1; z <= 1; z += 2) this.clay(world, area, ORANGE, x, z);
-        for (int distance = 2; distance <= 3; distance++) for (int side = -distance; side <= distance; side += 2
-            * distance) {
+        for (int distance = 2; distance <= 3; distance++)
+            for (int side = -distance; side <= distance; side += 2 * distance) {
                 this.clay(world, area, ORANGE, side, 0);
                 this.clay(world, area, ORANGE, 0, side);
             }
@@ -143,8 +141,7 @@ public final class DesertPyramid extends ComponentScatteredFeaturePieces.DesertP
         }
         places.sort(ORDER);
         StructureBoundingBox box = this.getBoundingBox();
-        Random random = this
-            .randomAt(world, new ChunkPosition(box.getCenterX(), box.getCenterY(), box.getCenterZ()));
+        Random random = this.randomAt(world, new ChunkPosition(box.getCenterX(), box.getCenterY(), box.getCenterZ()));
         Collections.shuffle(places, random);
         int suspicious = 5 + random.nextInt(3);
         for (int i = 0; i < places.size(); i++) sand(world, area, places.get(i), i < suspicious);

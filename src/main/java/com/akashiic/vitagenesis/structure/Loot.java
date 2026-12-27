@@ -175,7 +175,8 @@ final class Loot {
     }
 
     private boolean conditions(JsonObject json, Random random) {
-        for (JsonObject condition : objects(json.get("condition"))) if (!this.condition(condition, random)) return false;
+        for (JsonObject condition : objects(json.get("condition")))
+            if (!this.condition(condition, random)) return false;
         return true;
     }
 

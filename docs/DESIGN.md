@@ -451,8 +451,20 @@ que não são redistribuídos: o servidor baixa o jar da Mojang uma vez, confere
 Diferenças da 26.4: o spawner de desafio do Chrono tem uma configuração só, então as câmaras usam a normal também no
 modo sinistro; na 1.7.10 o cubo de enxofre é do tipo monstro e não aparece no pacífico; os biomas da superfície são
 os da 1.7.10; as árvores grandes, as de cerejeira e
-de carvalho pálido e o bambu dos acampamentos não são plantados; os mapas de estrutura não existem no
-Chrono e ficam fora dos baús.
+de carvalho pálido e o bambu dos acampamentos não são plantados.
+
+**Mapas de exploração.** O item, o desenho e as trocas são do Chrono (`ExplorationMapAPI`). `Loot` cria o mapa sem destino, com o
+que a função `exploration_map` pede, e o Chrono pergunta a `ExplorationMaps` quando alguém abre o baú ou o cartógrafo
+passa a vendê-lo, como a 26.4.
+
+| escolha | motivo |
+|---|---|
+| a busca segue os anéis da grade, e a primeira do anel vence (`findNearestMapStructure`) | é a regra da 26.4, mesmo que outra esteja um pouco mais perto |
+| nenhum chunk é gerado: o plano da estrutura já diz se ela nasce | 163 ms no pior dos 22 destinos do teste |
+| o destino vira uma marca em `vitagenesis_maps` | faz o papel do `skip_existing_chunks`: dois mapas não levam ao mesmo lugar, e o mapa de um acampamento não leva a ele mesmo |
+| a vila da 1.7.10 também serve de destino, pelo bioma | metade dos lugares é dela (`villageShare`) |
+| as tags `on_*_maps` estão no código | não estão entre os arquivos que os servidores já guardaram, e exigi-las impediria um servidor sem internet de abrir |
+| monumentos e naufrágios não são procurados aqui | quem os gera é o Chrono, que acha os monumentos |
 
 ### 8.6 Estruturas do Nether
 
@@ -648,6 +660,11 @@ fortalezas, peça por peça; das pirâmides, templos, cabanas e tesouros, os lug
 menos a altura, que o jogo só acha ao construir. O chão com o `Beardifier` é igual bloco a bloco em 189 chunks em volta
 de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, só as alturas são comparadas.
 
+**Pirâmide do deserto.** `DesertPyramid` estende a da 1.7.10, então outros mods ainda a reconhecem e os baús ficam com
+`PYRAMID_DESERT_CHEST` e o que eles põem ali. O resto é o da 26.4: terracota no lugar da lã, e a sala enterrada ao lado, com 5 a 7
+blocos de areia suspeita (`archaeology/desert_pyramid`, pelas categorias de loot do Chrono). Num lugar conferido contra o
+servidor oficial, 4373 de 4388 blocos são iguais; os outros 15 são sorteio (areia, areia suspeita e arenito do teto).
+
 **Diferenças que ficam.** Metade dos lugares de vila é da 1.7.10 por padrão. Naufrágios, portais em ruínas da superfície
 e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
 abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
@@ -693,7 +710,10 @@ exige que nenhum chunk fique sem plantas, que nenhuma planta caia e que não sob
 
 **Limites conhecidos.** Uma folha da 1.7.10 cai se estiver a mais de 4 blocos de um tronco (7 na 26.4), mas só é conferida quando alguém
 quebra um tronco ou folha perto: cortar uma árvore grande derruba mais folhas do que lá. Lagos, geodos, líquen e plantas das cavernas são do
-subterrâneo, não daqui. Icebergs do oceano e o poço do deserto ainda não existem.
+subterrâneo, não daqui.
+
+**Icebergs e poço do deserto.** `Iceberg` (gelo compactado e azul), `BlueIce` e `DesertWell` são features como as outras, nos mesmos
+sorteios da 26.4. O poço traz dois blocos de areia suspeita sob a água, com o loot de `archaeology/desert_well`; sem o Chrono, areia comum.
 
 ## 9. Luz e fluidos
 

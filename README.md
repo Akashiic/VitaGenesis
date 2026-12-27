@@ -113,8 +113,12 @@ quantidades são os de lá):
   põem nelas (`villageShare`: 0 só antigas, 1 só novas). Na neve e na taiga, onde a 1.7.10 não tem vilas, são todas da
   26.4. Se outro mod trocar o gerador de vilas do terreno, só ele faz vilas. Vila que já existe não muda.
 - Cada uma tem a sua chave em `structures`, e as listas de biomas também ficam ali.
-- Os baús não trazem os mapas de estrutura: o Chrono ainda não tem esse item. Naufrágio e portal em ruínas da
-  superfície já são gerados pelo Chrono.
+- **Mapas de estrutura**: os baús trazem os mapas de exploração da 26.4, e o cartógrafo os vende. O item é do Et Futurum
+  Chrono; o VitaGenesis acha a estrutura, sem gerar chunk, e cada mapa leva a uma que nenhum outro mapa mostrou. Precisa das
+  duas versões novas juntas; com um Chrono mais velho, os baús só ficam sem os mapas.
+- **Pirâmide do deserto** do relevo novo: terracota no lugar da lã e a sala enterrada com areia suspeita da 26.4. Os baús são
+  os da 1.7.10, com o loot que outros mods põem neles. Pirâmide que já existe não muda.
+- Naufrágio e portal em ruínas da superfície já são gerados pelo Chrono.
 - Nas cavernas de enxofre nascem cubos de enxofre; no Deep Dark, na cidade e nas câmaras não nasce mob comum.
 - **Arquivos do jogo**: são da Mojang e não vêm no mod. No primeiro início o servidor baixa o jogo 26.4.1 da Mojang
   (43 MB) e guarda os ~4 MB de que precisa na pasta `vitagenesis/`, ao lado de `config/`. Sem internet, ponha ali o

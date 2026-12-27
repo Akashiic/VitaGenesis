@@ -6,7 +6,8 @@ import java.util.List;
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 
 /**
- * The trees and plants of the biomes of 26.4.1, and the boulders, icebergs, wells, disks of the river beds and snow. What belongs
+ * The trees and plants of the biomes of 26.4.1, and the boulders, icebergs, wells, disks of the river beds and snow.
+ * What belongs
  * to
  * the underground is not here.
  */
@@ -102,24 +103,8 @@ public final class SurfaceFeatures {
     }
 
     static {
-        add(
-            2,
-            0,
-            "iceberg_packed",
-            0x22L,
-            Plants.ICEBERG_PACKED,
-            Step.oneIn(16),
-            Step.SPREAD,
-            Step.BIOME);
-        add(
-            2,
-            1,
-            "iceberg_blue",
-            0x22L,
-            Plants.ICEBERG_BLUE,
-            Step.oneIn(200),
-            Step.SPREAD,
-            Step.BIOME);
+        add(2, 0, "iceberg_packed", 0x22L, Plants.ICEBERG_PACKED, Step.oneIn(16), Step.SPREAD, Step.BIOME);
+        add(2, 1, "iceberg_blue", 0x22L, Plants.ICEBERG_BLUE, Step.oneIn(200), Step.SPREAD, Step.BIOME);
         add(
             2,
             5,

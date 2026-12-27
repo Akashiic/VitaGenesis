@@ -70,8 +70,7 @@ final class Iceberg implements Feature {
         }
 
         private void placeBlock(int height, int x, int y, int z, int radius, int length) {
-            double distance = this.isLong
-                ? ellipse(x, z, 0, 0, length, breadthAt(y, height, this.breadth), this.angle)
+            double distance = this.isLong ? ellipse(x, z, 0, 0, length, breadthAt(y, height, this.breadth), this.angle)
                 : circle(x, z, radius, this.random);
             if (!(distance < 0.0D)) return;
             double edge = this.isLong ? -0.5D : -6 - this.random.nextInt(3);

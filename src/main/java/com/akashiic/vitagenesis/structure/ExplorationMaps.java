@@ -27,7 +27,9 @@ public final class ExplorationMaps {
     private static final String API = "ganymedes01.etfuturum.api.ExplorationMapAPI";
     private static final String VILLAGE = "village_";
     private static final String CAMP = "abandoned_camp_";
-    /** No cave biome is that high, so this is the biome at the surface. It is found without the height of the ground. */
+    /**
+     * No cave biome is that high, so this is the biome at the surface. It is found without the height of the ground.
+     */
     private static final int HIGH = 319;
     /** Blocks between the corner of a chunk and the middle of the first piece of a village or a camp. */
     private static final int FIRST_PIECE = 8;
@@ -71,8 +73,7 @@ public final class ExplorationMaps {
             api.getMethod("setLocator", BiFunction.class)
                 .invoke(null, locator);
         } catch (ReflectiveOperationException | LinkageError e) {
-            VitaGenesis.LOG
-                .info("No exploration maps: they need an Et Futurum Chrono that has {}", API);
+            VitaGenesis.LOG.info("No exploration maps: they need an Et Futurum Chrono that has {}", API);
         }
     }
 
@@ -92,7 +93,8 @@ public final class ExplorationMaps {
                     .getAsString(),
                 data.has("decoration") ? ModernState.plain(
                     data.get("decoration")
-                        .getAsString()) : StructureKind.MANSION.id,
+                        .getAsString())
+                    : StructureKind.MANSION.id,
                 data.has("zoom") ? data.get("zoom")
                     .getAsInt() : ZOOM,
                 data.has("search_radius") ? data.get("search_radius")
@@ -244,8 +246,8 @@ public final class ExplorationMaps {
                     kind.grid,
                     (x, z) -> (ground == null ? Boolean.valueOf(warm)
                         .equals(surface.isWarmOcean(x, z)) : allows(structure, x, z, ground))
-                        ? surface.located(kind, x, z)
-                        : null);
+                            ? surface.located(kind, x, z)
+                            : null);
         }
         StructureKind kind = StructureKind.of(structure);
         if (kind == null || !Structures.enabled(kind)) return null;
@@ -288,8 +290,9 @@ public final class ExplorationMaps {
             Box box = surface.located(kind, x, z);
             if (box == null || ground == null) return box;
             Box first = surface.first(kind, x, z);
-            return first == null || ground
-                .allows(structure, (first.minX + first.maxX) / 2, HIGH, (first.minZ + first.maxZ) / 2) ? box : null;
+            return first == null
+                || ground.allows(structure, (first.minX + first.maxX) / 2, HIGH, (first.minZ + first.maxZ) / 2) ? box
+                    : null;
         };
     }
 

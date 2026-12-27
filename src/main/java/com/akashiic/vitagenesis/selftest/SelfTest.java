@@ -59,6 +59,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code overworld} and {@code overworld-reload}: {@link OverworldTest}, in a world of its own.</li>
  * <li>{@code overworld-structures}: {@link OldStructureTest} and those of {@link StructureTest} on the new surface;
  * a second time in the same world it also compares.</li>
+ * <li>{@code overworld-maps}: {@link MapsTest}, on the new surface.</li>
  * <li>{@code overworld-old-ores}: the same with the ores of 1.7.10.</li>
  * <li>{@code overworld-plants}: {@link PlantsTest}, in one more.</li>
  * <li>{@code overworld-old} and {@code overworld-blend}: chunks of 1.7.10, and then the new surface around them.</li>

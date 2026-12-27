@@ -11,7 +11,8 @@ import com.akashiic.vitagenesis.structure.ExplorationMaps;
 /** What the exploration maps lead to, from several places: that there is something, and how long the search takes. */
 final class MapsTest {
 
-    private static final int[][] FROM = { { 0, 64, 0 }, { 3000, 64, -5000 }, { -9000, 64, 2500 }, { 12000, 64, 12000 } };
+    private static final int[][] FROM = { { 0, 64, 0 }, { 3000, 64, -5000 }, { -9000, 64, 2500 },
+        { 12000, 64, 12000 } };
     /** Radius of the maps of villagers and of those in chests. */
     private static final int SOLD = 100;
     private static final int FOUND = 50;
