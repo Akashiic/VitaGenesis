@@ -54,7 +54,8 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean monsterRooms;
 
-    @Config.Comment({ "Fossils of 26.4 under deserts and swamps: bones with coal ore, or with diamond ore below 0. Only in chunks",
+    @Config.Comment({
+        "Fossils of 26.4 under deserts and swamps: bones with coal ore, or with diamond ore below 0. Only in chunks",
         "with the new surface (overworld.enabled), and with the files of the game that structures need (Et Futurum",
         "Chrono: bone blocks)." })
     @Config.DefaultBoolean(true)
