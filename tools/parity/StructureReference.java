@@ -1,4 +1,5 @@
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -54,6 +55,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.Beardifier;
 import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
@@ -73,6 +75,8 @@ import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.LevelStorageSource;
+
+import sun.misc.Unsafe;
 
 /**
  * Builds the structures of the Nether with the classes of the official 26.4.1 server, over a made-up terrain that the
@@ -141,8 +145,12 @@ public final class StructureReference {
         this.places("nether_fossils", BuiltinStructureSets.NETHER_FOSSILS, seed);
         for (int[] corner : CORNERS) for (int x = 0; x < CHUNKS; x++) for (int z = 0; z < CHUNKS; z++) {
             ChunkPos chunk = new ChunkPos(corner[0] + x, corner[1] + z);
-            this.pieces("fortress", this.start(BuiltinStructures.FORTRESS, seed, chunk), seed, chunk);
-            this.pieces("bastion_remnant", this.start(BuiltinStructures.BASTION_REMNANT, seed, chunk), seed, chunk);
+            StructureStart fortress = this.start(BuiltinStructures.FORTRESS, seed, chunk);
+            this.pieces("fortress", fortress, seed, chunk);
+            this.chunks("fortress_blocks", fortress, seed, chunk);
+            StructureStart bastion = this.start(BuiltinStructures.BASTION_REMNANT, seed, chunk);
+            this.pieces("bastion_remnant", bastion, seed, chunk);
+            this.chunks("bastion_blocks", bastion, seed, chunk);
             this.placed("ruined_portal_nether", this.start(BuiltinStructures.RUINED_PORTAL_NETHER, seed, chunk), seed, chunk);
             this.placed("nether_fossil", this.start(BuiltinStructures.NETHER_FOSSIL, seed, chunk), seed, chunk);
         }
@@ -197,6 +205,21 @@ public final class StructureReference {
         return b.minX() + " " + b.minY() + " " + b.minZ() + " " + b.maxX() + " " + b.maxY() + " " + b.maxZ();
     }
 
+    /** The blocks that a structure writes chunk by chunk, as the game does it. */
+    private void chunks(String name, StructureStart start, long seed, ChunkPos chunk) throws Exception {
+        LevelProxy level = new LevelProxy(seed, this.blocks);
+        BoundingBox around = start.getBoundingBox();
+        for (int x = around.minX() >> 4; x <= around.maxX() >> 4; x++)
+            for (int z = around.minZ() >> 4; z <= around.maxZ() >> 4; z++) start.placeInChunk(
+                level.proxy(),
+                null,
+                this.generator,
+                new WorldgenRandom(new XoroshiroRandomSource(0L)), // only the loot and the creatures depend on it
+                new BoundingBox(x << 4, 1, z << 4, (x << 4) + 15, 255, (z << 4) + 15),
+                new ChunkPos(x, z));
+        this.write(name, seed + " " + chunk.x() + " " + chunk.z(), level.text());
+    }
+
     /** The blocks that a structure of one piece writes. */
     private void placed(String name, StructureStart start, long seed, ChunkPos chunk) throws Exception {
         Collection<String> found = new TreeSet<>();
@@ -210,17 +233,13 @@ public final class StructureReference {
             random.setFeatureSeed(decoration, PORTAL_INDEX, PORTAL_STEP);
             LevelProxy level = new LevelProxy(seed, this.blocks);
             start.placeInChunk(
-                (WorldGenLevel) Proxy.newProxyInstance(
-                    StructureReference.class.getClassLoader(),
-                    new Class<?>[] { WorldGenLevel.class },
-                    level),
+                level.proxy(),
                 null,
                 this.generator,
                 random,
                 new BoundingBox(-30000000, 0, -30000000, 30000000, 255, 30000000),
                 new ChunkPos(middle.getX() >> 4, middle.getZ() >> 4));
-            level.written.forEach(
-                (pos, state) -> found.add(pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + text(state)));
+            found = level.text();
         }
         this.write(name, seed + " " + chunk.x() + " " + chunk.z(), found);
     }
@@ -336,6 +355,28 @@ public final class StructureReference {
             SamplerContext context) {}
     }
 
+    /** The pieces only mark blocks in it whose shape depends on their neighbors, which is not compared. */
+    private static final class Unmarked extends ProtoChunk {
+
+        Unmarked() {
+            super(null, null, null, null, null);
+        }
+
+        @Override
+        public void markPosForPostProcessing(BlockPos pos) {}
+    }
+
+    private static final ChunkAccess UNMARKED;
+    static {
+        try {
+            Field unsafe = Unsafe.class.getDeclaredField("theUnsafe");
+            unsafe.setAccessible(true);
+            UNMARKED = (ChunkAccess) ((Unsafe) unsafe.get(null)).allocateInstance(Unmarked.class);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     /** As much of a level as the pieces ask for. */
     private static final class LevelProxy implements InvocationHandler {
 
@@ -346,6 +387,21 @@ public final class StructureReference {
         LevelProxy(long seed, RegistryAccess registries) {
             this.seed = seed;
             this.registries = registries;
+        }
+
+        WorldGenLevel proxy() {
+            return (WorldGenLevel) Proxy.newProxyInstance(
+                StructureReference.class.getClassLoader(),
+                new Class<?>[] { WorldGenLevel.class },
+                this);
+        }
+
+        Collection<String> text() {
+            Collection<String> found = new TreeSet<>();
+            this.written.forEach(
+                (pos, state) -> found
+                    .add(pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + StructureReference.text(state)));
+            return found;
         }
 
         private BlockState state(BlockPos pos) {
@@ -373,7 +429,12 @@ public final class StructureReference {
                 case "getRandom": // of the level, which the structure does not share
                     return RandomSource.create(0L);
                 case "scheduleTick":
+                case "getLevel":
                     return null;
+                case "addFreshEntity":
+                    return true;
+                case "getChunk":
+                    return UNMARKED;
                 case "environmentAttributes":
                     return EnvironmentAttributeReader.EMPTY;
                 case "enabledFeatures":

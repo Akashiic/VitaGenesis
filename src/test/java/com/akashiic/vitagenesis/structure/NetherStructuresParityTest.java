@@ -18,11 +18,13 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TreeSet;
 
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
+import net.minecraft.world.gen.structure.StructureStart;
 
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +76,95 @@ class NetherStructuresParityTest {
         });
     }
 
+    /** Chunk by chunk, with the pieces of 1.7.10 in a world that has nothing but blocks. */
+    @Test
+    void blocksOfTheFortresses() {
+        this.compare("fortress_blocks", (seed, x, z) -> {
+            BlockWorld world = BlockWorld.create(TERRAIN);
+            StructureStart start = Fortresses.plan(world, seed, x, z);
+            StructureBoundingBox around = start.getBoundingBox();
+            for (int cx = around.minX >> 4; cx <= around.maxX >> 4; cx++)
+                for (int cz = around.minZ >> 4; cz <= around.maxZ >> 4; cz++) {
+                    StructureBoundingBox area = new StructureBoundingBox(
+                        cx << 4,
+                        cz << 4,
+                        (cx << 4) + 15,
+                        (cz << 4) + 15);
+                    start.generateStructure(world, new Random(0L), area);
+                    for (Object piece : start.getComponents())
+                        if (((StructureComponent) piece).getBoundingBox()
+                            .intersectsWith(area)) Fortresses.finish(world, (StructureComponent) piece, area);
+                }
+            return world.text();
+        });
+    }
+
+    @Test
+    void blocksOfTheBastions() throws IOException {
+        try (GameData data = game()) {
+            this.compare("bastion_blocks", (seed, x, z) -> {
+                Start start = new Start(StructureKind.BASTION, x, z, bastion(data, seed, x, z));
+                RecordedLevel level = new RecordedLevel(TERRAIN);
+                for (int cx = start.box.minX >> 4; cx <= start.box.maxX >> 4; cx++)
+                    for (int cz = start.box.minZ >> 4; cz <= start.box.maxZ >> 4; cz++) {
+                        Box area = Box.chunk(cx, cz, 0, 127);
+                        start.place(new ChunkOf(level, area), area, new Random(0L));
+                    }
+                return blocks(level.written());
+            });
+        }
+    }
+
+    /** One chunk of a recorded level, without creatures. */
+    private static final class ChunkOf implements StructureLevel {
+
+        private final RecordedLevel level;
+        private final Box area;
+
+        ChunkOf(RecordedLevel level, Box area) {
+            this.level = level;
+            this.area = area;
+        }
+
+        @Override
+        public boolean contains(int x, int y, int z) {
+            return this.area.contains(x, y, z);
+        }
+
+        @Override
+        public boolean containsColumn(int x, int z) {
+            return this.area.intersects(x, z, x, z);
+        }
+
+        @Override
+        public boolean isBlock(int x, int y, int z, String block) {
+            return this.level.isBlock(x, y, z, block);
+        }
+
+        @Override
+        public boolean isProtected(int x, int y, int z) {
+            return this.level.isProtected(x, y, z);
+        }
+
+        @Override
+        public int surface(int x, int z) {
+            return this.level.surface(x, z);
+        }
+
+        @Override
+        public void set(int x, int y, int z, ModernState state, Map<String, Object> nbt) {
+            this.level.set(x, y, z, state, nbt);
+        }
+
+        @Override
+        public void entity(double x, double y, double z, Rotation rotation, Mirror mirror, Map<String, Object> nbt) {}
+
+        @Override
+        public void feature(String feature, int x, int y, int z, Random random) {
+            throw new UnsupportedOperationException();
+        }
+    }
+
     @Test
     void groundOfTheFossils() {
         NetherBeard beard = new NetherBeard(
@@ -91,19 +182,23 @@ class NetherStructuresParityTest {
         try (GameData data = game()) {
             this.compare("bastion_remnant", (seed, x, z) -> {
                 List<String> found = new ArrayList<>();
-                for (PoolPiece piece : JigsawAssembler.assemble(
-                    data,
-                    data.object("worldgen/structure/bastion_remnant"),
-                    x << 4,
-                    33,
-                    z << 4,
-                    seed,
-                    StructureGrid.random(seed, x, z),
-                    new JigsawAssembler.Limits(1, 126, false),
-                    (gx, gz) -> { throw new AssertionError(); })) found.add(text(piece.box));
+                for (PoolPiece piece : bastion(data, seed, x, z)) found.add(text(piece.box));
                 return found;
             });
         }
+    }
+
+    private static List<PoolPiece> bastion(GameData data, long seed, int x, int z) {
+        return JigsawAssembler.assemble(
+            data,
+            data.object("worldgen/structure/bastion_remnant"),
+            x << 4,
+            33,
+            z << 4,
+            seed,
+            StructureGrid.random(seed, x, z),
+            new JigsawAssembler.Limits(1, 126, false),
+            (gx, gz) -> { throw new AssertionError(); });
     }
 
     @Test
@@ -143,7 +238,7 @@ class NetherStructuresParityTest {
             StringBuilder text = new StringBuilder(state.id);
             for (String property : new String[] { "axis", "facing", "half", "type" }) {
                 String value = state.get(property, "");
-                boolean plain = value.isEmpty() || value.equals("y")
+                boolean plain = value.isEmpty() || value.matches("y|left|right")
                     || value.equals("north")
                     || value.equals("bottom")
                     || value.equals("single");

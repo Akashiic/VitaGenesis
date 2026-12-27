@@ -23,6 +23,7 @@ import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureNetherBridgePieces;
 import net.minecraft.world.gen.structure.StructureStart;
+import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
 
@@ -35,6 +36,10 @@ final class Fortresses extends MapGenNetherBridge {
 
     private static final String LOOT = "chests/nether_bridge";
     private static final int CELLS = 12;
+    /** Of the chests, above the lowest blocks of their pieces. */
+    private static final int CHEST_Y = 2;
+    private static final ForgeDirection[] SIDES = { ForgeDirection.NORTH, ForgeDirection.EAST, ForgeDirection.SOUTH,
+        ForgeDirection.WEST };
 
     /** null: the world gets no new fortresses. */
     private SurfaceStructures structures;
@@ -211,23 +216,71 @@ final class Fortresses extends MapGenNetherBridge {
         boolean any = super.generateStructuresInChunk(world, random, chunkX, chunkZ);
         Set<TileEntityChest> after = chests(world, area);
         after.removeAll(before);
-        for (StructureComponent piece : pieces) this.finish(world, piece, area, after);
+        for (StructureComponent piece : pieces) {
+            this.fill(piece, after);
+            finish(world, piece, area);
+        }
         return any;
     }
 
-    /** What 26.4 has that the pieces of 1.7.10 do not: its loot, and a fence at the last corner of the large rooms. */
-    private void finish(World world, StructureComponent piece, StructureBoundingBox area, Set<TileEntityChest> chests) {
+    /** Gives the chests the loot of 26.4. */
+    private void fill(StructureComponent piece, Set<TileEntityChest> chests) {
+        if (!hasChest(piece)) return;
         StructureBoundingBox box = piece.getBoundingBox();
-        if (piece instanceof StructureNetherBridgePieces.Corridor
-            || piece instanceof StructureNetherBridgePieces.Corridor2) {
-            for (TileEntityChest chest : chests)
-                if (box.isVecInside(chest.xCoord, chest.yCoord, chest.zCoord)) this.structures.fill(chest, LOOT);
+        for (TileEntityChest chest : chests)
+            if (box.isVecInside(chest.xCoord, chest.yCoord, chest.zCoord)) this.structures.fill(chest, LOOT);
+    }
+
+    private static boolean hasChest(StructureComponent piece) {
+        return piece instanceof StructureNetherBridgePieces.Corridor
+            || piece instanceof StructureNetherBridgePieces.Corridor2;
+    }
+
+    /**
+     * What 26.4 has that the pieces of 1.7.10 do not: a fence at the last corner of the large rooms, and other sides
+     * for the chests.
+     */
+    static void finish(World world, StructureComponent piece, StructureBoundingBox area) {
+        StructureBoundingBox box = piece.getBoundingBox();
+        if (hasChest(piece)) {
+            for (int x = Math.max(box.minX, area.minX); x <= Math.min(box.maxX, area.maxX); x++)
+                for (int z = Math.max(box.minZ, area.minZ); z <= Math.min(box.maxZ, area.maxZ); z++)
+                    if (world.getBlock(x, box.minY + CHEST_Y, z) == Blocks.chest)
+                        turn(world, x, box.minY + CHEST_Y, z);
         } else if (piece instanceof StructureNetherBridgePieces.Entrance
             || piece instanceof StructureNetherBridgePieces.NetherStalkRoom) {
                 for (int x : new int[] { box.minX, box.maxX }) for (int z : new int[] { box.minZ, box.maxZ })
                     if (area.isVecInside(x, box.maxY, z) && world.getBlock(x, box.maxY, z) != Blocks.nether_brick_fence)
                         world.setBlock(x, box.maxY, z, Blocks.nether_brick_fence, 0, 2);
             }
+    }
+
+    /** Away from the only wall next to it, or else to a side that is open. */
+    private static void turn(World world, int x, int y, int z) {
+        ForgeDirection wall = null;
+        for (ForgeDirection side : SIDES) {
+            if (world.getBlock(x + side.offsetX, y, z + side.offsetZ) == Blocks.chest) return;
+            if (!solid(world, x, y, z, side)) continue;
+            if (wall != null) {
+                wall = null;
+                break;
+            }
+            wall = side;
+        }
+        ForgeDirection front = ForgeDirection.NORTH;
+        if (wall != null) {
+            front = wall.getOpposite();
+        } else {
+            if (solid(world, x, y, z, front)) front = ForgeDirection.SOUTH;
+            if (solid(world, x, y, z, front)) front = ForgeDirection.WEST;
+            if (solid(world, x, y, z, front)) front = ForgeDirection.EAST;
+        }
+        world.setBlockMetadataWithNotify(x, y, z, front.ordinal(), 2);
+    }
+
+    private static boolean solid(World world, int x, int y, int z, ForgeDirection side) {
+        return world.getBlock(x + side.offsetX, y, z + side.offsetZ)
+            .isOpaqueCube();
     }
 
     private static Set<TileEntityChest> chests(World world, StructureBoundingBox area) {
