@@ -26,4 +26,13 @@ public interface IDeepContext {
      * outside the region. More may come: treat an unknown one as {@link #CAVE_NORMAL}.
      */
     String caveBiome(int x, int z);
+
+    /**
+     * Cave biome of a block. Over the ground of 26.4 it changes with the height; elsewhere it is that of the column.
+     *
+     * @since API 4
+     */
+    default String caveBiome(int x, int y, int z) {
+        return this.caveBiome(x, z);
+    }
 }

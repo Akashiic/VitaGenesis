@@ -9,27 +9,52 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 
 /**
  * What a cave feature sees: the 3x3 region of Below Core's decoration stage. Positions outside the region read as
  * bedrock (solid, never replaced), so a feature behaves at the region edge as it would against unbreakable rock.
- * Writes stop at the ceiling of the caves, so features never cut the seal below Y 0.
+ * Writes stop at the ceiling of the caves, so features never cut the seal below Y 0. Over the ground of 26.4 there is
+ * no
+ * seal: the ceiling is the top of the world.
  */
 final class Level {
+
+    private static final int HEIGHT = 256;
 
     final IDeepRegion region;
     final WorldServer world;
     final int minY;
     final int ceiling;
+    /** The highest block that can be read; those above 255 are air. */
+    final int top;
+    /** Set where the features have to be those of 26.4 draw for draw: over its ground. Null elsewhere. */
+    final Ground ground;
 
     Level(IDeepRegion region, int ceiling) {
+        this(region, ceiling, HEIGHT - 1, null);
+    }
+
+    /** The whole height of a chunk with the ground of 26.4. */
+    Level(IDeepRegion region, Ground ground) {
+        this(region, HEIGHT - 1, OverworldChunk.TOP - 1, ground);
+    }
+
+    private Level(IDeepRegion region, int ceiling, int top, Ground ground) {
         this.region = region;
         this.world = region.world();
         this.minY = region.minY();
         this.ceiling = ceiling;
+        this.top = top;
+        this.ground = ground;
+    }
+
+    boolean exact() {
+        return this.ground != null;
     }
 
     Block block(int x, int y, int z) {
+        if (y >= HEIGHT && y <= this.top) return Blocks.air;
         Block b = this.region.getBlock(x, y, z);
         return b == null ? Blocks.bedrock : b;
     }
@@ -87,7 +112,9 @@ final class Level {
     }
 
     boolean writable(int x, int y, int z) {
-        return y <= this.ceiling && y > this.minY && this.inside(x, y, z);
+        return y <= this.ceiling && y > this.minY
+            && this.inside(x, y, z)
+            && (this.ground == null || this.ground.isWritable(x, y, z));
     }
 
     /**
@@ -105,6 +132,7 @@ final class Level {
         if (!this.writable(x, y, z)) return false;
         Block old = this.region.getBlock(x, y, z);
         if (old == Blocks.bedrock || old == CaveBlocks.reinforcedDeepslate
+            || old == Blocks.end_portal_frame
             || old.hasTileEntity(this.region.getMeta(x, y, z))) return false;
         if (block.hasTileEntity(meta) && !this.tileSafe(x, z)) return false;
         return this.region.setBlock(x, y, z, block, meta);

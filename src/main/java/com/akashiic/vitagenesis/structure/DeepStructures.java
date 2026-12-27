@@ -92,8 +92,11 @@ public final class DeepStructures {
             (x, z) -> { throw new IllegalStateException("structure below 0 asks for the surface"); });
         if (pieces == null || pieces.isEmpty()) return null;
         Box centre = pieces.get(0).box;
-        int biome = this.features
-            .caveBiome(this.world, (centre.minX + centre.maxX) / 2, (centre.minZ + centre.maxZ) / 2);
+        int biome = this.features.caveBiome(
+            this.world,
+            (centre.minX + centre.maxX) / 2,
+            (centre.minY + centre.maxY) / 2,
+            (centre.minZ + centre.maxZ) / 2);
         if ((biome == CaveBiomes.DEEP_DARK) != city) return null;
         return new Start(kind, chunkX, chunkZ, pieces);
     }

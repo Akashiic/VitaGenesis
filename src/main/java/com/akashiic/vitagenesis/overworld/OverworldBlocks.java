@@ -92,6 +92,12 @@ public final class OverworldBlocks {
         return META[code];
     }
 
+    /** Whether the ground of 26.4 has a block, whatever its metadata. */
+    public static boolean isGround(Block block) {
+        for (int i = STONE; i < BLOCKS.length; i++) if (BLOCKS[i] == block) return true;
+        return false;
+    }
+
     /** Whether a block only is where the ground meets the open: the soil of a biome. */
     static boolean isSoil(byte code) {
         return code >= GRASS_BLOCK && code != CINNABAR && code != SULFUR;

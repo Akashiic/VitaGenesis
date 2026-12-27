@@ -25,6 +25,14 @@ public final class Mth {
         return v < i ? i - 1 : i;
     }
 
+    public static int ceil(double v) {
+        return -floor(-v);
+    }
+
+    public static double length(double x, double y, double z) {
+        return Math.sqrt(x * x + y * y + z * z);
+    }
+
     public static long lfloor(double v) {
         long l = (long) v;
         return v < l ? l - 1L : l;

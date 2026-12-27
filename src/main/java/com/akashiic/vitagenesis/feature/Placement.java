@@ -26,6 +26,11 @@ final class Placement {
         return r.nextInt(max + 1) + r.nextInt(max + 1) - max;
     }
 
+    /** The same in 26.4, which takes the second number away. */
+    static int trapezoid(Random r, int max) {
+        return r.nextInt(max + 1) - r.nextInt(max + 1);
+    }
+
     /** {@code WeightedListInt} of {@code UniformInt}s: rows of {@code {min, max, weight}}. */
     static int weightedUniform(Random r, int[][] rows) {
         int total = 0;
@@ -86,7 +91,7 @@ final class Placement {
         for (int i = 0; i < maxSteps; i++) {
             if (target.test(x, y, z)) return y;
             y += dy;
-            if (y < lv.minY || y > 255) return Integer.MIN_VALUE;
+            if (y < lv.minY || y > lv.top) return Integer.MIN_VALUE;
             if (!allowed.test(x, y, z)) break;
         }
         return target.test(x, y, z) ? y : Integer.MIN_VALUE;
