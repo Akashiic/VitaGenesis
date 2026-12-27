@@ -38,8 +38,8 @@ import net.minecraftforge.event.entity.player.PlayerOpenContainerEvent;
 
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
-import com.akashiic.vitagenesis.structure.StructureVisits;
 import com.akashiic.vitagenesis.structure.StructureKind;
+import com.akashiic.vitagenesis.structure.StructureVisits;
 import com.akashiic.vitagenesis.structure.Structures;
 import com.mojang.authlib.GameProfile;
 
