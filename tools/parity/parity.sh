@@ -27,7 +27,7 @@ OUT=$WORK/reference
 ARGS=("$OUT")
 [ "${1:-}" = --values ] && ARGS+=("$WORK/values")
 TOOLS=$PWD/tools/parity
-for SOURCE in Reference StructureReference; do # the game writes its logs/ where it runs
+for SOURCE in Reference StructureReference BlendReference; do # the game writes its logs/ where it runs
   (cd "$WORK" && "$JAVA" -cp "$CP" "$TOOLS/$SOURCE.java" "${ARGS[@]}")
 done
 if [ "${1:-}" = --update ]; then
