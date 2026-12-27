@@ -6,6 +6,8 @@ import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 
 import com.akashiic.vitagenesis.CaveBlocks;
+import com.akashiic.vitagenesis.overworld.OverworldBlocks;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 
 /**
  * 1.18 {@code SpringFeature} for water and lava: a source in a wall with rock above, below and on three sides and one
@@ -24,17 +26,40 @@ final class Springs {
             || b != null && b == CaveBlocks.calcite;
     }
 
+    private static boolean isSnow(Block b) {
+        return b == Blocks.snow || b == Blocks.packed_ice || b == OverworldBlocks.block(OverworldChunk.POWDER_SNOW);
+    }
+
+    /** {@code spring_water} of 26.4. */
+    static void water(Level lv, int x, int y, int z) {
+        place(lv, x, y, z, Blocks.water, (a, b, c) -> valid(lv, a, b, c) || isSnow(lv.block(a, b, c)));
+    }
+
+    /** {@code spring_lava_overworld}. */
+    static void lava(Level lv, int x, int y, int z) {
+        place(lv, x, y, z, Blocks.lava, (a, b, c) -> valid(lv, a, b, c) && !isSnow(lv.block(a, b, c)));
+    }
+
+    /** {@code spring_lava_frozen}. */
+    static void frozenLava(Level lv, int x, int y, int z) {
+        place(lv, x, y, z, Blocks.lava, (a, b, c) -> isSnow(lv.block(a, b, c)));
+    }
+
     static void place(Level lv, int x, int y, int z, Block fluid) {
-        if (!valid(lv, x, y + 1, z) || !valid(lv, x, y - 1, z)) return;
-        if (!lv.air(x, y, z) && !valid(lv, x, y, z)) return;
-        int rock = 0;
+        place(lv, x, y, z, fluid, (a, b, c) -> valid(lv, a, b, c));
+    }
+
+    private static void place(Level lv, int x, int y, int z, Block fluid, Placement.Test rock) {
+        if (!rock.test(x, y + 1, z) || !rock.test(x, y - 1, z)) return;
+        if (!lv.air(x, y, z) && !rock.test(x, y, z)) return;
+        int closed = 0;
         int hole = 0;
         int[][] sides = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, 0, -1 }, { 0, 0, 1 }, { 0, -1, 0 } };
         for (int[] s : sides) {
-            if (valid(lv, x + s[0], y + s[1], z + s[2])) rock++;
+            if (rock.test(x + s[0], y + s[1], z + s[2])) closed++;
             if (lv.air(x + s[0], y + s[1], z + s[2])) hole++;
         }
-        if (rock == 4 && hole == 1) lv.set(x, y, z, fluid, 0);
+        if (closed == 4 && hole == 1 && lv.set(x, y, z, fluid, 0) && lv.exact()) lv.ground.flow(x, y, z);
     }
 
     static int lavaY(Random r, int minY) {

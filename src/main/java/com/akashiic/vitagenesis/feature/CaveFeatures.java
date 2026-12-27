@@ -5,6 +5,8 @@ import java.util.Random;
 import java.util.function.LongFunction;
 
 import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.util.ForgeDirection;
@@ -17,6 +19,9 @@ import com.akashiic.vitagenesis.api.Step;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.Noises;
 import com.akashiic.vitagenesis.noise.NormalNoise;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
+import com.akashiic.vitagenesis.overworld.OverworldGenerator;
+import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.structure.DeepStructures;
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
@@ -49,13 +54,14 @@ public final class CaveFeatures {
     private static final int SALT_SPORE_BLOSSOM = 22;
     private static final int SALT_SCULK_VEIN = 23;
     private static final int SALT_SCULK_PATCH = 24;
-    private static final int SALT_TRIAL_CHAMBERS = 25;
-    private static final int SALT_ANCIENT_CITY = 26;
+    static final int SALT_TRIAL_CHAMBERS = 25;
+    static final int SALT_ANCIENT_CITY = 26;
 
     private final long seed;
     private final CaveBiomes biomes;
     private final CaveBands bands;
     private final NormalNoise geodeNoise;
+    private UndergroundFeatures underground;
 
     public CaveFeatures(long seed) {
         this.seed = seed;
@@ -70,6 +76,30 @@ public final class CaveFeatures {
         BiomeGenBase biome = world.getWorldChunkManager()
             .getBiomeGenAt(x, z);
         return this.biomes.at(x, z, biome, CaveBiomes.Selection.configured());
+    }
+
+    /** The same at a height, which only matters over the ground of 26.4: its biomes are not those of a column. */
+    public int caveBiome(net.minecraft.world.World world, int x, int y, int z) {
+        OverworldGenerator generator = OverworldGeneration.generator(world);
+        OverworldBiome biome = generator == null ? null : generator.biome(x, y, z);
+        return biome == null ? this.caveBiome(world, x, z) : cave(biome);
+    }
+
+    static int cave(OverworldBiome biome) {
+        switch (biome) {
+            case LUSH_CAVES:
+                return CaveBiomes.LUSH;
+            case DRIPSTONE_CAVES:
+                return CaveBiomes.DRIPSTONE;
+            case ICE_CAVES:
+                return CaveBiomes.ICE;
+            case SULFUR_CAVES:
+                return CaveBiomes.SULFUR;
+            case DEEP_DARK:
+                return CaveBiomes.DEEP_DARK;
+            default:
+                return CaveBiomes.NORMAL;
+        }
     }
 
     /** Whether the climate of a column is that of the deep dark. */
@@ -108,11 +138,11 @@ public final class CaveFeatures {
         return CaveBiomes.describe() + (dripleaves() ? " dripleaves" : "") + (sporeBlossoms() ? " sporeBlossoms" : "");
     }
 
-    private static boolean dripleaves() {
+    static boolean dripleaves() {
         return FeatureConfig.lushCaves && CaveBlocks.lush && FeatureConfig.lushPlants && CaveBlocks.dripleaf;
     }
 
-    private static boolean sporeBlossoms() {
+    static boolean sporeBlossoms() {
         return FeatureConfig.lushCaves && CaveBlocks.lush
             && FeatureConfig.lushPlants
             && CaveBlocks.sporeBlossom != null;
@@ -172,7 +202,7 @@ public final class CaveFeatures {
         }
     }
 
-    private Random random(int cx, int cz, int feature) {
+    Random random(int cx, int cz, int feature) {
         long h = mix(this.seed ^ 0x5DEECE66DL * (feature + 1));
         h = mix(h ^ cx * 0x9E3779B97F4A7C15L);
         h = mix(h ^ cz * 0xC2B2AE3D27D4EB4FL);
@@ -180,7 +210,7 @@ public final class CaveFeatures {
     }
 
     /** The random of a feature of another mod: its salt is a hash of its id. */
-    private Random random(int cx, int cz, long salt) {
+    Random random(int cx, int cz, long salt) {
         long h = mix(this.seed ^ salt * 0x9E3779B97F4A7C15L ^ 0x7F4A7C159E3779B9L);
         h = mix(h ^ cx * 0x9E3779B97F4A7C15L);
         h = mix(h ^ cz * 0xC2B2AE3D27D4EB4FL);
@@ -198,29 +228,52 @@ public final class CaveFeatures {
 
             @Override
             public String caveBiome(int x, int z) {
-                int b = biomes.at(x, z);
-                switch (b) {
-                    case CaveBiomes.LUSH:
-                        return CAVE_LUSH;
-                    case CaveBiomes.DRIPSTONE:
-                        return CAVE_DRIPSTONE;
-                    case CaveBiomes.ICE:
-                        return CAVE_ICE;
-                    case CaveBiomes.SULFUR:
-                        return CAVE_SULFUR;
-                    case CaveBiomes.DEEP_DARK:
-                        return CAVE_DEEP_DARK;
-                    default:
-                        return CAVE_NORMAL;
-                }
+                return name(biomes.at(x, z));
             }
         };
+    }
+
+    /** The name of a cave biome for other mods. */
+    static String name(int cave) {
+        switch (cave) {
+            case CaveBiomes.LUSH:
+                return IDeepContext.CAVE_LUSH;
+            case CaveBiomes.DRIPSTONE:
+                return IDeepContext.CAVE_DRIPSTONE;
+            case CaveBiomes.ICE:
+                return IDeepContext.CAVE_ICE;
+            case CaveBiomes.SULFUR:
+                return IDeepContext.CAVE_SULFUR;
+            case CaveBiomes.DEEP_DARK:
+                return IDeepContext.CAVE_DEEP_DARK;
+            default:
+                return IDeepContext.CAVE_NORMAL;
+        }
     }
 
     private static long mix(long z) {
         z = (z ^ z >>> 30) * 0xBF58476D1CE4E5B9L;
         z = (z ^ z >>> 27) * 0x94D049BB133111EBL;
         return z ^ z >>> 31;
+    }
+
+    /**
+     * The features of a chunk with the ground of 26.4, up to the sky.
+     *
+     * @return false if the chunk has the old ground
+     */
+    public boolean decorateNew(IDeepRegion region) {
+        OverworldGenerator generator = OverworldGeneration.generator(region.world());
+        if (generator == null || generator.isOld(region.centerChunkX(), region.centerChunkZ())) return false;
+        // not before the server has all blocks
+        if (this.underground == null) this.underground = new UndergroundFeatures(this.seed);
+        this.underground.decorate(region, generator, this);
+        return true;
+    }
+
+    /** To be called when the chunks around are decorated too: the light of what {@link #decorateNew} did above 0. */
+    public static void light(WorldServer world, Chunk chunk, NBTTagCompound data) {
+        OverworldRegion.light(world, chunk, data);
     }
 
     /** Only the ores of the layer (and the features of other mods): the cave generator is switched off. */
@@ -259,7 +312,7 @@ public final class CaveFeatures {
                 int z = bz + r.nextInt(16);
                 int y = Placement.uniform(r, minY + 6, 30);
                 if (y + Geode.TOP_REACH <= lv.ceiling) {
-                    Geode.place(lv, r, x, y, z, this.geodeNoise);
+                    Geode.place(lv, r, x, y, z, this.geodeNoise::getValue);
                 }
             }
         }
@@ -305,7 +358,7 @@ public final class CaveFeatures {
         ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, region, context, external);
 
         // UNDERGROUND_ORES: the ores of the layer (1.18 list and modded), underwater magma, ore_clay
-        Ores.place(region, salt -> this.random(cx, cz, salt), biomes::ice);
+        Ores.place(region, salt -> this.random(cx, cz, salt), (x, y, z) -> biomes.ice(x, z));
         if (FeatureConfig.underwaterMagma && CaveBlocks.magma != null) {
             Random r = this.random(cx, cz, 3);
             int count = Placement.scaledCount(r, Placement.uniform(r, 44, 52), minY, top);

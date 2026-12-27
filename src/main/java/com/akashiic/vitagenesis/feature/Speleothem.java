@@ -7,6 +7,7 @@ import net.minecraft.init.Blocks;
 
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.noise.Mth;
+import com.akashiic.vitagenesis.noise.Sine;
 
 /**
  * The dripstone caves of 1.18: {@code LargeDripstoneFeature}, {@code DripstoneClusterFeature} and
@@ -48,13 +49,22 @@ final class Speleothem {
     }
 
     static Speleothem dripstone() {
+        return dripstone(19, false);
+    }
+
+    /** That of 26.4: the large ones are not as wide as in 1.18. */
+    static Speleothem newDripstone() {
+        return dripstone(16, true);
+    }
+
+    private static Speleothem dripstone(int maxRadius, boolean clampWind) {
         return new Speleothem(
             CaveBlocks.dripstoneBlock,
             CaveBlocks.pointedDripstone,
             CaveBlocks::isBaseStone,
             CaveBlocks.dripstoneBaseFrom,
-            19,
-            false);
+            maxRadius,
+            clampWind);
     }
 
     /** {@code #sulfur_spike_replaceable_blocks}: sulfur and cinnabar. */
@@ -143,8 +153,8 @@ final class Speleothem {
         if (emptyOrWaterOrLava(lv, x, y, z)) return false;
         float step = 6.0F / radius;
         for (float a = 0.0F; a < (float) Math.PI * 2.0F; a += step) {
-            int i = (int) (Mth.cos(a) * radius);
-            int j = (int) (Mth.sin(a) * radius);
+            int i = (int) (Sine.cos(a) * radius);
+            int j = (int) (Sine.sin(a) * radius);
             if (emptyOrWaterOrLava(lv, x + i, y, z + j)) return false;
         }
         return true;
@@ -286,8 +296,8 @@ final class Speleothem {
             this.originY = originY;
             float speed = Placement.uniform(r, 0.0F, 0.3F);
             float angle = Placement.uniform(r, 0.0F, (float) Math.PI);
-            this.vx = Mth.cos(angle) * speed;
-            this.vz = Mth.sin(angle) * speed;
+            this.vx = Sine.cos(angle) * speed;
+            this.vz = Sine.sin(angle) * speed;
             this.max = max;
             this.active = true;
         }
@@ -367,6 +377,100 @@ final class Speleothem {
                 this.grow(lv, x + i, col.ceiling - 1, z + j, -1, columnHeight(r, i, j, density, limit), false);
             }
         }
+    }
+
+    /** The settings of a {@code SpeleothemClusterFeature} of 26.4 that differ between the materials. */
+    enum Cluster {
+
+        DRIPSTONE(3, 6, 2, 8, 12, false),
+        SULFUR(1, 4, 2, 8, 12, false),
+        ICICLE(3, 5, 6, 6, 32, true);
+
+        final int minHeight;
+        final int maxHeight;
+        final int minRadius;
+        final int maxRadius;
+        final int search;
+        /** Only on ceilings, and not in water. */
+        final boolean hanging;
+
+        Cluster(int minHeight, int maxHeight, int minRadius, int maxRadius, int search, boolean hanging) {
+            this.minHeight = minHeight;
+            this.maxHeight = maxHeight;
+            this.minRadius = minRadius;
+            this.maxRadius = maxRadius;
+            this.search = search;
+            this.hanging = hanging;
+        }
+    }
+
+    /** The clusters of 26.4 draw for draw; {@link #dripstoneCluster} and the others are older. */
+    void cluster(Level lv, Random r, int x, int y, int z, Cluster kind) {
+        if (!emptyOrWater(lv, x, y, z)) return;
+        int height = Placement.uniform(r, kind.minHeight, kind.maxHeight);
+        float wetness = kind == Cluster.DRIPSTONE ? Placement.clampedNormal(r, 0.1F, 0.3F, 0.1F, 0.9F) : 0.0F;
+        float density = Placement.uniform(r, 0.3F, 0.7F);
+        boolean oneRadius = kind.minRadius == kind.maxRadius;
+        int rx = oneRadius ? kind.maxRadius : Placement.uniform(r, kind.minRadius, kind.maxRadius);
+        int rz = oneRadius ? kind.maxRadius : Placement.uniform(r, kind.minRadius, kind.maxRadius);
+        for (int i = -rx; i <= rx; i++) {
+            for (int j = -rz; j <= rz; j++) {
+                this.column(lv, r, x + i, y, z + j, i, j, wetness, columnChance(rx, rz, i, j), height, density, kind);
+            }
+        }
+    }
+
+    private void column(Level lv, Random r, int x, int y, int z, int dx, int dz, float wetness, double chance,
+        int height, float density, Cluster kind) {
+        Placement.Test open = kind.hanging ? lv::air : (a, b, c) -> emptyOrWater(lv, a, b, c);
+        Placement.Column col = Placement.Column
+            .scan(x, y, z, kind.search, open, (a, b, c) -> !emptyOrWater(lv, a, b, c));
+        if (col == null) return;
+        boolean hasCeiling = col.hasCeiling();
+        boolean hasFloor = col.hasFloor() && !kind.hanging;
+        if (!hasCeiling && !hasFloor) return;
+        int ceiling = col.ceiling;
+        int floor = col.floor;
+        if (r.nextFloat() < wetness && hasFloor && this.canPlacePool(lv, x, floor, z)) {
+            lv.set(x, floor, z, Blocks.water, 0);
+            floor--;
+        }
+        int down = 0;
+        if (r.nextDouble() < chance && hasCeiling && !lv.lava(x, ceiling, z)) {
+            this.replaceWithBlocks(lv, x, ceiling, z, Placement.uniform(r, 2, kind.hanging ? 3 : 4), 1);
+            int limit = height;
+            if (kind.hanging) limit = col.hasFloor() ? Math.min(height, col.height()) : height;
+            else if (hasFloor) limit = Math.min(height, ceiling - floor);
+            down = columnHeight(r, dx, dz, density, limit);
+        }
+        int up = 0;
+        if (r.nextDouble() < chance && hasFloor && !lv.lava(x, floor, z)) {
+            this.replaceWithBlocks(lv, x, floor, z, Placement.uniform(r, 2, 4), -1);
+            up = hasCeiling ? Math.max(0, down + Placement.uniform(r, -1, 1))
+                : columnHeight(r, dx, dz, density, height);
+        }
+        if (hasCeiling && hasFloor && ceiling - down <= floor + up) {
+            int lowest = Math.max(ceiling - down, floor + 1);
+            int highest = Math.min(floor + up, ceiling - 1);
+            int meet = Placement.uniform(r, lowest, highest + 1);
+            down = ceiling - meet;
+            up = meet - 1 - floor;
+        }
+        if (hasCeiling) down = free(open, x, ceiling - 1, z, -1, down);
+        if (hasFloor) up = free(open, x, floor + 1, z, 1, up);
+        boolean merge = r.nextBoolean() && down > 0
+            && up > 0
+            && hasCeiling
+            && hasFloor
+            && down + up == ceiling - floor - 1;
+        if (hasCeiling) this.grow(lv, x, ceiling - 1, z, -1, down, merge);
+        if (hasFloor) this.grow(lv, x, floor + 1, z, 1, up, merge);
+    }
+
+    private static int free(Placement.Test open, int x, int y, int z, int dy, int height) {
+        int free = 0;
+        while (free < height && open.test(x, y + free * dy, z)) free++;
+        return free;
     }
 
     private static double columnChance(int rx, int rz, int x, int z) {

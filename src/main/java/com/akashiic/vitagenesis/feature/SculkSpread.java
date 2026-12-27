@@ -28,6 +28,11 @@ final class SculkSpread {
 
         int kind(int x, int y, int z);
 
+        /** Sculk veins keep off sculk and go round no edge that a block fills. Glow lichen does not care. */
+        default boolean isSculk() {
+            return true;
+        }
+
         /** Whether the side of the block that points to the direction is a whole face. */
         boolean sturdy(int x, int y, int z, int direction);
 
@@ -60,7 +65,7 @@ final class SculkSpread {
 
     static {
         int n = 0;
-        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+        for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
             int distance = Math.abs(x) + Math.abs(y) + Math.abs(z);
             if (distance == 1 || distance == 2) NEIGHBOURS[n++] = new int[] { x, y, z };
         }
@@ -111,6 +116,11 @@ final class SculkSpread {
         for (int to : s.shuffled()) if (to >> 1 != face >> 1 && s.spread(x, y, z, face, to, false)) return;
     }
 
+    /** @return whether a vein could spread from one of its faces towards a direction */
+    static boolean spreadTo(Grid grid, Random random, int x, int y, int z, int face, int to) {
+        return new SculkSpread(grid, random, x, y, z).spread(x, y, z, face, to, false);
+    }
+
     private void run() {
         List<Cursor> cursors = new ArrayList<>();
         for (int i = 0; i < CHARGES; i++) {
@@ -133,13 +143,15 @@ final class SculkSpread {
         }
         int kind = this.grid.kind(c.x, c.y, c.z);
         if (this.spreadVein(c, kind) && kind != Grid.SCULK) kind = this.grid.kind(c.x, c.y, c.z);
+        // the game goes on with these faces, whatever the charge grows here
+        int faces = kind == Grid.VEIN ? this.grid.faces(c.x, c.y, c.z) : 0;
         c.charge = this.use(c, kind);
         if (c.charge <= 0) {
-            this.discharged(kind, c.x, c.y, c.z);
+            this.discharged(kind, c.x, c.y, c.z, faces);
             return;
         }
         int[] to = this.movement(c);
-        this.discharged(kind, c.x, c.y, c.z);
+        this.discharged(kind, c.x, c.y, c.z, faces);
         if (to == null) {
             c.charge = 0;
             return;
@@ -186,9 +198,9 @@ final class SculkSpread {
         }
         if (this.random.nextInt(ADDITIONAL_DECAY) != 0) return c.charge;
         if (close) return c.charge - 1;
-        double outer = distance - NO_GROWTH_RADIUS;
-        double factor = Math.min(1.0D, outer * outer / square(24 - NO_GROWTH_RADIUS));
-        return c.charge - Math.max(1, (int) (c.charge * factor * 0.5D));
+        float outer = (float) distance - NO_GROWTH_RADIUS;
+        float factor = Math.min(1.0F, outer * outer / ((24 - NO_GROWTH_RADIUS) * (24 - NO_GROWTH_RADIUS)));
+        return c.charge - Math.max(1, (int) (c.charge * factor * 0.5F));
     }
 
     private static double square(double d) {
@@ -223,21 +235,23 @@ final class SculkSpread {
                 int vx = sx + Geode.DX[side];
                 int vy = sy + Geode.DY[side];
                 int vz = sz + Geode.DZ[side];
-                this.discharged(this.grid.kind(vx, vy, vz), vx, vy, vz);
+                if (this.grid.kind(vx, vy, vz) == Grid.VEIN)
+                    this.discharged(Grid.VEIN, vx, vy, vz, this.grid.faces(vx, vy, vz));
             }
             return true;
         }
         return false;
     }
 
-    /** A vein lets go of the blocks that are sculk now. */
-    private void discharged(int kind, int x, int y, int z) {
-        if (kind != Grid.VEIN || this.grid.kind(x, y, z) != Grid.VEIN) return;
-        int faces = this.grid.faces(x, y, z);
+    /** A vein with these faces lets go of the blocks that are sculk now. */
+    private void discharged(int kind, int x, int y, int z, int faces) {
+        if (kind != Grid.VEIN) return;
         int left = faces;
         for (int d = 0; d < 6; d++)
             if (this.grid.kind(x + Geode.DX[d], y + Geode.DY[d], z + Geode.DZ[d]) == Grid.SCULK) left &= ~(1 << d);
-        if (left != faces) this.grid.vein(x, y, z, left);
+        int there = this.grid.kind(x, y, z);
+        if (there == Grid.VEIN ? left != this.grid.faces(x, y, z) : left != 0 && there == Grid.AIR)
+            this.grid.vein(x, y, z, left);
     }
 
     /** {@code MultifaceSpreader.spreadAll}. */
@@ -271,8 +285,8 @@ final class SculkSpread {
         int faces = existing == Grid.VEIN ? this.grid.faces(x, y, z) : 0;
         if ((faces & 1 << face) != 0 || !this.canAttach(x, y, z, face)) return false;
         int against = this.grid.kind(x + Geode.DX[face], y + Geode.DY[face], z + Geode.DZ[face]);
-        if (against == Grid.SCULK || against == Grid.CATALYST) return false;
-        if (Math.abs(x - sx) + Math.abs(y - sy) + Math.abs(z - sz) == 2) {
+        if (this.grid.isSculk() && (against == Grid.SCULK || against == Grid.CATALYST)) return false;
+        if (this.grid.isSculk() && Math.abs(x - sx) + Math.abs(y - sy) + Math.abs(z - sz) == 2) {
             int back = face ^ 1;
             if (this.grid.sturdy(sx + Geode.DX[back], sy + Geode.DY[back], sz + Geode.DZ[back], face)) return false;
         }
@@ -287,12 +301,14 @@ final class SculkSpread {
     /** The next block of a charge: sculk or a vein, best one with something behind it to turn into sculk. */
     private int[] movement(Cursor c) {
         int[] best = null;
-        int[] order = new int[NEIGHBOURS.length];
-        for (int i = 0; i < order.length; i++) order[i] = i;
-        for (int i = order.length - 1; i >= 0; i--) {
+        int[][] order = NEIGHBOURS.clone();
+        for (int i = order.length - 1; i > 0; i--) {
             int j = this.random.nextInt(i + 1);
-            int[] offset = NEIGHBOURS[order[j]];
-            order[j] = order[i];
+            int[] t = order[i];
+            order[i] = order[j];
+            order[j] = t;
+        }
+        for (int[] offset : order) {
             int x = c.x + offset[0];
             int y = c.y + offset[1];
             int z = c.z + offset[2];

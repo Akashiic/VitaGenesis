@@ -95,13 +95,14 @@ final class OverworldReference {
 
     /** The biomes, and whole chunks as {@code NoiseBasedChunkGenerator} leaves them, without structures and features. */
     private void terrain(int x, int z) throws IOException {
-        NoiseBiomeResolver biomes = this.biomes();
+        NoiseBiomeResolver biomes = biomes(this.source(), this.state.createClimateSampler(SamplerContext.EMPTY_UNCACHED));
         this.reference.each(FILE, "biome", this.seed, new DensityVolume(96, 24, 96, x >> 2, -16, z >> 2, 5, 3, 5),
             (cx, cy, cz) -> index(biomes.getNoiseBiome(cx, cy, cz)));
         // the noises of a cell are the same for all of its blocks
         Map<BlockPos, Holder<Biome>> cells = new HashMap<>();
-        NoiseBiomeResolver cached = (cx, cy, cz) -> cells
-            .computeIfAbsent(new BlockPos(cx, cy, cz), cell -> biomes.getNoiseBiome(cx, cy, cz));
+        NoiseBiomeResolver cached = (cx, cy, cz) -> cells.computeIfAbsent(
+            new BlockPos(cx, Math.clamp(cy, -16, 79), cz), // as ChunkAccess does
+            cell -> biomes.getNoiseBiome(cell.getX(), cell.getY(), cell.getZ()));
         BiomeManager zoomed = new BiomeManager(cached, BiomeManager.obfuscateSeed(this.seed));
         for (int i = 0; i < TERRAIN_CHUNKS; i++) {
             ChunkPos pos = new ChunkPos((x >> 4) + i % 8 * 37, (z >> 4) + i / 8 * 37);
@@ -142,9 +143,7 @@ final class OverworldReference {
      * The game keeps the biome it found last where two are equally near, so there the result depends on what was asked
      * before. Here it is the first of them in {@link #BIOMES}: the surface before the caves.
      */
-    private NoiseBiomeResolver biomes() {
-        MultiNoiseBiomeSource source = this.source();
-        Climate.Sampler climate = this.state.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
+    static NoiseBiomeResolver biomes(MultiNoiseBiomeSource source, Climate.Sampler climate) {
         return (x, y, z) -> {
             Climate.TargetPoint at = climate.sample(x, y, z);
             Holder<Biome> biome = source.getNoiseBiome(at);

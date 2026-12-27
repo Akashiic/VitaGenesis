@@ -42,6 +42,20 @@ public final class FloatNoise {
         }
     }
 
+    /** The noise that geodes make for themselves: one octave, from the random of old versions. */
+    public static FloatNoise geode(long seed) {
+        return new FloatNoise(new LegacyRandom(seed), "octave_-4", 0.0625D, 5.0F / 6.0F);
+    }
+
+    private FloatNoise(LegacyRandom random, String name, double frequency, float amplitude) {
+        LegacyRandom.Positional first = random.forkPositional();
+        LegacyRandom.Positional second = random.forkPositional();
+        this.noises = new FloatPerlin[] { new FloatPerlin(first.fromHashOf(name)),
+            new FloatPerlin(second.fromHashOf(name)) };
+        this.frequencies = new double[] { frequency, frequency * SECOND_FREQUENCY };
+        this.amplitudes = new float[] { amplitude, amplitude };
+    }
+
     public float get(double x, double y, double z) {
         float total = 0.0F;
         for (int i = 0; i < this.noises.length; i++) {

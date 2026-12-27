@@ -90,7 +90,7 @@ public final class SculkPatches {
         if (!SculkSpread.patch(new Area(lv), r, x, y, z)) return false;
         if (r.nextFloat() < CATALYST_CHANCE && lv.sturdy(x, y - 1, z, ForgeDirection.UP)) {
             if (lv.block(x, y, z) == CaveBlocks.sculkVein) lv.clear(x, y, z);
-            if (lv.air(x, y, z)) lv.set(x, y, z, CaveBlocks.sculkCatalyst, 0);
+            lv.set(x, y, z, CaveBlocks.sculkCatalyst, 0);
         }
         return true;
     }
@@ -116,6 +116,10 @@ public final class SculkPatches {
 
     /** One try of the {@code sculk_vein} feature: a vein on a wall of rock near the origin. */
     static void vein(Level lv, Random r, int x, int y, int z) {
+        if (lv.exact()) {
+            FaceGrowth.sculk(lv, r, x, y, z, new Area(lv));
+            return;
+        }
         if (!lv.air(x, y, z)) return;
         int[] order = { 0, 1, 2, 3, 4, 5 };
         shuffle(order, r);
