@@ -468,7 +468,7 @@ gerador do mundo faz e que são descartados.
 | fortaleza | `Fortresses` |
 | portal em ruínas | `NetherPortal`, `RecordedLevel` |
 | fóssil | `SmallStructures`, `NetherBeard` |
-| conquistas de entrar no bastião e de abrir um baú dele (`AdvancementAPI` do Chrono) | `BastionVisits` |
+| conquistas de entrar no bastião e de abrir um baú dele (`AdvancementAPI` do Chrono) | `StructureVisits` |
 
 | escolha | motivo |
 |---|---|
@@ -705,6 +705,7 @@ A cidade, as pontes, as torres e o navio nascem onde e como a 26.4.1 os faz com 
 | `EndCity` | a planta (`EndCityPieces`): torre, pontes, torre larga e no máximo um navio |
 | `EndCityPiece` | um molde do jogo e os seus marcadores: baú com `end_city_treasure`, shulker e a moldura com a elytra |
 | `EndTerrain`, `EndStructures` | o que o gerador do End responde: bioma e altura de uma coluna, sem criar chunk |
+| `StructureVisits` | a conquista de entrar numa cidade: uma vez por segundo, se o jogador está na caixa de uma peça, chama `AdvancementAPI.award(jogador, "find_end_city")` do Chrono |
 | `ChaosIslands` | as ilhas do Draconic Evolution, onde nenhuma cidade nasce |
 
 - **Terreno.** O gerador do End entrega o seu `EndTerrain` por `EndStructures.terrain`, uma vez, antes do primeiro chunk. Sem ele

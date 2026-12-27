@@ -48,7 +48,7 @@ public final class WorldEvents {
         WorldEvents events = new WorldEvents(features);
         MinecraftForge.EVENT_BUS.register(events);
         MinecraftForge.TERRAIN_GEN_BUS.register(events);
-        BastionVisits visits = BastionVisits.create();
+        StructureVisits visits = StructureVisits.create();
         if (visits == null) return;
         MinecraftForge.EVENT_BUS.register(visits);
         FMLCommonHandler.instance()
