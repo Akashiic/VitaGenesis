@@ -15,6 +15,7 @@ import net.minecraft.block.Block;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.EnumSkyBlock;
+import net.minecraft.world.ChunkPosition;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
@@ -169,7 +170,11 @@ final class NetherTest {
     /** A chunk of before this generator is one without its mark. */
     private void older(WorldServer world, NetherGenerator generator) {
         int x = 7000;
-        int z = 7000;
+        while (this.older(world, generator, x, 7000)) x += 100;
+    }
+
+    /** @return whether there is a fortress, which says nothing about the features */
+    private boolean older(WorldServer world, NetherGenerator generator, int x, int z) {
         for (int cx = x - 1; cx <= x + 1; cx++) {
             for (int cz = z - 1; cz <= z + 1; cz++) {
                 if (cx == x + 1 && cz == z + 1) {
@@ -185,11 +190,15 @@ final class NetherTest {
                 world.theChunkProviderServer.loadChunk(cx, cz);
             }
         }
+        for (int i = 0; i < 9; i++) {
+            if (this.hasFortress(world, generator.genNetherBridge, x - 1 + i / 3, z - 1 + i % 3)) return true;
+        }
         int old = this.changes(world, generator, x, z - 1);
         int others = this.changes(world, generator, x, z + 1) + this.changes(world, generator, x - 1, z)
             + this.changes(world, generator, x + 1, z);
         this.report
             .check(old == 0 && others > 0, "blocks changed in an old chunk: " + old + ", in those around: " + others);
+        return false;
     }
 
     /** How many blocks of a chunk are not those of the terrain. */
@@ -255,8 +264,13 @@ final class NetherTest {
                 // asked below, a chunk without biomes would get them: look at what it has first
                 byte[] raw = NetherGeneration.biome(biome).biomeID < 255 ? biomes(chunk) : null;
                 if (raw != null) for (byte id : raw) if (id == -1) unstored++;
+                // the features of the chunks around write here, and what they do depends on the blocks around them
                 boolean plain = true;
-                for (int i = 0; i < 9; i++) plain &= !fortress[(cx - 1 + i / 3) * SIZE + cz - 1 + i % 3];
+                for (int x = Math.max(cx - 2, 0); x <= Math.min(cx + 2, SIZE - 1); x++) {
+                    for (int z = Math.max(cz - 2, 0); z <= Math.min(cz + 2, SIZE - 1); z++) {
+                        plain &= !fortress[x * SIZE + z];
+                    }
+                }
                 if (plain) compared++;
                 int here = 0;
                 for (int x = 0; x < 16; x++) {
@@ -404,6 +418,8 @@ final class NetherTest {
 
     /** Spawning and other mods ask for the fortress at a place, which fails if the generator did not prepare it. */
     private void fortresses(WorldServer world, NetherGenerator generator) {
+        ChunkPosition nearest = generator.genNetherBridge.func_151545_a(world, 0, 64, 0);
+        SelfTest.load(world, new int[] { nearest.chunkPosX >> 4, nearest.chunkPosZ >> 4 }, 2);
         int inside = 0;
         int wrong = 0;
         for (Object loaded : world.theChunkProviderServer.loadedChunks) {

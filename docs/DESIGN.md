@@ -597,6 +597,25 @@ estruturas, sem a decoração:
 | 200 mobs, por tick | 4,4 | 4,5 | 5,4 (192 mobs) |
 | tick com 10 jogadores voando | 125 (681) | 167 (1 532) | 115 (254) |
 
+**Versão final do Nether** (2026-12-27, com decoração e estruturas; mesma máquina e método, 1 semente). Os números só
+valem entre si, dentro de cada par:
+
+| média (p99), ms | 1.7.10 | novo | TEOF 7.9 | TEOF com o novo |
+|---|---|---|---|---|
+| terreno, por chunk | 2,01 (2,74) | 1,34 (3,03) | 2,88 (5,59) | 1,67 (3,13) |
+| população, por chunk | 1,38 (26,3) | 1,49 (4,66) | 12,19 (117) | 1,85 (5,25) |
+| geradores dos outros mods | – | – | 7,17 (43,1) | 7,62 (58,3) |
+| espera por chunk pedido | 3,47 | 2,73 | 18,05 | 9,89 |
+| cascatas por 100 chunks | 10 | 0 | 23 | 10 (dos outros mods) |
+| 200 mobs, Nether, por tick | 4,4 | 6,4 | 8,3 | 10,6 |
+| tick com 10 jogadores voando | 114 (601) | 70 (306) | 283 (3 845) | 147 (1 722) |
+
+O TEOF 7.9 tem o Netherlicious 3.2.8; "com o novo" está sem ele. As metas de terreno e população (≤ 4 ms, p99 ≤ 15 ms,
+nenhum chunk carregado pelas nossas escritas) se cumprem. A de 200 mobs em 3 ms não, nem na 1.7.10 (4,4): o Nether
+vazio já custa 1,2 ms e um mob simples ~16 µs, então 3 ms deixariam 9 µs por mob. Na mistura da 26.4, 108 dos 200 são
+piglins e hoglins; as tarefas de IA deles são ~17% do tempo dos mobs, e o resto é movimento, colisão e física da
+1.7.10. Repetições da mesma medição deram de 5,3 a 6,4 ms.
+
 Os números só valem entre si: quem medir outra versão roda a linha de base de novo na mesma máquina.
 
 ## 11. Riscos abertos (beta)
