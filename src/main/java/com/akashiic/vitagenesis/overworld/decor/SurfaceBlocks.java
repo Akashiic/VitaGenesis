@@ -116,4 +116,9 @@ public final class SurfaceBlocks {
         if (block.getMaterial() == Material.air) return State.AIR;
         return block.isOpaqueCube() ? CUBE : OPEN;
     }
+
+    static boolean isForeign(Block block, int meta) {
+        State state = state(block, meta);
+        return state == CUBE || state == OPEN;
+    }
 }

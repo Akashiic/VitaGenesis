@@ -25,6 +25,8 @@ class StateListTest {
         for (State state : all) {
             if (kinds.add(state.kind)) assertSame(state.kind.state(), state);
             if (state.has(Traits.PROTECTED)) continue;
+            // no block of 1.7.10 or Et Futurum; no feature of the surface places them
+            if (state.kind.name.endsWith("azalea_leaves")) continue;
             Legacy legacy = BLOCKS.get(state.toString());
             assertNotNull(legacy, state.toString());
             assertTrue(legacy.meta >= 0 && legacy.meta < 16, state + " " + legacy);

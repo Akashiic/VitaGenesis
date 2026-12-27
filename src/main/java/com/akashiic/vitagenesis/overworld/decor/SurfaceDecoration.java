@@ -4,6 +4,9 @@ import java.util.LinkedHashSet;
 import java.util.Random;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockMushroom;
+import net.minecraft.block.material.Material;
+import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
@@ -19,6 +22,7 @@ import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
+import com.akashiic.vitagenesis.overworld.feature.State;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceArea;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceFeatures;
 import com.akashiic.vitagenesis.surface.OceanLife;
@@ -44,6 +48,8 @@ public final class SurfaceDecoration {
     /** In the data of a chunk that waits, next to its {@link TerrainHeights}. */
     private static final String DENIED = "X";
     private static final String UNDERGROUND_DONE = "U";
+
+    private static final State WATER = State.of("water");
 
     private final WorldServer world;
     private final SurfaceArea area;
@@ -151,6 +157,11 @@ public final class SurfaceDecoration {
             this.area.reset(chunkX, chunkZ, this.chunks, new Random(this.random.nextLong()));
             SurfaceFeatures.place(this.area, seed, chunkX, chunkZ, this.chunks.presentBiomes(), denied);
             this.area.changes(this.chunks::set);
+            this.area.changes((x, y, z, state) -> {
+                this.dropIfLoose(x, y, z);
+                this.dropIfLoose(x, y + 1, z);
+                this.dropIfLoose(x, y - 1, z);
+            });
             this.light.light(chunkX, chunkZ);
             for (int[] at : this.chunks.withTiles) this.fillTile(at[0], at[1], at[2]);
             for (int[] at : this.chunks.inWater) OceanLife.fillWater(this.world, at[0], at[1], at[2]);
@@ -170,6 +181,24 @@ public final class SurfaceDecoration {
                 this.random);
         }
         GenStats.add(GenStats.OVERWORLD_DECORATION, System.nanoTime() - start);
+    }
+
+    /**
+     * Takes away a plant that the first tick of 1.7.10 would drop as an item: some may grow here only in 26.4, and some
+     * lost what they stood on to a feature of the next chunk. The light is not there yet for mushrooms, but those stay
+     * until something next to them changes, as in 26.4.
+     */
+    private void dropIfLoose(int x, int y, int z) {
+        if (!LoadedArea.isInWorld(y) || !this.chunks.isLoadedAround(x, z)) return;
+        Block block = this.chunks.blockAt(x, y, z);
+        if (block == Blocks.air || block.isOpaqueCube()
+            || block instanceof BlockMushroom
+            || block.getMaterial() == Material.leaves
+            || !this.chunks.isKnown(x, y, z)
+            || block.canBlockStay(this.world, x, y, z)) return;
+        this.chunks.set(x, y, z, block.getMaterial() == Material.water ? WATER : State.AIR);
+        this.dropIfLoose(x, y + 1, z);
+        this.dropIfLoose(x, y - 1, z);
     }
 
     /** Bees for a nest, and what tells a creaking heart that it grew here. */

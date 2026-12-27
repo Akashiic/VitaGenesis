@@ -8,6 +8,7 @@ import java.util.regex.Pattern;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
+import net.minecraft.block.BlockMushroom;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
@@ -94,7 +95,8 @@ final class PlantsTest {
                 this.light[2],
                 this.light[3],
                 this.light[4]));
-        this.report.check(this.light[0] == 0 && this.light[2] == 0, "no light without a source");
+        // the game itself leaves some behind, where it changes a block next to the trees later
+        this.report.check(this.light[0] <= this.light[4] / 100000 && this.light[2] == 0, "no light without a source");
         this.report.line(GenStats.report());
     }
 
@@ -143,6 +145,7 @@ final class PlantsTest {
                     this.all.merge(name, 1, Integer::sum);
                     Material material = block.getMaterial();
                     if (!block.isOpaqueCube() && material != Material.leaves
+                        && !(block instanceof BlockMushroom)
                         && !block.canBlockStay(this.world, worldX, y, worldZ)) {
                         Block below = this.world.getBlock(worldX, y - 1, worldZ);
                         this.falling
@@ -160,6 +163,7 @@ final class PlantsTest {
     }
 
     private void light(int x, int y, int z, Block block) {
+        if (block.isOpaqueCube()) return;
         this.light[4]++;
         int opacity = Math.max(1, block.getLightOpacity());
         int sky = 0;

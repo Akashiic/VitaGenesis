@@ -149,6 +149,20 @@ final class LoadedArea implements SurfaceArea.Source {
         return this.biomes[(x - (this.minChunkX + 1 << 4)) * 48 + z - (this.minChunkZ + 1 << 4)];
     }
 
+    /** Whether the blocks next to a column can be asked for without loading a chunk. */
+    boolean isLoadedAround(int x, int z) {
+        return this.chunk(x - 1, z) != null && this.chunk(x + 1, z) != null
+            && this.chunk(x, z - 1) != null
+            && this.chunk(x, z + 1) != null;
+    }
+
+    /** Whether a feature may have placed what is there. */
+    boolean isKnown(int x, int y, int z) {
+        ExtendedBlockStorage section = this.section(x, y, z);
+        return section != null && !SurfaceBlocks
+            .isForeign(this.blockAt(x, y, z), section.getExtBlockMetadata(x & 15, y & 15, z & 15));
+    }
+
     /** Leaves the place as it is in a chunk with old terrain, and without a block for the state. */
     void set(int x, int y, int z, State state) {
         int i = this.index(x, z);
