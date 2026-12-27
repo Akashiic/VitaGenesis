@@ -40,8 +40,11 @@ import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceDecoration;
 import com.akashiic.vitagenesis.overworld.decor.TerrainHeights;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceFeatures.Group;
+import com.akashiic.vitagenesis.overworld.terrain.BaseHeights;
+import com.akashiic.vitagenesis.overworld.terrain.ColumnCache;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
+import com.akashiic.vitagenesis.structure.OverworldGround;
 
 import cpw.mods.fml.common.eventhandler.Event;
 import cpw.mods.fml.relauncher.ReflectionHelper;
@@ -68,6 +71,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     private final OverworldChunkManager manager;
     private final OldTerrain oldTerrain;
     private final OverworldTerrainGenerator terrain;
+    final OverworldGround ground;
     /** The numbers that the surface of a biome of 1.7.10 gets. */
     private final NoiseGeneratorPerlin stoneNoise;
     private final Random random = new Random();
@@ -100,6 +104,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         this.manager = manager;
         this.oldTerrain = OldTerrain.of(world);
         this.terrain = new OverworldTerrainGenerator(world.getSeed(), manager.noises, manager.biomes, this.minY);
+        this.ground = new BeforeTerrain();
         this.stoneNoise = new NoiseGeneratorPerlin(new Random(world.getSeed()), 4);
         this.decoration = new SurfaceDecoration(world, this.oldTerrain);
         // other mods may have replaced them
@@ -408,6 +413,41 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     /** A block of a chunk as one number. */
     static int position(int x, int y, int z) {
         return y << 8 | x << 4 | z;
+    }
+
+    /** What the ground will be; nothing is generated for it. */
+    private final class BeforeTerrain implements OverworldGround {
+
+        private final ColumnCache columns = new ColumnCache(OverworldGenerator.this.manager.noises);
+        private final BaseHeights heights = new BaseHeights(
+            OverworldGenerator.this.manager.noises,
+            OverworldGenerator.this.minY,
+            OverworldGenerator.this.oldTerrain::blender);
+
+        @Override
+        public OverworldBiome biome(int x, int y, int z, OverworldBiome last) {
+            return OverworldGenerator.this.manager.biomes.cell(this.columns, x >> 2, y >> 2, z >> 2, last);
+        }
+
+        @Override
+        public BiomeGenBase other(int x, int z, OverworldBiome biome) {
+            return OverworldGenerator.this.manager.other(x, z, biome);
+        }
+
+        @Override
+        public int surface(int x, int z) {
+            return this.heights.surface(x, z);
+        }
+
+        @Override
+        public int floor(int x, int z) {
+            return this.heights.floor(x, z);
+        }
+
+        @Override
+        public boolean isOld(int chunkX, int chunkZ) {
+            return OverworldGenerator.this.oldTerrain.isOld(chunkX, chunkZ);
+        }
     }
 
     private static final class Ground {

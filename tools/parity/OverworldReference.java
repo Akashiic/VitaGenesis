@@ -181,6 +181,10 @@ final class OverworldReference {
         return index;
     }
 
+    static int block(BlockState state) {
+        return TerrainBlocks.index(state);
+    }
+
     /** The constants of {@code OverworldChunk}. Loaded after the bootstrap. */
     private static final class TerrainBlocks {
 

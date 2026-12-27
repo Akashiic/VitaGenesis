@@ -361,6 +361,28 @@ final class BiomeTable {
             }
             return biome;
         }
+
+        /**
+         * The search of 26.4 starts with what it found last, and keeps it if nothing is nearer.
+         *
+         * @param last a biome, or -1
+         */
+        byte at(int depth, byte last) {
+            byte biome = this.at(depth);
+            return last >= 0 && last != biome && this.far(last, depth) == this.far(biome, depth) ? last : biome;
+        }
+
+        private long far(byte biome, int depth) {
+            for (int i = 0; i < CAVES; i++) {
+                Cave cave = BiomeTable.CAVES[i];
+                if (cave.biome == biome)
+                    return this.caveDistances[i] + BiomeTable.distance(cave.depthFrom, cave.depthTo, depth);
+            }
+            if (biome != this.surface) return Long.MAX_VALUE;
+            return this.surfaceDistance + Math.min(
+                BiomeTable.distance(SURFACE_DEPTH, SURFACE_DEPTH, depth),
+                BiomeTable.distance(BOTTOM_DEPTH, BOTTOM_DEPTH, depth));
+        }
     }
 
     /** The climates of a biome of the caves; without limits of its own, a noise can be anything from -1 to 1. */

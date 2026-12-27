@@ -21,6 +21,7 @@ import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
+import com.akashiic.vitagenesis.structure.OverworldGround;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -40,6 +41,9 @@ public final class OverworldGeneration {
 
     /** In the data of a chunk: its fluids that have to move once everything around is there. */
     private static final String FLOWING = "W";
+
+    /** The world whose generator is being made: it asks for those of the structures before it is there. */
+    private static World building;
 
     private final Shapers shapers;
 
@@ -105,10 +109,15 @@ public final class OverworldGeneration {
                 WorldBiomes.resolve();
                 OverworldChunkManager manager = new OverworldChunkManager(world.getSeed());
                 world.provider.worldChunkMgr = manager;
-                world.theChunkProviderServer.currentChunkProvider = new OverworldGenerator(
-                    world,
-                    manager,
-                    this.shapers);
+                building = world;
+                try {
+                    world.theChunkProviderServer.currentChunkProvider = new OverworldGenerator(
+                        world,
+                        manager,
+                        this.shapers);
+                } finally {
+                    building = null;
+                }
                 announce(world);
                 VitaGenesis.LOG.info("New chunks of the overworld have the ground and the biomes of 26.4");
             }
@@ -131,9 +140,20 @@ public final class OverworldGeneration {
         VitaGenesis.LOG.warn("The overworld stays as it was, although overworld.enabled is on: {}", reason);
     }
 
+    /** The world that is getting the ground of 26.4 just now, or null: for the events of its generator. */
+    public static World building() {
+        return building;
+    }
+
     /** Whether new chunks of a world come from {@link OverworldGenerator}. */
     public static boolean isActive(World world) {
         return generator(world) != null;
+    }
+
+    /** The ground that new chunks of a world will have, or null if it is not that of 26.4. */
+    public static OverworldGround ground(World world) {
+        OverworldGenerator generator = generator(world);
+        return generator == null ? null : generator.ground;
     }
 
     /** The generator of a world, or null if its new chunks are not of 26.4. */

@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -28,10 +29,13 @@ import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.overworld.OverworldBlocks;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.OverworldGenerator;
 import com.akashiic.vitagenesis.overworld.WorldBiomes;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
+import com.akashiic.vitagenesis.structure.OverworldGround;
+import com.akashiic.vitagenesis.structure.Structures;
 
 /**
  * The surface of 26.4 in the game: its chunks have the ground that the unit tests compare with 26.4.1 and one deep
@@ -161,6 +165,8 @@ final class OverworldTest {
                         all[half]++;
                         if (expected.isLiquid() ? block.getMaterial() == expected : block.isOpaqueCube()) {
                             same[half]++;
+                        } else if (Structures.at(this.world, null, cx << 4 | x, y, cz << 4 | z) != null) {
+                            all[half]--; // the rooms of a structure
                         } else {
                             blocks.merge(
                                 (y < 0 ? "deep " : "")
@@ -191,8 +197,7 @@ final class OverworldTest {
                 100.0D * same[1] / all[1],
                 100.0D * same[0] / all[0]));
         this.report.check(
-            // trial chambers alone are 6% of an area with the floor at -64
-            same[1] > all[1] * 0.95D && same[0] > all[0] * 0.9D,
+            same[1] > all[1] * 0.95D && same[0] > all[0] * 0.95D,
             "the ground is that of the generator, but for structures");
         this.report.check(bedrock == 0, "bedrock above the floor: " + bedrock);
         // the manager only knows about how high the ground of a chunk will be
@@ -236,10 +241,25 @@ final class OverworldTest {
                                 (y < 0 ? below : above).merge(name, 1, Integer::sum);
                             if (block == Blocks.diamond_ore) diamondsAt = Math.max(diamondsAt, y);
                             if (block.getLightValue() == 0 || block.getMaterial() == Material.lava) continue;
+                            // the game plants them while chunks nearby are missing, and then leaves out their light
+                            if (block == Blocks.brown_mushroom) continue;
                             lamps++;
                             int light = this.world.getSavedLightValue(EnumSkyBlock.Block, cx << 4 | x, y, cz << 4 | z);
                             int value = block.getLightValue(this.world, cx << 4 | x, y, cz << 4 | z);
-                            if (light < value) dark[y < 0 ? 0 : 1]++;
+                            if (light < value) {
+                                dark[y < 0 ? 0 : 1]++;
+                                if (dark[0] + dark[1] <= 10) this.report.line(
+                                    name + " without its light at "
+                                        + (cx << 4 | x)
+                                        + " "
+                                        + y
+                                        + " "
+                                        + (cz << 4 | z)
+                                        + ": "
+                                        + light
+                                        + " of "
+                                        + value);
+                            }
                         }
                     }
                 }
@@ -337,6 +357,12 @@ final class OverworldTest {
         List<String> after = this.inner();
         after.removeAll(before);
         this.report.check(after.isEmpty(), "old chunks that changed: " + after);
+        // with this seed one would start in the first chunk, and go on in the new ones
+        int[] mineshaft = Structures.locateOld(this.world, "mineshaft", 0, 0);
+        OverworldGround ground = OverworldGeneration.ground(this.world);
+        this.report.check(
+            mineshaft != null && !ground.isOld(mineshaft[0] >> 4, mineshaft[2] >> 4),
+            "no mineshaft of the new ground in old chunks, the nearest is at " + Arrays.toString(mineshaft));
         this.steps("the edge of the old square", -OLD_RADIUS, OLD_RADIUS);
         this.steps("a line through new chunks", -OLD_RADIUS - 8, OLD_RADIUS + 8);
         for (int[] island : ISLANDS) this.steps("an old chunk alone", island[0], island[0], island[1], island[1], 6.0D);

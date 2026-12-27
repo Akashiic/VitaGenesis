@@ -56,6 +56,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code nether} and {@code nether-reload}: {@link NetherTest}, in a world of its own.</li>
  * <li>{@code nether-structures}: the structures of the Nether in its new terrain, in another new world.</li>
  * <li>{@code overworld} and {@code overworld-reload}: {@link OverworldTest}, in a world of its own.</li>
+ * <li>{@code overworld-structures}: {@link OldStructureTest} and those of {@link StructureTest} on the new surface;
+ * a second time in the same world it also compares.</li>
  * <li>{@code overworld-old-ores}: the same with the ores of 1.7.10.</li>
  * <li>{@code overworld-plants}: {@link PlantsTest}, in one more.</li>
  * <li>{@code overworld-old} and {@code overworld-blend}: chunks of 1.7.10, and then the new surface around them.</li>
@@ -168,6 +170,10 @@ public final class SelfTest {
                 return;
             case "overworld-plants":
                 new PlantsTest(this.report(), world).run();
+                return;
+            case "overworld-structures":
+                new OldStructureTest(this.report(), world).run();
+                new StructureTest(this.report()).runOverworld();
                 return;
             case "overworld-old":
                 new OverworldTest(this.report(), world).old();

@@ -226,6 +226,12 @@ public final class Reference {
     /** One chunk as {@code NoiseBasedChunkGenerator} leaves it, with caves and without structures and features. */
     static ChunkAccess build(HolderLookup.Provider registries, RandomState state, NoiseBasedChunkGenerator generator,
         BiomeManager zoomed, ChunkPos pos, LevelHeightAccessor height, UnaryOperator<Set<Holder<Biome>>> allBiomes) {
+        return build(registries, state, generator, zoomed, pos, height, allBiomes, noStructures());
+    }
+
+    static ChunkAccess build(HolderLookup.Provider registries, RandomState state, NoiseBasedChunkGenerator generator,
+        BiomeManager zoomed, ChunkPos pos, LevelHeightAccessor height, UnaryOperator<Set<Holder<Biome>>> allBiomes,
+        StructureManager structures) {
         MappedRegistry<Biome> registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         registries.lookupOrThrow(Registries.BIOME)
             .listElements()
@@ -245,7 +251,7 @@ public final class Reference {
             }
         };
         return generator
-            .buildTerrain(chunk, Blender.empty(), state, noStructures(), null, null)
+            .buildTerrain(chunk, Blender.empty(), state, structures, null, null)
             .join();
     }
 

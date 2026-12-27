@@ -6,7 +6,10 @@ import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EnumCreatureType;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.gen.structure.MapGenMineshaft;
 import net.minecraft.world.gen.structure.MapGenNetherBridge;
+import net.minecraft.world.gen.structure.MapGenScatteredFeature;
+import net.minecraft.world.gen.structure.MapGenStronghold;
 import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.terraingen.InitMapGenEvent;
@@ -18,8 +21,10 @@ import net.minecraftforge.event.world.WorldEvent;
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.StructureConfig;
+import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -64,7 +69,43 @@ public final class WorldEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void villages(InitMapGenEvent event) {
         if (event.type == InitMapGenEvent.EventType.VILLAGE && event.newGen.getClass() == MapGenVillage.class)
-            event.newGen = new SharedVillages();
+            event.newGen = OverworldGeneration.building() == null ? new SharedVillages()
+                : new GroundVillages(OverworldGeneration.building());
+    }
+
+    /**
+     * Where the ground is that of 26.4 the structures of 1.7.10 leave the old chunks alone and are at the places of
+     * 26.4. Those of another mod are not replaced.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onGround(InitMapGenEvent event) {
+        World world = OverworldGeneration.building();
+        if (world == null) return;
+        Class<?> generator = event.newGen.getClass();
+        switch (event.type) {
+            case STRONGHOLD:
+                if (generator == MapGenStronghold.class) event.newGen = new Strongholds(world);
+                else keep(event);
+                break;
+            case MINESHAFT:
+                if (generator == MapGenMineshaft.class || Mineshafts.isMesa(generator))
+                    event.newGen = new Mineshafts(world, Mineshafts.isMesa(generator));
+                else keep(event);
+                break;
+            case SCATTERED_FEATURE:
+                if (generator == MapGenScatteredFeature.class) event.newGen = new Temples(world);
+                else keep(event);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static void keep(InitMapGenEvent event) {
+        VitaGenesis.LOG.info(
+            "Another mod generates {} in the overworld: they stay as they are, also next to old chunks ({})",
+            event.type,
+            event.newGen);
     }
 
     /** The fortresses of 1.7.10 go to the places of 26.4. Those of another mod are not replaced. */
@@ -90,8 +131,10 @@ public final class WorldEvents {
         World world = event.world;
         if (world.isRemote || !StructureConfig.spawns) return;
         if (event.y >= 0) {
-            if (event.type != EnumCreatureType.monster
-                || Structures.at(world, null, event.x, event.y, event.z) != StructureKind.PILLAGER_OUTPOST) return;
+            StructureKind kind = Structures.at(world, null, event.x, event.y, event.z);
+            // on the ground of 26.4 they reach above 0
+            if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) event.setCanceled(true);
+            if (event.type != EnumCreatureType.monster || kind != StructureKind.PILLAGER_OUTPOST) return;
             event.list.clear();
             add(event, "pillager", 1, 1, 1);
             return;

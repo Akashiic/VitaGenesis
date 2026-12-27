@@ -383,7 +383,7 @@ estágio de terreno grava uma marca (`N`, nos dados do VitaGenesis no Below Core
 toda escrita confere a marca do chunk de destino. Sem marca, nada muda. O `Random` é próprio, então os geradores
 seguintes sorteiam o mesmo que antes.
 
-Num chunk do relevo novo (§8.10), as plantas são as da 26.4.1 e o `SurfacePlants` não escreve nada.
+Num chunk do relevo novo (§8.11), as plantas são as da 26.4.1 e o `SurfacePlants` não escreve nada.
 
 As pale oaks e poplars são achadas pelo tronco na área que acabou de ser decorada. Um disco de areia do chunk seguinte
 pode trocar o chão embaixo de uma planta, como faz com as flores do próprio jogo; ela cai na próxima atualização.
@@ -409,7 +409,7 @@ um chunk em volta; o chunk ganha a marca `P`, e o `onLit` espalha a luz depois.
 
 O clima da terra continua o da 1.7.10, então um recife pode ficar perto de uma costa fria. Icebergs, ruínas,
 naufrágios e peixes não são gerados. Num chunk do relevo novo o `OceanLife` não escreve nada: alga, erva-marinha, corais e
-pepinos-do-mar vêm do §8.10.
+pepinos-do-mar vêm do §8.11.
 
 ### 8.4 Deep Dark
 
@@ -499,7 +499,7 @@ Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
 | Peça | Papel |
 |---|---|
 | `noise`, `biome`, `terrain` | o porte, sem classes do jogo: densidade, aquíferos, veios, biomas, superfície, cavernas e carvers |
-| `OverworldGenerator` | estende `ChunkProviderGenerate`: põe os blocos, guarda o que é abaixo de 0 até o Below Core pedir, e herda estruturas e população da 1.7.10 com seus eventos |
+| `OverworldGenerator` | estende `ChunkProviderGenerate`: põe os blocos, guarda o que é abaixo de 0 até o Below Core pedir, e herda estruturas (§8.10) e população da 1.7.10 com seus eventos |
 | `OverworldChunkManager` | os biomas para o resto do jogo; pode ser chamado de qualquer thread |
 | `WorldBiomes` | bioma da 26.4 para o bioma registrado (`OverworldAPI` do Chrono, por reflexão) e, sem ele, o antigo mais parecido |
 | `ModBiomes` | biomas de outros mods |
@@ -518,7 +518,8 @@ Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não est�
 manda, o mesmo depois de reiniciar, nenhum bloco mudado em chunks da 1.7.10 cercados por novos. O terreno custa 6 a 8 ms
 por chunk dentro do jogo; no TEOF 7.9, o chunk inteiro, com todos os mods, 19 a 28 ms.
 
-**O que ainda é da 1.7.10:** estruturas. O subterrâneo é o do §8.9; árvores e plantas, o do §8.10.
+**O que ainda é da 1.7.10:** os blocos de algumas estruturas. O subterrâneo é o do §8.9, as estruturas são as do §8.10 e as
+árvores e plantas, as do §8.11.
 
 **Limites conhecidos.** Para um chunk que ainda não existe, o `OverworldChunkManager` só sabe a altura aproximada do chão;
 na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
@@ -596,7 +597,45 @@ andesito que passam de 0, como no jogo.
 
 **Fora:** fósseis (modelos do jogo), a azaleia enraizada e a nascente de enxofre enraizada.
 
-### 8.10 Árvores e plantas da superfície (porte da 26.4.1)
+### 8.10 Estruturas no relevo novo (porte da 26.4.1)
+
+Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma semente, e o chão se molda a elas.
+
+| Peça | Papel |
+|---|---|
+| `OverworldGround` | o que as estruturas perguntam ao gerador sem criar chunk: bioma, altura do chão (`BaseHeights`, o `getBaseHeight` do jogo) e se um chunk é antigo |
+| `GroundStructures` | qual estrutura começa num chunk, com que peças e a que altura (`ChunkGenerator.tryGenerateStructure`) |
+| `GroundBeard` | o `Beardifier`: `beard_thin`, `beard_box`, `bury` e `encapsulate` na densidade do terreno |
+| `Strongholds`, `Mineshafts`, `Temples` | os geradores da 1.7.10 nos lugares da 26.4, com os sorteios dela; estendem as classes e usam os dados salvos que outros mods procuram |
+| `GroundVillages` | as vilas da 1.7.10 que ficam com parte dos lugares (`villageShare`) |
+| `StartPlans` | os planos desses geradores, sem nada no caminho de um chunk antigo |
+
+- **Divisa com chunks antigos.** Um plano só depende da semente e de quais chunks são antigos, e isso nunca muda. Uma
+  estrutura cuja caixa toque um chunk antigo não nasce, então nenhuma fica pela metade e nenhum chunk antigo muda. As
+  da 1.7.10 que já existem em chunks antigos continuam no lado novo, como antes. As do fundo nascem também embaixo de
+  chunks antigos, com o plano antigo ao lado deles.
+- **Abaixo de 0.** Fortalezas e minas descem até −64. O jogo só escreve de Y 0 para cima ao popular; o resto vai na
+  decoração do Below Core (`OldStructures.below`), chunk por chunk.
+- **Peças da 1.7.10.** As plantas são as da 26.4, com duas correções: a 1.7.10 faz curva à esquerda onde sorteia
+  curva à direita, e corredores de um bloco que a 26.4 não tem. A primeira direção é contada de outro lado
+  (`PieceRandom`). Os blocos de cada peça são os da 1.7.10.
+- **Empate de biomas.** Quando dois biomas estão à mesma distância, a busca da 26.4 fica com o último que achou.
+  O lugar das fortalezas depende disso (`OverworldGround.biome` com `last`).
+- **Biomas de outros mods** não têm as estruturas do bioma que substituem; valem as listas da configuração. As que ficam
+  no fundo (minas, cidade, câmaras) não olham para eles.
+- **Outro mod** que troque o gerador de um tipo fica com ele, também na divisa; o log avisa.
+
+**Paridade.** `GroundStructuresParityTest` compara com o gerador da 26.4.1 (`tools/parity/GroundReference.java`), em 3
+sementes: alturas, vilas, postos, mansões, acampamentos, ruínas, iglus, tesouros, cidades, câmaras, minas e as 128
+fortalezas, peça por peça; das pirâmides, templos, cabanas e tesouros, os lugares; das ruínas oceânicas e iglus, tudo
+menos a altura, que o jogo só acha ao construir. O chão com o `Beardifier` é igual bloco a bloco em 189 chunks em volta
+de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, só as alturas são comparadas.
+
+**Diferenças que ficam.** Metade dos lugares de vila é da 1.7.10 por padrão. Naufrágios, portais em ruínas da superfície
+e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
+abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
+
+### 8.11 Árvores e plantas da superfície (porte da 26.4.1)
 
 Pacotes `overworld/feature` (o porte, sem classes do jogo) e `overworld/decor` (o mundo). São as 109 features de vegetação,
 discos, `ice_spike`, rochas da floresta, corais, neve e gelo que os 52 biomas da superfície usam, com a mesma
@@ -633,7 +672,7 @@ features daquele grupo no chunk. Bioma de outro mod é decorado por ele mesmo. B
 biomas: todos os blocos iguais, propriedade por propriedade. No servidor de teste a fase `overworld-plants` visita um lugar de cada bioma e
 exige que nenhum chunk fique sem plantas, que nenhuma planta caia e que não sobre luz sem fonte.
 
-**Custo** no servidor de teste, com luz: média de 1,7 a 2,2 ms por chunk, p99 de 8 a 12 ms.
+**Custo** no servidor de teste, com luz: média de 1,0 a 1,7 ms por chunk, p99 de 7 a 9 ms.
 
 **Limites conhecidos.** Uma folha da 1.7.10 cai se estiver a mais de 4 blocos de um tronco (7 na 26.4), mas só é conferida quando alguém
 quebra um tronco ou folha perto: cortar uma árvore grande derruba mais folhas do que lá. Lagos, geodos, líquen e plantas das cavernas são do
@@ -667,7 +706,8 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - seno por tabela;
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
-- árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.10);
+- estruturas do relevo novo: os mesmos lugares e peças, e o mesmo chão em volta (§8.10);
+- árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.11);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
 - regressão do dimensionamento da grade do aquífero (reprova sem a correção: `ArrayIndexOutOfBounds`).

@@ -50,8 +50,13 @@ public final class OverworldChunkManager extends WorldChunkManager {
         return this.choose(x, z, biome);
     }
 
+    /** The biome of another mod that a column has in place of one of 26.4, or null. */
+    BiomeGenBase other(int x, int z, OverworldBiome biome) {
+        return this.modBiomes.at(x, z, biome);
+    }
+
     private BiomeGenBase choose(int x, int z, OverworldBiome biome) {
-        BiomeGenBase other = this.modBiomes.at(x, z, biome);
+        BiomeGenBase other = this.other(x, z, biome);
         return other == null ? WorldBiomes.of(biome) : other;
     }
 

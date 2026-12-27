@@ -1,18 +1,6 @@
 package com.akashiic.vitagenesis.structure;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
-
-import java.io.BufferedReader;
-import java.io.File;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -36,22 +24,14 @@ import org.junit.jupiter.api.Test;
  */
 class NetherStructuresParityTest {
 
-    private static final File GAME = new File("build/parity/server/META-INF/versions/26.4.1/server-26.4.1.jar");
-    private static final Path VALUES = Paths.get("build/parity/values");
     private static final int HEIGHT = 128;
-
-    private interface Case {
-
-        /** What is there, for the numbers in the name of the case. */
-        Collection<String> of(long seed, int chunkX, int chunkZ);
-    }
 
     @Test
     void places() {
-        this.compare("places nether_complexes", (seed, x, z) -> places(StructureKind.FORTRESS, seed));
-        this.compare("places nether_complexes", (seed, x, z) -> places(StructureKind.BASTION, seed));
-        this.compare("places ruined_portals", (seed, x, z) -> places(StructureKind.RUINED_PORTAL_NETHER, seed));
-        this.compare("places nether_fossils", (seed, x, z) -> places(StructureKind.NETHER_FOSSIL, seed));
+        compare("places nether_complexes", (seed, x, z) -> places(StructureKind.FORTRESS, seed));
+        compare("places nether_complexes", (seed, x, z) -> places(StructureKind.BASTION, seed));
+        compare("places ruined_portals", (seed, x, z) -> places(StructureKind.RUINED_PORTAL_NETHER, seed));
+        compare("places nether_fossils", (seed, x, z) -> places(StructureKind.NETHER_FOSSIL, seed));
     }
 
     private static List<String> places(StructureKind kind, long seed) {
@@ -65,12 +45,12 @@ class NetherStructuresParityTest {
 
     @Test
     void fortresses() {
-        this.compare("fortress", (seed, x, z) -> {
+        compare("fortress", (seed, x, z) -> {
             List<String> found = new ArrayList<>();
             for (Object piece : Fortresses.plan(null, seed, x, z)
                 .getComponents()) {
                 StructureBoundingBox b = ((StructureComponent) piece).getBoundingBox();
-                found.add(text(new Box(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ)));
+                found.add(StructureCases.text(new Box(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ)));
             }
             return found;
         });
@@ -79,7 +59,7 @@ class NetherStructuresParityTest {
     /** Chunk by chunk, with the pieces of 1.7.10 in a world that has nothing but blocks. */
     @Test
     void blocksOfTheFortresses() {
-        this.compare("fortress_blocks", (seed, x, z) -> {
+        compare("fortress_blocks", (seed, x, z) -> {
             BlockWorld world = BlockWorld.create(TERRAIN);
             StructureStart start = Fortresses.plan(world, seed, x, z);
             StructureBoundingBox around = start.getBoundingBox();
@@ -100,8 +80,8 @@ class NetherStructuresParityTest {
 
     @Test
     void blocksOfTheBastions() throws IOException {
-        try (GameData data = game()) {
-            this.compare("bastion_blocks", (seed, x, z) -> {
+        try (GameData data = StructureCases.game()) {
+            compare("bastion_blocks", (seed, x, z) -> {
                 Start start = new Start(StructureKind.BASTION, x, z, bastion(data, seed, x, z));
                 RecordedLevel level = new RecordedLevel(TERRAIN);
                 for (int cx = start.box.minX >> 4; cx <= start.box.maxX >> 4; cx++)
@@ -168,7 +148,7 @@ class NetherStructuresParityTest {
     void groundOfTheFossils() {
         NetherBeard beard = new NetherBeard(
             Arrays.asList(new Box(3, 40, 5, 9, 44, 12), new Box(-6, 60, -3, 4, 63, 1), new Box(20, 50, 8, 26, 55, 13)));
-        this.compare("beard", (seed, cx, cz) -> {
+        compare("beard", (seed, cx, cz) -> {
             List<String> found = new ArrayList<>();
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < HEIGHT; y++) found.add(
                 x + " " + y + " " + z + " " + Integer.toHexString(Float.floatToIntBits(beard.density(x, y, z) + 0.0F)));
@@ -178,10 +158,10 @@ class NetherStructuresParityTest {
 
     @Test
     void bastions() throws IOException {
-        try (GameData data = game()) {
-            this.compare("bastion_remnant", (seed, x, z) -> {
+        try (GameData data = StructureCases.game()) {
+            compare("bastion_remnant", (seed, x, z) -> {
                 List<String> found = new ArrayList<>();
-                for (PoolPiece piece : bastion(data, seed, x, z)) found.add(text(piece.box));
+                for (PoolPiece piece : bastion(data, seed, x, z)) found.add(StructureCases.text(piece.box));
                 return found;
             });
         }
@@ -202,8 +182,8 @@ class NetherStructuresParityTest {
 
     @Test
     void portals() throws IOException {
-        try (GameData data = game()) {
-            this.compare(
+        try (GameData data = StructureCases.game()) {
+            compare(
                 "ruined_portal_nether",
                 (seed, x, z) -> blocks(
                     NetherPortal.plan(data, seed, x, z, TERRAIN)
@@ -213,8 +193,8 @@ class NetherStructuresParityTest {
 
     @Test
     void fossils() throws IOException {
-        try (GameData data = game()) {
-            this.compare("nether_fossil", (seed, x, z) -> {
+        try (GameData data = StructureCases.game()) {
+            compare("nether_fossil", (seed, x, z) -> {
                 TemplatePiece fossil = SmallStructures.fossil(data, seed, x, z, TERRAIN);
                 if (fossil == null) return new ArrayList<>();
                 RecordedLevel level = new RecordedLevel(TERRAIN);
@@ -224,9 +204,8 @@ class NetherStructuresParityTest {
         }
     }
 
-    private static GameData game() throws IOException {
-        assumeTrue(GAME.isFile(), "needs the files of the game: run tools/parity/parity.sh");
-        return new GameData(GAME);
+    private static void compare(String kind, StructureCases.Case made) {
+        StructureCases.compare("structures.txt", "", kind, made);
     }
 
     private static Collection<String> blocks(Map<Long, RecordedLevel.Written> written) {
@@ -249,60 +228,6 @@ class NetherStructuresParityTest {
             found.add(RecordedLevel.x(at) + " " + RecordedLevel.y(at) + " " + RecordedLevel.z(at) + " " + text);
         }
         return found;
-    }
-
-    private static String text(Box b) {
-        return b.minX + " " + b.minY + " " + b.minZ + " " + b.maxX + " " + b.maxY + " " + b.maxZ;
-    }
-
-    /** Lines: the kind, the seed, the chunk (not for places), how many values and their hash. */
-    private void compare(String kind, Case made) {
-        int cases = 0;
-        try (BufferedReader in = new BufferedReader(
-            new InputStreamReader(
-                NetherStructuresParityTest.class.getResourceAsStream("/parity/structures.txt"),
-                StandardCharsets.UTF_8))) {
-            for (String line = in.readLine(); line != null; line = in.readLine()) {
-                if (!line.startsWith(kind + " ")) continue;
-                cases++;
-                String[] w = line.substring(kind.length() + 1)
-                    .split(" ");
-                boolean chunk = w.length > 3;
-                Collection<String> found = made
-                    .of(Long.parseLong(w[0]), chunk ? Integer.parseInt(w[1]) : 0, chunk ? Integer.parseInt(w[2]) : 0);
-                String all = String.join("\n", found);
-                String expected = w[w.length - 2] + " " + w[w.length - 1];
-                String name = line.substring(0, line.length() - expected.length() - 1);
-                String actual = found.size() + " " + sha1(all);
-                if (!expected.equals(actual)) difference(name, new ArrayList<>(found));
-                assertEquals(expected, actual, name);
-            }
-        } catch (IOException e) {
-            throw new AssertionError(e);
-        }
-        assertTrue(cases > 0, kind);
-    }
-
-    /** Tells the first difference, where parity.sh --values has left the values. */
-    private static void difference(String name, List<String> found) throws IOException {
-        Path values = VALUES.resolve(name.replace(' ', '_') + ".txt");
-        if (!Files.isRegularFile(values)) return;
-        List<String> expected = Files.readAllLines(values, StandardCharsets.UTF_8);
-        for (int i = 0; i < Math.max(found.size(), expected.size()); i++) assertEquals(
-            i < expected.size() ? expected.get(i) : "nothing",
-            i < found.size() ? found.get(i) : "nothing",
-            name + ", value " + i);
-    }
-
-    private static String sha1(String text) {
-        try {
-            StringBuilder hex = new StringBuilder();
-            for (byte b : MessageDigest.getInstance("SHA-1")
-                .digest(text.getBytes(StandardCharsets.UTF_8))) hex.append(String.format("%02x", b));
-            return hex.toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new AssertionError(e);
-        }
     }
 
     /** The one of tools/parity/StructureReference.java. */
