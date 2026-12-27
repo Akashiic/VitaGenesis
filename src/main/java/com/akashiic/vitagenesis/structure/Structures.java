@@ -42,6 +42,9 @@ public final class Structures {
     /** The generators of the Nether that know their own terrain. */
     private static final Map<Integer, NetherTerrain> TERRAIN = new HashMap<>();
 
+    /** The generators of the End that know their own terrain. */
+    private static final Map<Integer, EndTerrain> END_TERRAIN = new HashMap<>();
+
     private static final Map<Integer, OldStructures> OLD = new HashMap<>();
 
     private Structures() {}
@@ -86,6 +89,7 @@ public final class Structures {
         SURFACE.clear();
         SHARED_VILLAGES.clear();
         TERRAIN.clear();
+        END_TERRAIN.clear();
         OLD.clear();
         writer = null;
         if (data == null) return;
@@ -138,6 +142,8 @@ public final class Structures {
             case RUINED_PORTAL_NETHER:
                 return StructureConfig.netherRuinedPortals && CaveBlocks.blackstone != null
                     && exists("crying_obsidian");
+            case END_CITY:
+                return StructureConfig.endCities && exists("purpur_block");
             default:
                 return false;
         }
@@ -192,12 +198,18 @@ public final class Structures {
                 kinds.add(StructureKind.RUINED_PORTAL_NETHER);
                 kinds.add(StructureKind.NETHER_FOSSIL);
             }
+            if (isEnd(world)) kinds.add(StructureKind.END_CITY);
             SURFACE.put(
                 dimension,
                 kinds.isEmpty() ? null
                     : new SurfaceStructures((WorldServer) world, data, writer, kinds.toArray(new StructureKind[0])));
         }
         return SURFACE.get(dimension);
+    }
+
+    /** Whether a world is one of those with end cities. */
+    static boolean isEnd(World world) {
+        return contains(StructureConfig.endDimensions, world.provider.dimensionId);
     }
 
     private static boolean contains(int[] dimensions, int dimension) {
@@ -221,6 +233,14 @@ public final class Structures {
     /** What the generator of a world tells about its terrain, or null if it is not one of VitaGenesis. */
     static NetherTerrain terrain(World world) {
         return TERRAIN.get(world.provider.dimensionId);
+    }
+
+    static void terrain(World world, EndTerrain terrain) {
+        END_TERRAIN.put(world.provider.dimensionId, terrain);
+    }
+
+    static EndTerrain endTerrain(World world) {
+        return END_TERRAIN.get(world.provider.dimensionId);
     }
 
     /** The structures of a world whose fortresses are at the places of 26.4, or null. */

@@ -237,6 +237,16 @@ final class Template {
             pz + s.rotation.z(mx, mz, s.pivotX, s.pivotZ) };
     }
 
+    /** The block of a position in the world once the piece is written, or null if the file has none there. */
+    ModernState state(int px, int py, int pz, int x, int y, int z, Settings s) {
+        for (int i = 0; i < this.blocks.length / 4; i++) {
+            if (py + this.blocks[i * 4 + 1] != y) continue;
+            int[] at = transform(px, py, pz, this.blocks[i * 4], this.blocks[i * 4 + 1], this.blocks[i * 4 + 2], s);
+            if (at[0] == x && at[2] == z) return this.turn(this.palette[this.blocks[i * 4 + 3]], s);
+        }
+        return null;
+    }
+
     /** Writes the blocks and entities inside the level. */
     void place(StructureLevel level, int px, int py, int pz, Settings s) {
         this.placeBlocks(level, px, py, pz, s);

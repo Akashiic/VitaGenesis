@@ -26,6 +26,13 @@ interface StructureLevel {
 
     void entity(double x, double y, double z, Rotation rotation, Mirror mirror, Map<String, Object> nbt);
 
+    /**
+     * An item frame with an item.
+     *
+     * @param facing where it looks: it hangs on the block behind it
+     */
+    void itemFrame(int x, int y, int z, Dir facing, String item);
+
     /** A feature that a structure places at one of its jigsaws. */
     void feature(String feature, int x, int y, int z, Random random);
 }

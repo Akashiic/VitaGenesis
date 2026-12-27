@@ -54,6 +54,9 @@ final class RegionLevel extends WorldLevel {
     public void entity(double x, double y, double z, Rotation rotation, Mirror mirror, Map<String, Object> nbt) {}
 
     @Override
+    public void itemFrame(int x, int y, int z, Dir facing, String item) {}
+
+    @Override
     public void feature(String feature, int x, int y, int z, Random random) {
         if (ModernState.plain(feature)
             .equals(SCULK_PATCH)) SculkPatches.ancientCity(this.region, this.area.maxY, random, x, y, z);

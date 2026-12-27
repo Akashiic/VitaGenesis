@@ -288,6 +288,14 @@ public final class LegacyBlocks {
         add("suspicious_gravel", EF + "suspicious_gravel", MC + "gravel");
         add("pale_moss_block", EF + "pale_moss_block", MC + "grass");
         add("gold_ore", MC + "gold_ore");
+        add("ender_chest", MC + "ender_chest");
+        add("purpur_block", EF + "purpur_block", MC + "quartz_block");
+        add("purpur_pillar", EF + "purpur_pillar", MC + "quartz_block");
+        add("purpur_slab", EF + "purpur_slab", MC + "stone_slab@7");
+        add("purpur_stairs", EF + "purpur_stairs", MC + "quartz_stairs");
+        add("end_stone_bricks", EF + "end_bricks", MC + "end_stone");
+        add("end_rod", EF + "end_rod", MC + "torch");
+        add("dragon_wall_head", EF + "dragon_head");
         // without these the place stays empty
         for (String own : new String[] { "barrel", "bell", "campfire", "candle", "decorated_pot", "lectern",
             "hanging_roots", "potent_sulfur", "sulfur_spike", "moss_carpet", "pointed_dripstone", "powder_snow",
@@ -445,6 +453,7 @@ public final class LegacyBlocks {
             case "blast_furnace":
             case "smoker":
             case "ladder":
+            case "ender_chest":
                 return side(s.facing());
             case "dispenser":
             case "dropper":
@@ -519,6 +528,10 @@ public final class LegacyBlocks {
             case "rose_bush":
             case "peony":
                 return "upper".equals(s.get("half", "lower")) ? 8 : meta;
+            case "end_rod":
+                return name.startsWith(MC) ? torch(s.facing(Dir.UP)) : side(s.facing(Dir.UP));
+            case "dragon_wall_head":
+                return north(s.facing()) + 1;
             case "vault":
                 return north(s.facing());
             case "decorated_pot":
@@ -599,7 +612,7 @@ public final class LegacyBlocks {
         return d.ordinal();
     }
 
-    private static int horizontal(Dir d) {
+    static int horizontal(Dir d) {
         return d == Dir.SOUTH ? 0 : d == Dir.WEST ? 1 : d == Dir.NORTH ? 2 : 3;
     }
 

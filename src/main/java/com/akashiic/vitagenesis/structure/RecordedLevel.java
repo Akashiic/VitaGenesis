@@ -123,6 +123,11 @@ final class RecordedLevel implements StructureLevel {
     }
 
     @Override
+    public void itemFrame(int x, int y, int z, Dir facing, String item) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public void feature(String feature, int x, int y, int z, Random random) {
         throw new UnsupportedOperationException();
     }

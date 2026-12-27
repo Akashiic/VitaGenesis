@@ -139,6 +139,11 @@ class NetherStructuresParityTest {
         public void entity(double x, double y, double z, Rotation rotation, Mirror mirror, Map<String, Object> nbt) {}
 
         @Override
+        public void itemFrame(int x, int y, int z, Dir facing, String item) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void feature(String feature, int x, int y, int z, Random random) {
             throw new UnsupportedOperationException();
         }
@@ -212,20 +217,13 @@ class NetherStructuresParityTest {
         Collection<String> found = new TreeSet<>();
         for (Map.Entry<Long, RecordedLevel.Written> e : written.entrySet()) {
             long at = e.getKey();
-            ModernState state = e.getValue().state;
-            StringBuilder text = new StringBuilder(state.id);
-            for (String property : new String[] { "axis", "facing", "half", "type" }) {
-                String value = state.get(property, "");
-                boolean plain = value.isEmpty() || value.matches("y|left|right")
-                    || value.equals("north")
-                    || value.equals("bottom")
-                    || value.equals("single");
-                if (!plain) text.append(' ')
-                    .append(property)
-                    .append('=')
-                    .append(value);
-            }
-            found.add(RecordedLevel.x(at) + " " + RecordedLevel.y(at) + " " + RecordedLevel.z(at) + " " + text);
+            found.add(
+                RecordedLevel.x(at) + " "
+                    + RecordedLevel.y(at)
+                    + " "
+                    + RecordedLevel.z(at)
+                    + " "
+                    + StructureCases.text(e.getValue().state));
         }
         return found;
     }

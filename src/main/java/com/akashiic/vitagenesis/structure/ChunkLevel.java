@@ -29,12 +29,14 @@ final class ChunkLevel extends WorldLevel {
     private final int[] surface = new int[256];
 
     ChunkLevel(BlockWriter writer, World world, Chunk chunk) {
-        super(
-            writer,
-            Box.chunk(chunk.xPosition, chunk.zPosition, 0, world.provider.hasNoSky ? 127 : 255),
-            world.getSeed());
+        super(writer, Box.chunk(chunk.xPosition, chunk.zPosition, 0, height(world)), world.getSeed());
         this.world = world;
         this.chunk = chunk;
+    }
+
+    /** The Nether ends at its ceiling, the End does not. */
+    private static int height(World world) {
+        return world.provider.hasNoSky && !Structures.isEnd(world) ? 127 : 255;
     }
 
     /** Remembers the ground as it is now for the pieces that follow it. */
@@ -102,6 +104,12 @@ final class ChunkLevel extends WorldLevel {
     public void entity(double x, double y, double z, Rotation rotation, Mirror mirror, Map<String, Object> nbt) {
         Entity entity = this.writer.entity(this.world, x, y, z, 90.0F * rotation.ordinal(), nbt);
         if (entity != null) this.world.spawnEntityInWorld(entity);
+    }
+
+    @Override
+    public void itemFrame(int x, int y, int z, Dir facing, String item) {
+        Entity frame = this.writer.itemFrame(this.world, x, y, z, facing, item);
+        if (frame != null) this.world.spawnEntityInWorld(frame);
     }
 
     @Override
