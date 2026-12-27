@@ -267,7 +267,8 @@ public final class StructureTest {
         int[] centre = { at[0] >> 4, at[2] >> 4 };
         SelfTest.load(world, centre, radius);
         long t2 = System.nanoTime();
-        int[] again = Structures.locate(world, caves, kind, at[0], at[2], 0);
+        // one cell around: the middle of a fortress may lie beyond the edge of the cell it starts in
+        int[] again = Structures.locate(world, caves, kind, at[0], at[2], 1);
         this.report.check(
             again != null && again[0] >> 8 == at[0] >> 8,
             String.format(

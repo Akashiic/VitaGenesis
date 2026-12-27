@@ -837,6 +837,7 @@ Os números só valem entre si: quem medir outra versão roda a linha de base de
 - **Fidelidade**: as distribuições conferem com a 1.18 pelo que se pode medir aqui. Não houve comparação bloco a bloco
   com um mundo 1.18 da mesma semente (não há jar da 1.18 no ambiente). O líquen usa a busca andando (1.19+).
 - **Crucible**: o VitaGenesis não tem mixins nem acesso a plugins; tudo passa pela API do Below Core, já testada no
-  Crucible de produção. Um teste no Crucible com o pack inteiro ainda deve ser feito antes de produção.
+  Crucible de produção. O TEOF 7.9 inteiro foi testado no Crucible em 2026-12-27, com mundo zerado (§8.9); falta o
+  servidor real, com os plugins dele.
 - **Chunks na borda do que foi gerado** antes de instalar o VitaGenesis (terreno sem decoração) recebem os recursos
   sem as cavernas dele; os recursos se adaptam ao que encontram.
