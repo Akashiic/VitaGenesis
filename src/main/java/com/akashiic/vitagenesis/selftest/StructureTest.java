@@ -216,6 +216,22 @@ public final class StructureTest {
         }
     }
 
+    void runEnd(WorldServer end, CaveFeatures caves) {
+        this.structure(
+            end,
+            caves,
+            StructureKind.END_CITY,
+            0,
+            255,
+            "etfuturum:purpur_block",
+            "etfuturum:purpur_pillar",
+            "etfuturum:purpur_stairs",
+            "etfuturum:purpur_slab",
+            "etfuturum:end_bricks",
+            "etfuturum:end_rod",
+            "minecraft:stained_glass");
+    }
+
     /** The nearest one that has all its parts. */
     public static int[] find(WorldServer world, CaveFeatures caves, StructureKind kind) {
         // with fields and paths
@@ -255,7 +271,8 @@ public final class StructureTest {
             this.report.line(kind.id + " skipped: switched off, or its Et Futurum blocks and creatures are missing");
             return;
         }
-        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal() || kind == StructureKind.FORTRESS;
+        boolean large = kind.ordinal() <= StructureKind.ABANDONED_CAMP.ordinal() || kind == StructureKind.FORTRESS
+            || kind == StructureKind.END_CITY;
         int radius = large ? RADIUS : SMALL_RADIUS;
         long t0 = System.nanoTime();
         int[] at = find(world, caves, kind);
@@ -360,7 +377,8 @@ public final class StructureTest {
         if (kind == StructureKind.MANSION) this.report
             .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");
         if (kind == StructureKind.BASTION) this.advancements(world, chest);
-        if (kind == StructureKind.FORTRESS || kind == StructureKind.BASTION) this.command(world, kind, at);
+        if (kind == StructureKind.FORTRESS || kind == StructureKind.BASTION || kind == StructureKind.END_CITY)
+            this.command(world, kind, at);
         this.spawns(world, kind, kind == StructureKind.FORTRESS ? spawner : at);
     }
 

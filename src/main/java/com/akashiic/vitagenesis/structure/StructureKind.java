@@ -18,7 +18,8 @@ public enum StructureKind {
     NETHER_FOSSIL("nether_fossil", new StructureGrid(14357921, 2, 1, false), 2),
     /** At the places of the bastions: each of them has one of the two. */
     FORTRESS("fortress", BASTION.grid, StructureKind.REACH),
-    RUINED_PORTAL_NETHER("ruined_portal_nether", new StructureGrid(34222645, 40, 15, false), 2);
+    RUINED_PORTAL_NETHER("ruined_portal_nether", new StructureGrid(34222645, 40, 15, false), 2),
+    END_CITY("end_city", new StructureGrid(10387313, 20, 11, true), StructureKind.REACH);
 
     /** Chunks the largest structures reach from the one they start in. */
     static final int REACH = 8;

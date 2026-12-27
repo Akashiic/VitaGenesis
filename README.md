@@ -99,11 +99,12 @@ quantidades são os de lá):
 | Iglu | Ice Plains e Cold Taiga | metade tem laboratório com aldeão e aldeão zumbi |
 | Tesouro enterrado | praias | baú com coração do mar |
 | Fóssil do Nether | Soul Sand Valley; no terreno da 1.7.10, também sobre areia das almas | ossos, às vezes um dried ghast |
+| Cidade do End | ilhas externas do End, nos lugares da 26.4 | shulkers, baús, e o navio com a elytra na moldura e a cabeça de dragão |
 
 - **As do fundo** nascem junto com a camada, também embaixo de chunks antigos. **Todas as outras** só nascem
   onde nenhum chunk do lugar delas existia: num mundo pré-gerado, só fora da área pré-gerada.
 - `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima. O `/locate` do Et Futurum Chrono também acha
-  todas elas, com os nomes da 26.4 (`fortress`, `bastion_remnant`, `ruined_portal_nether`, `nether_fossil`).
+  todas elas, com os nomes da 26.4 (`fortress`, `bastion_remnant`, `ruined_portal_nether`, `nether_fossil`, `end_city`).
 - **No relevo novo** (`overworld.enabled`), todas ficam nos lugares da 26.4 para a mesma semente, e o chão se molda a
   elas em vez de elas procurarem terreno plano. As fortalezas (128, em anéis), minas (também abaixo de 0 e nas
   badlands), pirâmides, templos da selva e cabanas da 1.7.10 vão para os lugares e alturas da 26.4
@@ -182,7 +183,8 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `overworld.modBiomes` / `modBiomeShare` | true / 1,25 | biomas de outros mods no relevo novo, e quanto do terreno do clima deles ocupam (1,25 dá mais ou menos a área que tinham) |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |
 | `structures.newPlaces` | true | no relevo novo, fortalezas, minas, pirâmides, templos e cabanas nos lugares da 26.4; `false` = nos da 1.7.10 |
-| `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e das do Nether |
+| `structures.endCities` | true | cidades do End; precisam das ilhas externas (as do Et Futurum Chrono, `endDimensionProvider`, ou de outro mod) e dos blocos de purpur |
+| `structures.surfaceDimensions` / `netherDimensions` / `endDimensions` | 0 / −1 / 1 | dimensões das estruturas da superfície, das do Nether e das do End |
 | `structures.mansionBiomes` / `outpostBiomes` / `noBastionBiomes` | listas | biomas, pelo nome |
 | `structures.spawns` | true | mobs da 26.4 no lugar certo (Deep Dark, estruturas, cavernas de enxofre) |
 | `layer.dimensions` | 0 | dimensões em que o VitaGenesis gera a camada; as outras com camada do Below Core (habilitadas à mão ou reclamadas por outro mod, como a Mining e a The Other do Akashic ATM Family) ficam com o subsolo delas |

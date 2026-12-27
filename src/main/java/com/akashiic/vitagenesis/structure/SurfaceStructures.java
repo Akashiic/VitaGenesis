@@ -52,6 +52,8 @@ final class SurfaceStructures {
     private static final int VILLAGE_SHARE_SALT = 1912;
     private static final int TRAIL_RUINS_Y = -15;
     private static final float TREASURE_PROBABILITY = 0.01F;
+    /** Chunks from the middle of the End to its outer islands. */
+    private static final long OUTER_ISLANDS = 64;
     private static final int MAX_HEIGHTS = 64;
     private static final int MAX_STARTS = 4096;
 
@@ -315,10 +317,17 @@ final class SurfaceStructures {
     /** @param current the chunk that is being made now, or null */
     private boolean free(Start start, Chunk current) {
         Box box = start.box.grown(margin(start.kind));
-        for (int x = box.minX >> 4; x <= box.maxX >> 4; x++) for (int z = box.minZ >> 4; z <= box.maxZ >> 4; z++) {
-            if (current != null && x == current.xPosition && z == current.zPosition) continue;
-            if (this.exists(x, z)) return false;
-        }
+        if (start.kind == StructureKind.END_CITY && ChaosIslands.touchIn(this.world.provider.dimensionId, box))
+            return false;
+        // what lies beyond the reach is never written: the game cuts the longest end cities there too
+        int reach = start.kind.reach;
+        int maxX = Math.min(box.maxX >> 4, start.chunkX + reach);
+        int maxZ = Math.min(box.maxZ >> 4, start.chunkZ + reach);
+        for (int x = Math.max(box.minX >> 4, start.chunkX - reach); x <= maxX; x++)
+            for (int z = Math.max(box.minZ >> 4, start.chunkZ - reach); z <= maxZ; z++) {
+                if (current != null && x == current.xPosition && z == current.zPosition) continue;
+                if (this.exists(x, z)) return false;
+            }
         return true;
     }
 
@@ -380,6 +389,9 @@ final class SurfaceStructures {
             case IGLOO:
                 pieces = this.igloo(chunkX, chunkZ);
                 break;
+            case END_CITY:
+                pieces = EndCity.plan(this.data, this.seed, chunkX, chunkZ, this.endTerrain(chunkX, chunkZ));
+                break;
             default:
                 throw new IllegalArgumentException(kind.id);
         }
@@ -398,6 +410,24 @@ final class SurfaceStructures {
             Math.min(this.ground(x, z), this.ground(x, z + dz)),
             Math.min(this.ground(x + dx, z), this.ground(x + dx, z + dz))) - 1;
         return y < MANSION_MIN_Y ? null : Mansion.plan(this.data, x, y, z, rotation, random);
+    }
+
+    private EndTerrain endTerrain(int chunkX, int chunkZ) {
+        EndTerrain terrain = Structures.endTerrain(this.world);
+        return terrain != null ? terrain : new EndTerrain() {
+
+            /** Those of an End without biomes begin where its outer islands do. */
+            @Override
+            public String biome(int x, int y, int z) {
+                return (long) chunkX * chunkX + (long) chunkZ * chunkZ > OUTER_ISLANDS * OUTER_ISLANDS ? "end_highlands"
+                    : "the_end";
+            }
+
+            @Override
+            public int height(int x, int z) {
+                return SurfaceStructures.this.ground(x, z);
+            }
+        };
     }
 
     private List<? extends Piece> outpost(int chunkX, int chunkZ) {

@@ -187,6 +187,9 @@ public final class SelfTest {
             case "overworld-maps":
                 new MapsTest(this.report(), world).run();
                 return;
+            case "end-structures":
+                new EndTest(this.report()).run();
+                return;
             case "overworld-old":
                 new OverworldTest(this.report(), world).old();
                 return;
