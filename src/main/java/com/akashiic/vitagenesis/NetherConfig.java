@@ -8,8 +8,8 @@ import com.gtnewhorizon.gtnhlib.config.Config;
 public class NetherConfig {
 
     @Config.Comment({
-        "Terrain, caves and biomes of 26.4, block by block. Everything that makes the Nether of 1.7.10 is off then.",
-        "Not finished yet: without its plants, glowstone, ores and lava falls. Keep it off outside of tests." })
+        "Terrain, caves, biomes, plants and ores of 26.4, block by block. Everything that makes the Nether of 1.7.10 is",
+        "off then. Not tested with the modpack yet: keep it off outside of tests." })
     @Config.DefaultBoolean(false)
     @Config.RequiresMcRestart
     public static boolean enabled;

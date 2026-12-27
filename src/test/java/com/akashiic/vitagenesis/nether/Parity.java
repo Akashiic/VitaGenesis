@@ -93,7 +93,7 @@ public final class Parity {
     }
 
     private static String show(String key, int value) {
-        boolean index = key.startsWith("block") || key.contains("biome");
+        boolean index = key.contains("block") || key.contains("biome");
         return index ? Integer.toString(value) : Float.toString(Float.intBitsToFloat(value));
     }
 

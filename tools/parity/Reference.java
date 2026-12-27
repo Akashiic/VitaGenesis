@@ -7,7 +7,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 import com.mojang.serialization.Lifecycle;
 
@@ -181,10 +183,29 @@ public final class Reference {
             // a corner every 7 chunks: other places of the biomes and caves than those of the density
             for (int i = 0; i < 40; i++) {
                 ChunkPos pos = new ChunkPos((x >> 4) + i % 8 * 7, (z >> 4) + i / 8 * 7);
-                ChunkAccess built = this.build(registries, state, seed, biomes, zoomed, pos);
+                ChunkAccess built = this.build(registries, state, seed, biomes, zoomed, pos, output -> output);
                 this.each("terrain.txt", "block", seed,
                     new DensityVolume(16, 128, 16, pos.getMinBlockX(), 0, pos.getMinBlockZ(), 1, 1, 1),
                     (bx, by, bz) -> TerrainBlocks.index(built.getBlockState(new BlockPos(bx, by, bz))));
+            }
+            for (int i = 0; i < 4; i++) {
+                int chunkX = (x >> 4) + i % 2 * 23;
+                int chunkZ = (z >> 4) + i / 2 * 23;
+                FeatureReference features = new FeatureReference(this.generator(registries), zoomed, seed, chunkX, chunkZ);
+                for (int cx = 0; cx < FeatureReference.SIZE; cx++) {
+                    for (int cz = 0; cz < FeatureReference.SIZE; cz++) {
+                        features.setTerrain(
+                            cx,
+                            cz,
+                            this.build(registries, state, seed, biomes, zoomed, new ChunkPos(chunkX + cx, chunkZ + cz),
+                                features::addBiomes));
+                    }
+                }
+                features.decorate(noStructures());
+                int size = FeatureReference.SIZE * 16;
+                this.each("features.txt", "decorated_block", seed,
+                    new DensityVolume(size, FeatureReference.HEIGHT, size, chunkX << 4, 0, chunkZ << 4, 1, 1, 1),
+                    features::block);
             }
             this.each("terrain.txt", "zoomed_biome", seed, new DensityVolume(128, 32, 128, x, 0, z, 1, 4, 1),
                 (bx, by, bz) -> index(zoomed.getBiome(bx, by, bz)));
@@ -193,13 +214,7 @@ public final class Reference {
 
     /** One chunk as {@code NoiseBasedChunkGenerator} leaves it, with caves and without structures and features. */
     private ChunkAccess build(HolderLookup.Provider registries, RandomState state, long seed, NoiseBiomeResolver biomes,
-        BiomeManager zoomed, ChunkPos pos) {
-        NoiseBasedChunkGenerator generator = new NoiseBasedChunkGenerator(
-            MultiNoiseBiomeSource.createFromPreset(
-                registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
-                    .getOrThrow(MultiNoiseBiomeSourceParameterLists.NETHER)),
-            registries.lookupOrThrow(Registries.NOISE_SETTINGS)
-                .getOrThrow(NoiseGeneratorSettings.NETHER));
+        BiomeManager zoomed, ChunkPos pos, UnaryOperator<Set<Holder<Biome>>> allBiomes) {
         MappedRegistry<Biome> registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         registries.lookupOrThrow(Registries.BIOME)
             .listElements()
@@ -212,16 +227,39 @@ public final class Reference {
             public Holder<Biome> getBiome(int x, int y, int z) {
                 return zoomed.getBiome(x, y, z);
             }
+
+            @Override
+            public Set<Holder<Biome>> collectBiomesInPalette(Set<Holder<Biome>> output) {
+                return allBiomes.apply(output);
+            }
         };
-        StructureManager noStructures = new StructureManager(null, null, null) {
+        return this.generator(registries)
+            .buildTerrain(chunk, Blender.empty(), state, noStructures(), null, null)
+            .join();
+    }
+
+    private NoiseBasedChunkGenerator generator(HolderLookup.Provider registries) {
+        return new NoiseBasedChunkGenerator(
+            MultiNoiseBiomeSource.createFromPreset(
+                registries.lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
+                    .getOrThrow(MultiNoiseBiomeSourceParameterLists.NETHER)),
+            registries.lookupOrThrow(Registries.NOISE_SETTINGS)
+                .getOrThrow(NoiseGeneratorSettings.NETHER));
+    }
+
+    private static StructureManager noStructures() {
+        return new StructureManager(null, null, null) {
+
+            @Override
+            public boolean shouldGenerateStructures() {
+                return false;
+            }
 
             @Override
             public List<StructureStart> startsForStructure(int x, int z, Predicate<Structure> matcher) {
                 return List.of();
             }
         };
-        return generator.buildTerrain(chunk, Blender.empty(), state, noStructures, null, null)
-            .join();
     }
 
     private void randoms(long seed) throws IOException {

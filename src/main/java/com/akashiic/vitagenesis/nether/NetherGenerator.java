@@ -5,6 +5,7 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockFalling;
 import net.minecraft.world.World;
+import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.biome.WorldChunkManager;
 import net.minecraft.world.chunk.Chunk;
@@ -15,6 +16,8 @@ import net.minecraftforge.event.terraingen.ChunkProviderEvent;
 import net.minecraftforge.event.terraingen.PopulateChunkEvent;
 
 import com.akashiic.vitagenesis.GenStats;
+import com.akashiic.vitagenesis.nether.decor.DecorBlocks;
+import com.akashiic.vitagenesis.nether.decor.NetherDecoration;
 import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
 import com.akashiic.vitagenesis.nether.terrain.NetherTerrainGenerator;
 import com.akashiic.vitagenesis.structure.NetherStructures;
@@ -35,21 +38,30 @@ public final class NetherGenerator extends ChunkProviderHell {
     private final World world;
     private final Random random = new Random();
     private final ShapedTerrain terrain;
+    private final NetherDecoration decoration;
 
     NetherGenerator(World world) {
         super(world, world.getSeed());
         this.world = world;
-        WorldChunkManager manager = world.getWorldChunkManager();
-        this.terrain = new ShapedTerrain(
-            world,
-            manager instanceof NetherChunkManager nether ? nether.terrain()
-                : new NetherTerrainGenerator(world.getSeed()));
+        NetherTerrainGenerator plain = world.getWorldChunkManager() instanceof NetherChunkManager nether
+            ? nether.terrain()
+            : new NetherTerrainGenerator(world.getSeed());
+        this.terrain = new ShapedTerrain(world, plain);
+        this.decoration = new NetherDecoration(world, plain.biomes());
         this.genNetherBridge = NetherStructures.fortresses(world, this.terrain);
     }
 
     /** The terrain without structures and decoration, for the self test. */
     public byte[] terrain(int chunkX, int chunkZ) {
         return this.terrain.blocks(chunkX, chunkZ);
+    }
+
+    /** @return null if the world has another generator */
+    static NetherDecoration decoration(World world) {
+        return world instanceof WorldServer server && server.theChunkProviderServer != null
+            && server.theChunkProviderServer.currentChunkProvider instanceof NetherGenerator generator
+                ? generator.decoration
+                : null;
     }
 
     @Override
@@ -59,8 +71,9 @@ public final class NetherGenerator extends ChunkProviderHell {
         Block[] blocks = new Block[NetherChunk.SIZE];
         byte[] meta = new byte[NetherChunk.SIZE];
         for (int i = 0; i < codes.length; i++) {
-            blocks[i] = NetherBlocks.block(codes[i]);
-            meta[i] = NetherBlocks.meta(codes[i]);
+            if (codes[i] == NetherChunk.AIR) continue; // null in the arrays of a generator of 1.7.10
+            blocks[i] = DecorBlocks.block(codes[i]);
+            meta[i] = DecorBlocks.meta(codes[i]);
         }
         GenStats.add(GenStats.NETHER, System.nanoTime() - start);
 
@@ -75,7 +88,8 @@ public final class NetherGenerator extends ChunkProviderHell {
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) chunk.getBiomeGenForWorldCoords(x, z, manager);
         }
-        chunk.resetRelightChecks();
+        // no resetRelightChecks: the features bring the light of the whole chunk
+        NetherDecoration.generated(chunk);
         return chunk;
     }
 
@@ -87,17 +101,19 @@ public final class NetherGenerator extends ChunkProviderHell {
         long b = this.random.nextLong() / 2L * 2L + 1L;
         this.random.setSeed(chunkX * a + chunkZ * b ^ this.world.getSeed());
 
+        int denied;
         BlockFalling.fallInstantly = true;
         MinecraftForge.EVENT_BUS
             .post(new PopulateChunkEvent.Pre(provider, this.world, this.random, chunkX, chunkZ, false));
         try {
             this.genNetherBridge.generateStructuresInChunk(this.world, this.random, chunkX, chunkZ);
-            NetherDecorator.decorate(provider, this.world, this.random, chunkX, chunkZ);
+            denied = NetherEvents.post(provider, this.world, this.random, chunkX, chunkZ);
         } finally {
             MinecraftForge.EVENT_BUS
                 .post(new PopulateChunkEvent.Post(provider, this.world, this.random, chunkX, chunkZ, false));
             BlockFalling.fallInstantly = false;
         }
+        this.decoration.populated(chunkX, chunkZ, denied);
     }
 
     @Override
