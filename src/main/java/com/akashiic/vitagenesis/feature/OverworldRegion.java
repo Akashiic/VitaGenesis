@@ -23,7 +23,6 @@ import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.OverworldGenerator;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
-import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 
 /**
  * The region of Below Core's decoration stage up to the sky: below 0 it is that region, and from 0 up it writes to the
