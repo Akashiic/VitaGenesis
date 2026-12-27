@@ -8,22 +8,38 @@ import java.util.Random;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockFalling;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.SpawnerAnimals;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
+import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import net.minecraft.world.gen.ChunkProviderGenerate;
 import net.minecraft.world.gen.NoiseGeneratorPerlin;
+import net.minecraft.world.gen.feature.WorldGenDungeons;
+import net.minecraft.world.gen.feature.WorldGenLakes;
+import net.minecraft.world.gen.structure.MapGenMineshaft;
+import net.minecraft.world.gen.structure.MapGenScatteredFeature;
+import net.minecraft.world.gen.structure.MapGenStronghold;
+import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.terraingen.ChunkProviderEvent;
+import net.minecraftforge.event.terraingen.PopulateChunkEvent;
+import net.minecraftforge.event.terraingen.PopulateChunkEvent.Populate.EventType;
+import net.minecraftforge.event.terraingen.TerrainGen;
 
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
+import com.akashiic.vitagenesis.overworld.decor.SurfaceDecoration;
+import com.akashiic.vitagenesis.overworld.decor.TerrainHeights;
+import com.akashiic.vitagenesis.overworld.feature.SurfaceFeatures.Group;
 import com.akashiic.vitagenesis.overworld.terrain.BaseHeights;
 import com.akashiic.vitagenesis.overworld.terrain.ColumnCache;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
@@ -31,10 +47,11 @@ import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 import com.akashiic.vitagenesis.structure.OverworldGround;
 
 import cpw.mods.fml.common.eventhandler.Event;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 
 /**
  * Generates the overworld of 26.4. A {@code ChunkProviderGenerate} because other mods look for that class; from it come
- * the structures and the population with their events, so what 1.7.10 and other mods put on the ground stays as it is.
+ * the structures. The population keeps the events of 1.7.10, so what other mods put on the ground stays as it is.
  *
  * <p>
  * Of the events of the old generator only {@code InitNoiseField} is missing, and what other mods answer for its noises,
@@ -60,6 +77,11 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     private final Random random = new Random();
     /** What is below 0 of the chunks that Below Core has not asked for yet. */
     private final Map<Chunk, Ground> waiting = new WeakHashMap<>();
+    private final SurfaceDecoration decoration;
+    private final MapGenMineshaft mineshafts;
+    private final MapGenVillage villages;
+    private final MapGenStronghold strongholds;
+    private final MapGenScatteredFeature temples;
     private double[] stone = new double[256];
     /** The biomes of the chunks that were asked for last. */
     private final Map<Long, OverworldBiomes.Area> areas = new LinkedHashMap<>(16, 0.75F, true) {
@@ -84,6 +106,20 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         this.terrain = new OverworldTerrainGenerator(world.getSeed(), manager.noises, manager.biomes, this.minY);
         this.ground = new BeforeTerrain();
         this.stoneNoise = new NoiseGeneratorPerlin(new Random(world.getSeed()), 4);
+        this.decoration = new SurfaceDecoration(world, this.oldTerrain);
+        // other mods may have replaced them
+        this.mineshafts = this.old("mineshaftGenerator", "field_73223_w");
+        this.villages = this.old("villageGenerator", "field_73224_v");
+        this.strongholds = this.old("strongholdGenerator", "field_73225_u");
+        this.temples = this.old("scatteredFeatureGenerator", "field_73233_x");
+    }
+
+    private <T> T old(String... names) {
+        return ReflectionHelper.getPrivateValue(ChunkProviderGenerate.class, this, names);
+    }
+
+    public SurfaceDecoration decoration() {
+        return this.decoration;
     }
 
     /** The ground of a chunk without structures of 1.7.10 and features, for the self test. */
@@ -231,17 +267,102 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     }
 
     /**
-     * Writes what is below 0 of a chunk of this generator into its empty deep sections.
+     * As in 1.7.10, but in the biomes of 26.4 the trees, plants, snow and animals come from {@link SurfaceDecoration}.
+     */
+    @Override
+    public void populate(IChunkProvider provider, int chunkX, int chunkZ) {
+        BlockFalling.fallInstantly = true;
+        try {
+            this.random.setSeed(this.world.getSeed());
+            long factorX = this.random.nextLong() / 2L * 2L + 1L;
+            long factorZ = this.random.nextLong() / 2L * 2L + 1L;
+            this.random.setSeed(chunkX * factorX + chunkZ * factorZ ^ this.world.getSeed());
+            this.decoration.populated(chunkX, chunkZ, this.populate(provider, this.random, chunkX, chunkZ));
+        } finally {
+            BlockFalling.fallInstantly = false;
+        }
+    }
+
+    /** @return what other mods forbid, as {@link SurfaceDecoration#populated} takes it */
+    private int populate(IChunkProvider provider, Random random, int chunkX, int chunkZ) {
+        int minX = chunkX << 4;
+        int minZ = chunkZ << 4;
+        BiomeGenBase biome = this.world.getBiomeGenForCoords(minX + 16, minZ + 16);
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(provider, this.world, random, chunkX, chunkZ, false));
+        boolean village = false;
+        if (this.world.getWorldInfo()
+            .isMapFeaturesEnabled()) {
+            this.mineshafts.generateStructuresInChunk(this.world, random, chunkX, chunkZ);
+            village = this.villages.generateStructuresInChunk(this.world, random, chunkX, chunkZ);
+            this.strongholds.generateStructuresInChunk(this.world, random, chunkX, chunkZ);
+            this.temples.generateStructuresInChunk(this.world, random, chunkX, chunkZ);
+        }
+        if (biome != BiomeGenBase.desert && biome != BiomeGenBase.desertHills
+            && !village
+            && random.nextInt(4) == 0
+            && TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.LAKE)) {
+            int x = minX + random.nextInt(16) + 8;
+            int y = random.nextInt(HEIGHT);
+            int z = minZ + random.nextInt(16) + 8;
+            new WorldGenLakes(Blocks.water).generate(this.world, random, x, y, z);
+        }
+        if (TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.LAVA) && !village
+            && random.nextInt(8) == 0) {
+            int x = minX + random.nextInt(16) + 8;
+            int y = random.nextInt(random.nextInt(248) + 8);
+            int z = minZ + random.nextInt(16) + 8;
+            if (y < 63 || random.nextInt(10) == 0) new WorldGenLakes(Blocks.lava).generate(this.world, random, x, y, z);
+        }
+        if (TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.DUNGEON)) {
+            for (int i = 0; i < 8; i++) {
+                int x = minX + random.nextInt(16) + 8;
+                int y = random.nextInt(HEIGHT);
+                int z = minZ + random.nextInt(16) + 8;
+                new WorldGenDungeons().generate(this.world, random, x, y, z);
+            }
+        }
+        int denied = 0;
+        boolean official = WorldBiomes.official(biome.biomeID) != null;
+        if (official) denied = new OfficialDecorator().decorate(this.world, random, biome, minX, minZ);
+        else biome.decorate(this.world, random, minX, minZ);
+        boolean animals = TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.ANIMALS);
+        if (animals && !official)
+            SpawnerAnimals.performWorldGenSpawning(this.world, biome, minX + 8, minZ + 8, 16, 16, random);
+        if (!animals || !official) denied |= SurfaceDecoration.NO_ANIMALS;
+        if (TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.ICE))
+            this.freeze(minX + 8, minZ + 8);
+        else denied |= 1 << Group.SNOW_AND_ICE.ordinal();
+        MinecraftForge.EVENT_BUS
+            .post(new PopulateChunkEvent.Post(provider, this.world, random, chunkX, chunkZ, village));
+        return denied;
+    }
+
+    /** The snow and ice of the biomes that are not of 26.4. */
+    private void freeze(int minX, int minZ) {
+        for (int x = minX; x < minX + 16; x++) {
+            for (int z = minZ; z < minZ + 16; z++) {
+                if (WorldBiomes.official(this.world.getBiomeGenForCoords(x, z).biomeID) != null) continue;
+                int y = this.world.getPrecipitationHeight(x, z);
+                if (this.world.isBlockFreezable(x, y - 1, z)) this.world.setBlock(x, y - 1, z, Blocks.ice, 0, 2);
+                if (this.world.func_147478_e(x, y, z, true)) this.world.setBlock(x, y, z, Blocks.snow_layer, 0, 2);
+            }
+        }
+    }
+
+    /**
+     * Writes what is below 0 of a chunk of this generator into its empty deep sections, and notes its heights.
      *
+     * @param data what is saved with the chunk
      * @return the fluids of the chunk that have to move, as {@link #position}, or null if the chunk is not from here
      */
-    int[] fillDeep(Chunk chunk) {
+    int[] fillDeep(Chunk chunk, NBTTagCompound data) {
         Ground ground = this.waiting.remove(chunk);
         if (ground == null) {
             // it was made before the server stopped
             if (this.oldTerrain.isOld(chunk.xPosition, chunk.zPosition)) return null;
             ground = this.generate(chunk.xPosition, chunk.zPosition);
         }
+        TerrainHeights.save(data, this.heights(ground.codes));
         int height = OverworldChunk.TOP - this.minY;
         for (int sectionY = this.minY >> 4; sectionY < 0; sectionY++) {
             ExtendedBlockStorage section = BellowAPI.getDeepSection(chunk, sectionY);
@@ -264,6 +385,20 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
             if (!this.reachesOldTerrain(chunk, x, z)) flowing[count++] = position(x, i % height + this.minY, z);
         }
         return Arrays.copyOf(flowing, count);
+    }
+
+    private int[] heights(byte[] codes) {
+        int height = OverworldChunk.TOP - this.minY;
+        int[] heights = new int[256];
+        for (int column = 0; column < 256; column++) {
+            int from = column * height;
+            int surface = height;
+            while (surface > 0 && codes[from + surface - 1] == OverworldChunk.AIR) surface--;
+            int floor = surface;
+            while (floor > 0 && codes[from + floor - 1] <= OverworldChunk.LAVA) floor--;
+            heights[column] = TerrainHeights.pack(surface + this.minY, floor + this.minY);
+        }
+        return heights;
     }
 
     /** Whether a fluid from this column could get to a chunk that must not change. */

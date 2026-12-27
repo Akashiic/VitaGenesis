@@ -1,17 +1,21 @@
 package com.akashiic.vitagenesis.nether;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.akashiic.vitagenesis.noise.SampleGrid;
 
@@ -22,29 +26,46 @@ public final class Parity {
 
     /** Fails with every case of the file that has other values, and the first one that differs if it is known. */
     public static void check(String file, Values function) throws IOException {
-        int cases = 0;
-        StringBuilder wrong = new StringBuilder();
+        check(cases(file).stream(), function);
+    }
+
+    /** For a slow {@code function} that shares nothing between cases. */
+    public static void checkInParallel(String file, Values function) throws IOException {
+        check(cases(file).parallelStream(), function);
+    }
+
+    private static List<String> cases(String file) throws IOException {
         try (BufferedReader in = new BufferedReader(
             new InputStreamReader(Parity.class.getResourceAsStream("/parity/" + file), StandardCharsets.UTF_8))) {
-            for (String line; (line = in.readLine()) != null;) {
-                if (line.startsWith("#")) continue;
-                cases++;
-                String[] f = line.split(" ");
-                int[] n = new int[9];
-                for (int i = 0; i < 9; i++) n[i] = Integer.parseInt(f[i + 2]);
-                SampleGrid grid = new SampleGrid(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8]);
-                int[] values = function.of(f[0], Long.parseLong(f[1]), grid);
-                assertEquals(grid.size(), values.length);
-                if (hash(values) != Long.parseUnsignedLong(f[11], 16)) {
-                    String key = line.substring(0, line.lastIndexOf(' '));
-                    wrong.append('\n')
-                        .append(key)
-                        .append(firstDifference(key, values));
-                }
-            }
+            List<String> cases = in.lines()
+                .filter(line -> !line.startsWith("#"))
+                .collect(Collectors.toList());
+            assertFalse(cases.isEmpty(), "no reference values");
+            return cases;
         }
-        assertTrue(cases > 0, "no reference values");
-        if (wrong.length() > 0) fail("Not the values of 26.4.1:" + wrong);
+    }
+
+    private static void check(Stream<String> cases, Values function) {
+        String wrong = cases.map(line -> wrong(line, function))
+            .collect(Collectors.joining());
+        if (!wrong.isEmpty()) fail("Not the values of 26.4.1:" + wrong);
+    }
+
+    /** What is wrong with the case, or nothing. */
+    private static String wrong(String line, Values function) {
+        String[] f = line.split(" ");
+        int[] n = new int[9];
+        for (int i = 0; i < 9; i++) n[i] = Integer.parseInt(f[i + 2]);
+        SampleGrid grid = new SampleGrid(n[0], n[1], n[2], n[3], n[4], n[5], n[6], n[7], n[8]);
+        int[] values = function.of(f[0], Long.parseLong(f[1]), grid);
+        assertEquals(grid.size(), values.length);
+        if (hash(values) == Long.parseUnsignedLong(f[11], 16)) return "";
+        String key = line.substring(0, line.lastIndexOf(' '));
+        try {
+            return "\n" + key + firstDifference(key, values);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public static int[] each(SampleGrid grid, IntAt function) {

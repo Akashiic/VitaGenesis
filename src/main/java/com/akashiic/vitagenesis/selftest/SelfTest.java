@@ -59,6 +59,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code overworld-structures}: {@link OldStructureTest} and those of {@link StructureTest} on the new surface;
  * a second time in the same world it also compares.</li>
  * <li>{@code overworld-old-ores}: the same with the ores of 1.7.10.</li>
+ * <li>{@code overworld-plants}: {@link PlantsTest}, in one more.</li>
  * <li>{@code overworld-old} and {@code overworld-blend}: chunks of 1.7.10, and then the new surface around them.</li>
  * </ul>
  * The report is {@code vitagenesis-selftest-<phase>.txt} in the server directory.
@@ -166,6 +167,9 @@ public final class SelfTest {
             case "overworld-old-ores":
             case "overworld-reload":
                 new OverworldTest(this.report(), world).run(phase.equals("overworld-reload"));
+                return;
+            case "overworld-plants":
+                new PlantsTest(this.report(), world).run();
                 return;
             case "overworld-structures":
                 new OldStructureTest(this.report(), world).run();

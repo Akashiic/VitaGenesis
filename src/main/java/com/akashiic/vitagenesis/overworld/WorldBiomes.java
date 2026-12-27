@@ -81,7 +81,7 @@ public final class WorldBiomes {
     }
 
     /** The biome of 26.4 whose ground a biome of the game has, or null. */
-    static OverworldBiome official(int id) {
+    public static OverworldBiome official(int id) {
         return id < official.length ? official[id] : null;
     }
 

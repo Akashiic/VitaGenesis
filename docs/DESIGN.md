@@ -383,6 +383,8 @@ estágio de terreno grava uma marca (`N`, nos dados do VitaGenesis no Below Core
 toda escrita confere a marca do chunk de destino. Sem marca, nada muda. O `Random` é próprio, então os geradores
 seguintes sorteiam o mesmo que antes.
 
+Num chunk do relevo novo (§8.11), as plantas são as da 26.4.1 e o `SurfacePlants` não escreve nada.
+
 As pale oaks e poplars são achadas pelo tronco na área que acabou de ser decorada. Um disco de areia do chunk seguinte
 pode trocar o chão embaixo de uma planta, como faz com as flores do próprio jogo; ela cai na próxima atualização.
 
@@ -406,7 +408,8 @@ tempo de execução). A luz dos pepinos-do-mar não se espalha durante a popula�
 um chunk em volta; o chunk ganha a marca `P`, e o `onLit` espalha a luz depois.
 
 O clima da terra continua o da 1.7.10, então um recife pode ficar perto de uma costa fria. Icebergs, ruínas,
-naufrágios e peixes não são gerados.
+naufrágios e peixes não são gerados. Num chunk do relevo novo o `OceanLife` não escreve nada: alga, erva-marinha, corais e
+pepinos-do-mar vêm do §8.11.
 
 ### 8.4 Deep Dark
 
@@ -515,7 +518,8 @@ Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não est�
 manda, o mesmo depois de reiniciar, nenhum bloco mudado em chunks da 1.7.10 cercados por novos. O terreno custa 6 a 8 ms
 por chunk dentro do jogo; no TEOF 7.9, o chunk inteiro, com todos os mods, 19 a 28 ms.
 
-**O que ainda é da 1.7.10:** árvores e plantas da superfície. O subterrâneo é o do §8.9 e as estruturas são as do §8.10.
+**O que ainda é da 1.7.10:** os blocos de algumas estruturas. O subterrâneo é o do §8.9, as estruturas são as do §8.10 e as
+árvores e plantas, as do §8.11.
 
 **Limites conhecidos.** Para um chunk que ainda não existe, o `OverworldChunkManager` só sabe a altura aproximada do chão;
 na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
@@ -631,6 +635,49 @@ de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, s
 e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
 abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
 
+### 8.11 Árvores e plantas da superfície (porte da 26.4.1)
+
+Pacotes `overworld/feature` (o porte, sem classes do jogo) e `overworld/decor` (o mundo). São as 109 features de vegetação,
+discos, `ice_spike`, rochas da floresta, corais, neve e gelo que os 52 biomas da superfície usam, com a mesma
+semente, ordem e sorteios da 26.4.1.
+
+| Peça | Papel |
+|---|---|
+| `SurfaceFeatures` | a tabela: passo, índice, biomas e colocação de cada feature; `Group` diz que evento do Forge a proíbe |
+| `Kinds`, `State`, `Traits`, `BlockRule` | os blocos da 26.4 com as propriedades, tags e regras de sobrevivência que as features consultam |
+| `Trees`, `Plants`, `Step`, … | troncos, copas, raízes, decoradores e as outras features |
+| `SurfaceArea` | os 3 × 3 chunks em volta, como a 26.4 os vê, com os mapas de altura dela |
+| `SurfaceBlocks` | cada estado da 26.4 para bloco e metadata (`LegacyBlocks`), e o caminho de volta |
+| `SurfaceDecoration`, `LoadedArea` | quando decorar, e a escrita direto nas seções |
+| `AreaLight` | a luz do céu e dos blocos em volta de tudo que mudou, de uma vez |
+| `OfficialDecorator` | o que sobra da decoração da 1.7.10: minérios e eventos |
+
+**Quando.** Na 26.4 uma feature alcança os 3 × 3 chunks em volta; na 1.7.10 a população cai entre quatro. Um chunk novo guarda as
+alturas do terreno e espera até os nove estarem carregados, os que constroem dentro dele estarem populados e o subterrâneo dele estar
+pronto. Quase sempre isso acontece na própria população; senão ele entra numa fila de 5 ms por tick, e a espera sobrevive a um reinício.
+Nenhum chunk é carregado nem gerado por causa disso. Dados no chunk (Below Core, `vitagenesis`): `H` alturas (some quando decorado), `U`
+subterrâneo pronto, `X` o que outros mods proibiram.
+
+**Outros mods.** `DecorateBiomeEvent` e `PopulateChunkEvent` continuam sendo disparados. Quem nega um tipo (árvores, flores, …) tira as
+features daquele grupo no chunk. Bioma de outro mod é decorado por ele mesmo. Bloco que o porte não conhece nunca é trocado.
+
+| escolha | motivo |
+|---|---|
+| planta que a 1.7.10 derrubaria no primeiro tick não é colocada (arbusto morto sobre grama, planta que perdeu o chão) | viraria item solto no chão |
+| chunk antigo ao lado não recebe nada, mesmo que corte uma copa | regra de ouro |
+| estado sem bloco na 1.7.10 nem no Chrono deixa o lugar como está | nada de bloco errado |
+| abelhas entram no ninho pelo NBT, o creaking heart nasce com `natural` | é o que o Chrono lê |
+
+**Fidelidade.** `SurfaceFeaturesTest` compara com o servidor oficial (`tools/parity/DecorationReference.java`) um lugar de cada um dos 52
+biomas: todos os blocos iguais, propriedade por propriedade. No servidor de teste a fase `overworld-plants` visita um lugar de cada bioma e
+exige que nenhum chunk fique sem plantas, que nenhuma planta caia e que não sobre luz sem fonte.
+
+**Custo** no servidor de teste, com luz: média de 1,0 a 1,7 ms por chunk, p99 de 7 a 9 ms.
+
+**Limites conhecidos.** Uma folha da 1.7.10 cai se estiver a mais de 4 blocos de um tronco (7 na 26.4), mas só é conferida quando alguém
+quebra um tronco ou folha perto: cortar uma árvore grande derruba mais folhas do que lá. Lagos, geodos, líquen e plantas das cavernas são do
+subterrâneo, não daqui. Icebergs do oceano e o poço do deserto ainda não existem.
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o
@@ -660,6 +707,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
 - estruturas do relevo novo: os mesmos lugares e peças, e o mesmo chão em volta (§8.10);
+- árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.11);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
 - regressão do dimensionamento da grade do aquífero (reprova sem a correção: `ArrayIndexOutOfBounds`).

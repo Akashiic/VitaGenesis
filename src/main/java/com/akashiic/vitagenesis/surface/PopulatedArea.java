@@ -5,6 +5,8 @@ import java.util.Random;
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
 
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
+
 /**
  * The four chunks around the corner that the population of a chunk is centred on. The population reaches 8 blocks into
  * three neighbours, which may be old and lived in: every write checks the mark of the chunk it goes to.
@@ -35,11 +37,18 @@ abstract class PopulatedArea {
         return this.writable[0] || this.writable[1] || this.writable[2] || this.writable[3];
     }
 
-    /** Inside the four chunks (which are loaded), and in one that was not there before. */
+    /**
+     * Inside the four chunks (which are loaded), and in one that was not there before; not where the generator of the
+     * new surface has its own plants.
+     */
     final boolean writable(int x, int z) {
         int dx = (x >> 4) - this.chunkX;
         int dz = (z >> 4) - this.chunkZ;
-        return dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1 && this.writable[dz << 1 | dx];
+        return dx >= 0 && dx <= 1
+            && dz >= 0
+            && dz <= 1
+            && this.writable[dz << 1 | dx]
+            && !OverworldGeneration.hasPlants(this.world, x, z);
     }
 
     final boolean set(int x, int y, int z, Block block, int meta) {

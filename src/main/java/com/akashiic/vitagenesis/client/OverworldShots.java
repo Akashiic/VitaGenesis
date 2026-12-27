@@ -39,7 +39,9 @@ public final class OverworldShots {
     private static final int DISTANCE = 72;
     private static final OverworldBiome[] BIOMES = { OverworldBiome.JAGGED_PEAKS, OverworldBiome.STONY_PEAKS,
         OverworldBiome.CHERRY_GROVE, OverworldBiome.MEADOW, OverworldBiome.WINDSWEPT_SAVANNA,
-        OverworldBiome.ERODED_BADLANDS, OverworldBiome.MANGROVE_SWAMP };
+        OverworldBiome.ERODED_BADLANDS, OverworldBiome.MANGROVE_SWAMP, OverworldBiome.DARK_FOREST,
+        OverworldBiome.PALE_GARDEN, OverworldBiome.DAPPLED_FOREST, OverworldBiome.JUNGLE,
+        OverworldBiome.OLD_GROWTH_SPRUCE_TAIGA, OverworldBiome.SWAMP };
 
     private int state;
     private int timer;
