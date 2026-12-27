@@ -85,8 +85,7 @@ interface Pick {
         return (area, random, pos) -> {
             int kinds = (int) Mth.clampedMap(slow.get(pos, 1.0D), -1.0D, 1.0D, minKinds, maxKinds + 1);
             List<State> chosen = new ArrayList<>(kinds);
-            for (int i = 0; i < kinds; i++)
-                chosen.add(pick(states, slow.get(pos.add(i * 54545, 0, i * 34234), 1.0D)));
+            for (int i = 0; i < kinds; i++) chosen.add(pick(states, slow.get(pos.add(i * 54545, 0, i * 34234), 1.0D)));
             return pick(chosen, fast.get(pos, 1.0D));
         };
     }

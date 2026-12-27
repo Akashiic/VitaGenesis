@@ -147,7 +147,8 @@ interface TreeDecoration {
                 if (!tree.area.isAir(pos) || !tree.area.isAir(pos.step(Dir.SOUTH))) continue;
                 tree.set(pos, nest);
                 // how long each of the bees has been inside, which the world decides again
-                if (tree.area.get(pos) == nest) for (int bees = 2 + random.nextInt(2); bees > 0; bees--) random.nextInt(599);
+                if (tree.area.get(pos) == nest)
+                    for (int bees = 2 + random.nextInt(2); bees > 0; bees--) random.nextInt(599);
                 return;
             }
         };

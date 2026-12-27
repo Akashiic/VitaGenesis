@@ -77,7 +77,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The blocks that the features of the surface place, stand on or look for, with the properties, shapes and tags they
- * have in 26.4.1. A unit test compares the table with the game.
+ * have in 26.4.1.
  */
 final class Kinds {
 
@@ -105,7 +105,12 @@ final class Kinds {
         add("brain_coral_fan", "waterlogged=true", CORAL, WATER, CORALS);
         add("brain_coral_wall_fan", "facing=north,waterlogged=true", WALL_FAN, WATER);
         add("brown_mushroom", "", MUSHROOM, YIELDS_TO_MUSHROOMS);
-        add("brown_mushroom_block", "down=true,east=true,north=true,south=true,up=true,west=true", HUGE_MUSHROOM, FULL, YIELDS_TO_MUSHROOMS);
+        add(
+            "brown_mushroom_block",
+            "down=true,east=true,north=true,south=true,up=true,west=true",
+            HUGE_MUSHROOM,
+            FULL,
+            YIELDS_TO_MUSHROOMS);
         add("brown_terracotta", "", NONE, FULL, SUPPORTS_DRY_VEGETATION);
         add("bubble_coral", "waterlogged=true", CORAL, WATER, CORALS);
         add("bubble_coral_block", "", NONE, FULL);
@@ -150,7 +155,23 @@ final class Kinds {
         add("horn_coral_block", "", NONE, FULL);
         add("horn_coral_fan", "waterlogged=true", CORAL, WATER, CORALS);
         add("horn_coral_wall_fan", "facing=north,waterlogged=true", WALL_FAN, WATER);
-        add("ice", "", NONE, STURDY_SIDES, STURDY_CENTER, ANY_TOP, COLLISION_TOP, FULL_SIDES, IN_HEIGHTMAP, STURDY_TOP, FULL_BOTTOM, FULL_TOP, SOLID, CANNOT_SUPPORT_SNOW_LAYER, ICE_SPIKE_REPLACEABLE, SUPPORTS_LILY_PAD);
+        add(
+            "ice",
+            "",
+            NONE,
+            STURDY_SIDES,
+            STURDY_CENTER,
+            ANY_TOP,
+            COLLISION_TOP,
+            FULL_SIDES,
+            IN_HEIGHTMAP,
+            STURDY_TOP,
+            FULL_BOTTOM,
+            FULL_TOP,
+            SOLID,
+            CANNOT_SUPPORT_SNOW_LAYER,
+            ICE_SPIKE_REPLACEABLE,
+            SUPPORTS_LILY_PAD);
         add("jungle_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF);
         add("jungle_log", "axis=y", NONE, FULL, LOGS, SUPPORTS_COCOA);
         add("jungle_sapling", "stage=0", VEGETATION);
@@ -164,16 +185,68 @@ final class Kinds {
         add("lily_of_the_valley", "", VEGETATION, PLANT);
         add("lily_pad", "", LILY_PAD);
         add("magma_block", "", NONE, FULL, CANNOT_SUPPORT_KELP, CANNOT_SUPPORT_SEAGRASS);
-        add("mangrove_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF, MANGROVE_LOGS_CAN_GROW_THROUGH, SUPPORTS_HANGING_MANGROVE_PROPAGULE);
+        add(
+            "mangrove_leaves",
+            "distance=7,persistent=false,waterlogged=false",
+            NONE,
+            LEAF,
+            MANGROVE_LOGS_CAN_GROW_THROUGH,
+            SUPPORTS_HANGING_MANGROVE_PROPAGULE);
         add("mangrove_log", "axis=y", NONE, FULL, LOGS, MANGROVE_LOGS_CAN_GROW_THROUGH);
-        add("mangrove_propagule", "age=0,hanging=false,stage=0,waterlogged=false", PROPAGULE, MANGROVE_LOGS_CAN_GROW_THROUGH, MANGROVE_ROOTS_CAN_GROW_THROUGH);
-        add("mangrove_roots", "waterlogged=false", NONE, STURDY_SIDES, STURDY_CENTER, ANY_TOP, COLLISION_TOP, FULL_SIDES, IN_HEIGHTMAP, STURDY_TOP, FULL_BOTTOM, FULL_TOP, SOLID, MANGROVE_LOGS_CAN_GROW_THROUGH, MANGROVE_ROOTS_CAN_GROW_THROUGH);
+        add(
+            "mangrove_propagule",
+            "age=0,hanging=false,stage=0,waterlogged=false",
+            PROPAGULE,
+            MANGROVE_LOGS_CAN_GROW_THROUGH,
+            MANGROVE_ROOTS_CAN_GROW_THROUGH);
+        add(
+            "mangrove_roots",
+            "waterlogged=false",
+            NONE,
+            STURDY_SIDES,
+            STURDY_CENTER,
+            ANY_TOP,
+            COLLISION_TOP,
+            FULL_SIDES,
+            IN_HEIGHTMAP,
+            STURDY_TOP,
+            FULL_BOTTOM,
+            FULL_TOP,
+            SOLID,
+            MANGROVE_LOGS_CAN_GROW_THROUGH,
+            MANGROVE_ROOTS_CAN_GROW_THROUGH);
         add("melon", "", NONE, FULL);
         add("moss_block", "", NONE, FULL, SOIL, CANNOT_REPLACE_BELOW_TREE_TRUNK);
         add("moss_carpet", "", CARPET, FULL_BOTTOM, MANGROVE_LOGS_CAN_GROW_THROUGH, MANGROVE_ROOTS_CAN_GROW_THROUGH);
         add("mossy_cobblestone", "", NONE, FULL);
-        add("mud", "", NONE, SOIL, STURDY_SIDES, STURDY_CENTER, ANY_TOP, FULL_SIDES, IN_HEIGHTMAP, FULL_TOP, STURDY_TOP, OPAQUE, SOLID, FULL_BOTTOM, CANNOT_REPLACE_BELOW_TREE_TRUNK, MANGROVE_LOGS_CAN_GROW_THROUGH, MANGROVE_ROOTS_CAN_GROW_THROUGH, SUPPORT_OVERRIDE_SNOW_LAYER);
-        add("muddy_mangrove_roots", "axis=y", NONE, FULL, SOIL, CANNOT_REPLACE_BELOW_TREE_TRUNK, MANGROVE_LOGS_CAN_GROW_THROUGH, MANGROVE_ROOTS_CAN_GROW_THROUGH);
+        add(
+            "mud",
+            "",
+            NONE,
+            SOIL,
+            STURDY_SIDES,
+            STURDY_CENTER,
+            ANY_TOP,
+            FULL_SIDES,
+            IN_HEIGHTMAP,
+            FULL_TOP,
+            STURDY_TOP,
+            OPAQUE,
+            SOLID,
+            FULL_BOTTOM,
+            CANNOT_REPLACE_BELOW_TREE_TRUNK,
+            MANGROVE_LOGS_CAN_GROW_THROUGH,
+            MANGROVE_ROOTS_CAN_GROW_THROUGH,
+            SUPPORT_OVERRIDE_SNOW_LAYER);
+        add(
+            "muddy_mangrove_roots",
+            "axis=y",
+            NONE,
+            FULL,
+            SOIL,
+            CANNOT_REPLACE_BELOW_TREE_TRUNK,
+            MANGROVE_LOGS_CAN_GROW_THROUGH,
+            MANGROVE_ROOTS_CAN_GROW_THROUGH);
         add("mushroom_stem", "down=true,east=true,north=true,south=true,up=true,west=true", HUGE_MUSHROOM, FULL);
         add("mycelium", "", NONE, FULL, SOIL, OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT);
         add("oak_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF);
@@ -186,7 +259,12 @@ final class Kinds {
         add("packed_ice", "", NONE, FULL);
         add("pale_hanging_moss", "tip=true", HANGING_MOSS);
         add("pale_moss_block", "", NONE, FULL, SOIL, CANNOT_REPLACE_BELOW_TREE_TRUNK);
-        add("pale_moss_carpet", "bottom=true,east=none,north=none,south=none,west=none", MOSSY_CARPET, PLANT, FULL_BOTTOM);
+        add(
+            "pale_moss_carpet",
+            "bottom=true,east=none,north=none,south=none,west=none",
+            MOSSY_CARPET,
+            PLANT,
+            FULL_BOTTOM);
         add("pale_oak_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF);
         add("pale_oak_log", "axis=y", NONE, FULL, LOGS);
         add("pale_oak_sapling", "stage=0", VEGETATION);
@@ -202,7 +280,12 @@ final class Kinds {
         add("raw_copper_block", "", NONE, FULL);
         add("raw_iron_block", "", NONE, FULL);
         add("red_mushroom", "", MUSHROOM, YIELDS_TO_MUSHROOMS);
-        add("red_mushroom_block", "down=true,east=true,north=true,south=true,up=true,west=true", HUGE_MUSHROOM, FULL, YIELDS_TO_MUSHROOMS);
+        add(
+            "red_mushroom_block",
+            "down=true,east=true,north=true,south=true,up=true,west=true",
+            HUGE_MUSHROOM,
+            FULL,
+            YIELDS_TO_MUSHROOMS);
         add("red_poplar_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF);
         add("red_sand", "", NONE, FULL, SUPPORTS_BAMBOO, SUPPORTS_CACTUS, SUPPORTS_DRY_VEGETATION, SUPPORTS_SUGAR_CANE);
         add("red_sandstone", "", NONE, FULL);
@@ -237,7 +320,14 @@ final class Kinds {
         add("tube_coral_fan", "waterlogged=true", CORAL, WATER, CORALS);
         add("tube_coral_wall_fan", "facing=north,waterlogged=true", WALL_FAN, WATER);
         add("tuff", "", NONE, FULL, STONE);
-        add("vine", "east=false,north=false,south=false,up=false,west=false", VINE, PLANT, REPLACEABLE, MANGROVE_LOGS_CAN_GROW_THROUGH, MANGROVE_ROOTS_CAN_GROW_THROUGH);
+        add(
+            "vine",
+            "east=false,north=false,south=false,up=false,west=false",
+            VINE,
+            PLANT,
+            REPLACEABLE,
+            MANGROVE_LOGS_CAN_GROW_THROUGH,
+            MANGROVE_ROOTS_CAN_GROW_THROUGH);
         add("water", "level=0", NONE, PLANT, LIQUID, REPLACEABLE, WATER);
         add("white_terracotta", "", NONE, FULL, SUPPORTS_DRY_VEGETATION);
         add("white_tulip", "", VEGETATION, PLANT);

@@ -242,8 +242,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         int minX = chunkX << 4;
         int minZ = chunkZ << 4;
         BiomeGenBase biome = this.world.getBiomeGenForCoords(minX + 16, minZ + 16);
-        MinecraftForge.EVENT_BUS
-            .post(new PopulateChunkEvent.Pre(provider, this.world, random, chunkX, chunkZ, false));
+        MinecraftForge.EVENT_BUS.post(new PopulateChunkEvent.Pre(provider, this.world, random, chunkX, chunkZ, false));
         boolean village = false;
         if (this.world.getWorldInfo()
             .isMapFeaturesEnabled()) {
@@ -266,8 +265,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
             int x = minX + random.nextInt(16) + 8;
             int y = random.nextInt(random.nextInt(248) + 8);
             int z = minZ + random.nextInt(16) + 8;
-            if (y < 63 || random.nextInt(10) == 0)
-                new WorldGenLakes(Blocks.lava).generate(this.world, random, x, y, z);
+            if (y < 63 || random.nextInt(10) == 0) new WorldGenLakes(Blocks.lava).generate(this.world, random, x, y, z);
         }
         if (TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.DUNGEON)) {
             for (int i = 0; i < 8; i++) {
@@ -281,8 +279,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         boolean official = WorldBiomes.official(biome.biomeID) != null;
         if (official) denied = new OfficialDecorator().decorate(this.world, random, biome, minX, minZ);
         else biome.decorate(this.world, random, minX, minZ);
-        boolean animals = TerrainGen
-            .populate(provider, this.world, random, chunkX, chunkZ, village, EventType.ANIMALS);
+        boolean animals = TerrainGen.populate(provider, this.world, random, chunkX, chunkZ, village, EventType.ANIMALS);
         if (animals && !official)
             SpawnerAnimals.performWorldGenSpawning(this.world, biome, minX + 8, minZ + 8, 16, 16, random);
         if (!animals || !official) denied |= SurfaceDecoration.NO_ANIMALS;

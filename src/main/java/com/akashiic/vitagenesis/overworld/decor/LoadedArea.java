@@ -159,8 +159,8 @@ final class LoadedArea implements SurfaceArea.Source {
     /** Whether a feature may have placed what is there. */
     boolean isKnown(int x, int y, int z) {
         ExtendedBlockStorage section = this.section(x, y, z);
-        return section != null && !SurfaceBlocks
-            .isForeign(this.blockAt(x, y, z), section.getExtBlockMetadata(x & 15, y & 15, z & 15));
+        return section != null
+            && !SurfaceBlocks.isForeign(this.blockAt(x, y, z), section.getExtBlockMetadata(x & 15, y & 15, z & 15));
     }
 
     /** Leaves the place as it is in a chunk with old terrain, and without a block for the state. */

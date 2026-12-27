@@ -56,15 +56,10 @@ final class Plants {
         "mycelium",
         "snow_block",
         "ice");
-    static final Feature DISK_SAND = Features.disk(
-        Pick.when(AIR.at(0, -1, 0), "sandstone", "sand"),
-        Ints.uniform(2, 6),
-        2,
-        "dirt",
-        "grass_block");
+    static final Feature DISK_SAND = Features
+        .disk(Pick.when(AIR.at(0, -1, 0), "sandstone", "sand"), Ints.uniform(2, 6), 2, "dirt", "grass_block");
     static final Feature DISK_CLAY = Features.disk(Pick.just("clay"), Ints.uniform(2, 3), 1, "dirt", "clay");
-    static final Feature DISK_GRAVEL = Features
-        .disk(Pick.just("gravel"), Ints.uniform(2, 5), 2, "dirt", "grass_block");
+    static final Feature DISK_GRAVEL = Features.disk(Pick.just("gravel"), Ints.uniform(2, 5), 2, "dirt", "grass_block");
     static final Feature DISK_GRASS = Features.disk(
         Pick.when(
             Check.any(Check.has(Traits.SOLID), IN_WATER_SOURCE)
@@ -142,11 +137,8 @@ final class Plants {
             "cornflower",
             "oxeye_daisy",
             "short_grass"));
-    static final Feature FOREST_FLOWERS = Features.anyOf(
-        bunch("lilac"),
-        bunch("rose_bush"),
-        bunch("peony"),
-        bunch("lily_of_the_valley"));
+    static final Feature FOREST_FLOWERS = Features
+        .anyOf(bunch("lilac"), bunch("rose_bush"), bunch("peony"), bunch("lily_of_the_valley"));
 
     static final Feature VINES = Features.VINES;
     static final Feature BAMBOO_NO_PODZOL = Features.bamboo(0.0F);
@@ -238,17 +230,15 @@ final class Plants {
         .orElse(GRASS_JUNGLE.at(Step.count(32), Step.scatter(7, 3), Step.where(NOT_ON_PODZOL)));
     static final Feature MANGROVE_VEGETATION = chance(0.85F, Trees.TALL_MANGROVE).orElse(Trees.MANGROVE);
 
-    private static final Feature CORAL_DECORATION = Features.together(
-        coralOnTop(),
-        coralFan(Dir.NORTH),
-        coralFan(Dir.EAST),
-        coralFan(Dir.SOUTH),
-        coralFan(Dir.WEST));
+    private static final Feature CORAL_DECORATION = Features
+        .together(coralOnTop(), coralFan(Dir.NORTH), coralFan(Dir.EAST), coralFan(Dir.SOUTH), coralFan(Dir.WEST));
     static final Feature WARM_OCEAN_VEGETATION = corals("tube", "brain", "bubble", "fire", "horn");
 
     private static Feature mix(String one, int oneWeight, String other, int otherWeight) {
         return plant(
-            Pick.weighted(new Weighted<State>().add(State.of(one), oneWeight).add(State.of(other), otherWeight)));
+            Pick.weighted(
+                new Weighted<State>().add(State.of(one), oneWeight)
+                    .add(State.of(other), otherWeight)));
     }
 
     private static Feature bunch(String flower) {

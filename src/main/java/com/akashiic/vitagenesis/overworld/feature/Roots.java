@@ -59,8 +59,7 @@ final class Roots {
     }
 
     private static boolean canPass(Growth growth, Pos pos) {
-        return growth.area
-            .has(Traits.AIR | Traits.YIELDS_TO_TREES | Traits.MANGROVE_ROOTS_CAN_GROW_THROUGH, pos);
+        return growth.area.has(Traits.AIR | Traits.YIELDS_TO_TREES | Traits.MANGROVE_ROOTS_CAN_GROW_THROUGH, pos);
     }
 
     private void placeRoot(Growth growth, Pos pos) {

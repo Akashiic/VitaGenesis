@@ -39,8 +39,7 @@ final class OfficialDecorator extends BiomeDecorator {
             .post(new DecorateBiomeEvent.Pre(this.currentWorld, this.randomGenerator, this.chunk_X, this.chunk_Z));
         this.generateOres();
         for (int i = 0; i < EVENTS.length; i++) {
-            if (!TerrainGen
-                .decorate(this.currentWorld, this.randomGenerator, this.chunk_X, this.chunk_Z, EVENTS[i])) {
+            if (!TerrainGen.decorate(this.currentWorld, this.randomGenerator, this.chunk_X, this.chunk_Z, EVENTS[i])) {
                 this.denied |= 1 << GROUPS[i].ordinal();
             }
         }

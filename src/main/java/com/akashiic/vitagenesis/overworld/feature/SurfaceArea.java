@@ -6,7 +6,8 @@ import java.util.Random;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 
 /**
- * The 3 x 3 chunks that the features of the middle one can read and write. It asks for a block only when a feature first
+ * The 3 x 3 chunks that the features of the middle one can read and write. It asks for a block only when a feature
+ * first
  * looks at it, and keeps what is placed until the owner reads {@link #changes}. The coordinates are those of the world.
  * Outside of it everything is air, and what is placed there is lost, as a feature of the game cannot leave it either.
  */

@@ -63,8 +63,8 @@ public final class State {
                 if (!this.is("bottom", "true")) traits &= ~Traits.FULL_BOTTOM;
             }
             case "snow" -> {
-                if (this.is("layers", "8")) traits |= Traits.FULL & ~(Traits.SOLID | Traits.COLLISION_TOP
-                    | Traits.IN_HEIGHTMAP);
+                if (this.is("layers", "8"))
+                    traits |= Traits.FULL & ~(Traits.SOLID | Traits.COLLISION_TOP | Traits.IN_HEIGHTMAP);
             }
             default -> {
                 int i = this.kind.indexOf("waterlogged");

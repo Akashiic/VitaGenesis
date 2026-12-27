@@ -1,6 +1,5 @@
 package com.akashiic.vitagenesis.overworld.feature;
 
-import java.util.Random;
 
 /** Where a block of 26.4 can stand ({@code canSurvive}) and what its neighbours do to it ({@code updateShape}). */
 enum BlockRule {
@@ -237,7 +236,11 @@ enum BlockRule {
         State update(State state, SurfaceArea area, Pos pos, Dir side, State neighbour) {
             if (side != Dir.UP || isKelp(neighbour)) return state;
             return State.of("kelp")
-                .with("age", Integer.toString(area.random().nextInt(25)));
+                .with(
+                    "age",
+                    Integer.toString(
+                        area.random()
+                            .nextInt(25)));
         }
     },
     HANGING_MOSS {
@@ -250,7 +253,10 @@ enum BlockRule {
 
         @Override
         State update(State state, SurfaceArea area, Pos pos, Dir side, State neighbour) {
-            return state.with("tip", !area.get(pos.down()).is(state));
+            return state.with(
+                "tip",
+                !area.get(pos.down())
+                    .is(state));
         }
     },
     HUGE_MUSHROOM {

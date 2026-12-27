@@ -35,6 +35,8 @@ interface Ints {
 
     /** {@code count} with a chance of one more, as the trees of most biomes have it. */
     static Ints orOneMore(int count, int oneIn) {
-        return weighted(new Weighted<Integer>().add(count, oneIn - 1).add(count + 1, 1));
+        return weighted(
+            new Weighted<Integer>().add(count, oneIn - 1)
+                .add(count + 1, 1));
     }
 }

@@ -188,7 +188,8 @@ final class OverworldTest {
                 100.0D * same[1] / all[1],
                 100.0D * same[0] / all[0]));
         this.report.check(
-            same[1] > all[1] * 0.95D && same[0] > all[0] * 0.95D,
+            // trial chambers alone are 6% of an area with the floor at -64
+            same[1] > all[1] * 0.95D && same[0] > all[0] * 0.9D,
             "the ground is that of the generator, but for structures");
         this.report.check(bedrock == 0, "bedrock above the floor: " + bedrock);
         // the manager only knows about how high the ground of a chunk will be

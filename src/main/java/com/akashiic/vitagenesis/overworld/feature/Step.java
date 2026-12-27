@@ -7,9 +7,7 @@ import java.util.Random;
 interface Step {
 
     /** Keeps the positions whose biome has the feature; {@link Placed} does it. */
-    Step BIOME = (area, random, pos, out) -> {
-        throw new IllegalStateException();
-    };
+    Step BIOME = (area, random, pos, out) -> { throw new IllegalStateException(); };
 
     /** {@code in_square}: anywhere in the chunk. */
     Step SPREAD = (area, random, pos, out) -> {
@@ -21,9 +19,7 @@ interface Step {
     void apply(SurfaceArea area, Random random, Pos pos, List<Pos> out);
 
     static Step count(Ints count) {
-        return (area, random, pos, out) -> {
-            for (int left = count.draw(random); left > 0; left--) out.add(pos);
-        };
+        return (area, random, pos, out) -> { for (int left = count.draw(random); left > 0; left--) out.add(pos); };
     }
 
     static Step count(int count) {
@@ -53,16 +49,12 @@ interface Step {
 
     /** {@code rarity_filter}. */
     static Step oneIn(int chance) {
-        return (area, random, pos, out) -> {
-            if (random.nextFloat() < 1.0F / chance) out.add(pos);
-        };
+        return (area, random, pos, out) -> { if (random.nextFloat() < 1.0F / chance) out.add(pos); };
     }
 
     /** {@code random_chance}. */
     static Step chance(float chance) {
-        return (area, random, pos, out) -> {
-            if (random.nextFloat() < chance) out.add(pos);
-        };
+        return (area, random, pos, out) -> { if (random.nextFloat() < chance) out.add(pos); };
     }
 
     static Step offset(Ints x, Ints y, Ints z) {
@@ -106,9 +98,7 @@ interface Step {
 
     /** {@code block_predicate_filter}. */
     static Step where(Check check) {
-        return (area, random, pos, out) -> {
-            if (check.test(area, pos)) out.add(pos);
-        };
+        return (area, random, pos, out) -> { if (check.test(area, pos)) out.add(pos); };
     }
 
     /** {@code environment_scan} upwards: the first of the next blocks that passes. */

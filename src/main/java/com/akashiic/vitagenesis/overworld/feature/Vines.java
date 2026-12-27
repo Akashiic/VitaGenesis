@@ -14,7 +14,8 @@ final class Vines {
 
     /** Whether the block at {@code pos}, which lies at {@code side} of a vine, can hold it. */
     static boolean holds(SurfaceArea area, Pos pos, Dir side) {
-        return area.has(side == Dir.UP ? Traits.FULL_BOTTOM : side == Dir.DOWN ? Traits.FULL_TOP : Traits.FULL_SIDES, pos);
+        return area
+            .has(side == Dir.UP ? Traits.FULL_BOTTOM : side == Dir.DOWN ? Traits.FULL_TOP : Traits.FULL_SIDES, pos);
     }
 
     /** Takes away the faces that nothing holds. */

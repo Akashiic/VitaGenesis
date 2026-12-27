@@ -31,12 +31,12 @@ public final class StateList {
     private static String[] values(Kind kind, String property) {
         return switch (property) {
             case "age" -> numbers(0, switch (kind.name) {
-                case "bamboo", "shelf_mushroom" -> 1;
-                case "cocoa" -> 2;
-                case "sweet_berry_bush" -> 3;
-                case "mangrove_propagule" -> 4;
-                default -> 15;
-            });
+                    case "bamboo", "shelf_mushroom" -> 1;
+                    case "cocoa" -> 2;
+                    case "sweet_berry_bush" -> 3;
+                    case "mangrove_propagule" -> 4;
+                    default -> 15;
+                });
             case "level" -> numbers(0, 15);
             case "layers" -> numbers(1, 8);
             case "stage" -> numbers(0, 1);

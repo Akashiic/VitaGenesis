@@ -16,7 +16,9 @@ import com.akashiic.vitagenesis.overworld.feature.StateList;
 import com.akashiic.vitagenesis.structure.LegacyBlocks;
 import com.akashiic.vitagenesis.structure.LegacyBlocks.Legacy;
 
-/** The blocks of 1.7.10 and Et Futurum for the states that the features of the surface know, and the other way round. */
+/**
+ * The blocks of 1.7.10 and Et Futurum for the states that the features of the surface know, and the other way round.
+ */
 public final class SurfaceBlocks {
 
     /** Bit of leaves that wait for a check whether they decay. */
@@ -72,7 +74,8 @@ public final class SurfaceBlocks {
                     missing.add(state.kind.name);
                     continue;
                 }
-                boolean itself = best.get(state.toString()).name.equals(Block.blockRegistry.getNameForObject(found.block));
+                boolean itself = best.get(state.toString()).name
+                    .equals(Block.blockRegistry.getNameForObject(found.block));
                 if (!itself) replaced.add(state.kind.name);
                 if (itself == (pass == 0)) read(found.block, found.meta, state);
             }
@@ -87,13 +90,12 @@ public final class SurfaceBlocks {
             if (entry.getKey()
                 .getMaterial() != Material.leaves) continue;
             State[] states = entry.getValue();
-            for (int meta = 0; meta < DECAY; meta++) if (states[meta | DECAY] == null) states[meta | DECAY] = states[meta];
+            for (int meta = 0; meta < DECAY; meta++)
+                if (states[meta | DECAY] == null) states[meta | DECAY] = states[meta];
         }
         if (!missing.isEmpty() || !replaced.isEmpty()) {
-            VitaGenesis.LOG.warn(
-                "Trees and plants of the new surface: no block for {}, others in place of {}",
-                missing,
-                replaced);
+            VitaGenesis.LOG
+                .warn("Trees and plants of the new surface: no block for {}, others in place of {}", missing, replaced);
         }
     }
 

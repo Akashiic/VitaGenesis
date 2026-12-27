@@ -151,8 +151,7 @@ final class VitaGenerator implements IDeepGenerator {
         try {
             this.decorateLayer(region);
         } finally {
-            OverworldGeneration
-                .undergroundDone(region.chunkAt(region.centerChunkX() << 4, region.centerChunkZ() << 4));
+            OverworldGeneration.undergroundDone(region.chunkAt(region.centerChunkX() << 4, region.centerChunkZ() << 4));
         }
     }
 

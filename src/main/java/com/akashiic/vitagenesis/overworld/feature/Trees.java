@@ -13,8 +13,11 @@ final class Trees {
         .around(96, 4, 2, Pick.scattered("leaf_litter", "segment_amount", 3));
     private static final TreeDecoration MORE_LITTER = TreeDecoration
         .around(150, 2, 2, Pick.scattered("leaf_litter", "segment_amount", 4));
-    private static final TreeDecoration MUSHROOMS_ON_LOG = TreeDecoration
-        .onTop(0.1F, Pick.weighted(new Weighted<State>().add(State.of("red_mushroom"), 2).add(State.of("brown_mushroom"), 1)));
+    private static final TreeDecoration MUSHROOMS_ON_LOG = TreeDecoration.onTop(
+        0.1F,
+        Pick.weighted(
+            new Weighted<State>().add(State.of("red_mushroom"), 2)
+                .add(State.of("brown_mushroom"), 1)));
 
     static final Placed OAK = sapling("oak_sapling", oak());
     static final Placed OAK_LEAF_LITTER = sapling("oak_sapling", oak().with(LITTER, MORE_LITTER));
@@ -120,7 +123,10 @@ final class Trees {
         "cherry_leaves",
         height(7, 1, 0),
         Trunks.cherry(
-            Ints.weighted(new Weighted<Integer>().add(1, 1).add(2, 1).add(3, 1)),
+            Ints.weighted(
+                new Weighted<Integer>().add(1, 1)
+                    .add(2, 1)
+                    .add(3, 1)),
             Ints.uniform(2, 4),
             -4,
             -3,
@@ -129,7 +135,9 @@ final class Trees {
             .with(TreeDecoration.beeNest(0.05F));
 
     static final Placed MANGROVE = sapling("mangrove_propagule", mangrove(height(2, 1, 4), 4, Ints.uniform(1, 3), 2));
-    static final Placed TALL_MANGROVE = sapling("mangrove_propagule", mangrove(height(4, 1, 9), 6, Ints.uniform(3, 7), 3));
+    static final Placed TALL_MANGROVE = sapling(
+        "mangrove_propagule",
+        mangrove(height(4, 1, 9), 6, Ints.uniform(3, 7), 3));
 
     static final Placed RED_POPLAR = poplar("red_poplar_leaves");
     static final Placed ORANGE_POPLAR = poplar("orange_poplar_leaves");
@@ -197,7 +205,11 @@ final class Trees {
     }
 
     private static Placed poplar(String leaves) {
-        Ints radius = Ints.weighted(new Weighted<Integer>().add(5, 5).add(6, 5).add(7, 1).add(8, 1));
+        Ints radius = Ints.weighted(
+            new Weighted<Integer>().add(5, 5)
+                .add(6, 5)
+                .add(7, 1)
+                .add(8, 1));
         return sapling(
             "poplar_sapling",
             new Tree(

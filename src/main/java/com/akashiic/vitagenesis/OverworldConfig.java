@@ -13,8 +13,8 @@ public class OverworldConfig {
         "Generate the ground, biomes, water, caves and ore veins of 26.4 in dimension 0. Only in worlds of the default",
         "type, and with the dimension in layer.dimensions and in Below Core: the ground above and below 0 is one. The",
         "caves settings do not change what the ground of these chunks is. Biomes that 1.7.10 does not have need Et",
-        "Futurum Chrono; without it, the most similar old biome takes their place. Trees, plants and ores are still",
-        "those of the old biomes." })
+        "Futurum Chrono; without it, the most similar old biome takes their place. Trees and plants are those of 26.4",
+        "too, except where a block is missing; ores are still the old ones." })
     @Config.DefaultBoolean(false)
     @Config.RequiresMcRestart
     public static boolean enabled;
