@@ -13,7 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import com.akashiic.vitagenesis.nether.noise.SampleGrid;
+import com.akashiic.vitagenesis.noise.SampleGrid;
 
 /** Compares values with the hashes of those of 26.4.1 that {@code tools/parity/parity.sh} wrote. */
 public final class Parity {

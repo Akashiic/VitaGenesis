@@ -3,7 +3,7 @@ package com.akashiic.vitagenesis.nether.biome;
 import java.util.Arrays;
 
 import com.akashiic.vitagenesis.nether.noise.NetherNoises;
-import com.google.common.hash.Hashing;
+import com.akashiic.vitagenesis.noise.BiomeZoom;
 
 /**
  * The biomes of the Nether of 26.4 for one world seed: {@code MultiNoiseBiomeSource} with the preset of the Nether, and
@@ -42,13 +42,11 @@ public final class NetherBiomes {
     }
 
     private final NetherNoises noises;
-    private final long zoomSeed;
+    private final BiomeZoom zoom;
 
     public NetherBiomes(long seed, NetherNoises noises) {
         this.noises = noises;
-        this.zoomSeed = Hashing.sha256()
-            .hashLong(seed)
-            .asLong();
+        this.zoom = new BiomeZoom(seed);
     }
 
     /** {@code getNoiseBiome}: the biome of a cell of 4 x 4 blocks, the same at every height. */
@@ -96,54 +94,10 @@ public final class NetherBiomes {
         return above > 0L ? above : Math.max(point - target, 0L);
     }
 
-    /**
-     * Which of the cells around a block is the nearest to it once each one is moved by the random of its position: 2
-     * for
-     * the higher x plus 1 for the higher z. The height counts, but the cells above each other have the same biome.
-     */
+    /** Which of the columns of cells around a block is its: 2 for the higher x plus 1 for the higher z. */
     private int nearestCorner(int x, int y, int z) {
-        int cellX = x - 2 >> 2;
-        int cellY = y - 2 >> 2;
-        int cellZ = z - 2 >> 2;
-        double inX = (x - 2 & 3) / 4.0D;
-        double inY = (y - 2 & 3) / 4.0D;
-        double inZ = (z - 2 & 3) / 4.0D;
-        int nearest = 0;
-        double best = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < 8; i++) {
-            int cx = i >> 2;
-            int cy = i >> 1 & 1;
-            int cz = i & 1;
-            double distance = this.distance(cellX + cx, cellY + cy, cellZ + cz, inX - cx, inY - cy, inZ - cz);
-            if (best > distance) {
-                best = distance;
-                nearest = cx << 1 | cz;
-            }
-        }
-        return nearest;
-    }
-
-    private double distance(int cellX, int cellY, int cellZ, double dx, double dy, double dz) {
-        long random = next(this.zoomSeed, cellX);
-        random = next(random, cellY);
-        random = next(random, cellZ);
-        random = next(random, cellX);
-        random = next(random, cellY);
-        random = next(random, cellZ);
-        double x = dx + shift(random);
-        random = next(random, this.zoomSeed);
-        double y = dy + shift(random);
-        random = next(random, this.zoomSeed);
-        double z = dz + shift(random);
-        return z * z + y * y + x * x;
-    }
-
-    private static long next(long random, long salt) {
-        return random * (random * 6364136223846793005L + 1442695040888963407L) + salt;
-    }
-
-    private static double shift(long random) {
-        return ((random >> 24 & 1023L) / 1024.0D - 0.5D) * 0.9D;
+        int nearest = this.zoom.nearest(x, y, z);
+        return nearest >> 1 & 2 | nearest & 1;
     }
 
     /** The biomes of the blocks of one chunk. */

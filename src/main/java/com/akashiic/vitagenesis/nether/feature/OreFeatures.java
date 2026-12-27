@@ -3,9 +3,9 @@ package com.akashiic.vitagenesis.nether.feature;
 import java.util.Arrays;
 
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
-import com.akashiic.vitagenesis.nether.noise.Sine;
 import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
 import com.akashiic.vitagenesis.noise.Mth;
+import com.akashiic.vitagenesis.noise.Sine;
 
 /** {@code OreFeature} and {@code ScatteredOreFeature}. */
 final class OreFeatures {

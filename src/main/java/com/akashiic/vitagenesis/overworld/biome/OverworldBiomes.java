@@ -1,0 +1,165 @@
+package com.akashiic.vitagenesis.overworld.biome;
+
+import java.util.Arrays;
+
+import com.akashiic.vitagenesis.noise.BiomeZoom;
+import com.akashiic.vitagenesis.overworld.blend.Blender;
+import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
+import com.akashiic.vitagenesis.overworld.terrain.ColumnCache;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldDensity;
+
+/**
+ * The biomes of the overworld of 26.4 for one world seed: {@code MultiNoiseBiomeSource} with the preset of the
+ * overworld, and {@code BiomeManager}, which bends the borders of its cells of 4 blocks. Equal to the game at every
+ * block ({@code tools/parity}). Immutable, but {@link ColumnCache} is for one thread.
+ */
+public final class OverworldBiomes {
+
+    private static final int SIZE = 6;
+    /** The heights of old terrain, 0 to 255. */
+    private static final int OLD_CELLS_Y = 64;
+    private static final int MIN_CELL_Y = BiomeZoom.cell(OverworldChunk.MIN_Y);
+    private static final int SIZE_Y = BiomeZoom.cell(OverworldChunk.TOP - 1) + 2 - MIN_CELL_Y;
+
+    private final OverworldNoises noises;
+    private final BiomeZoom zoom;
+
+    public OverworldBiomes(long seed, OverworldNoises noises) {
+        this.noises = noises;
+        this.zoom = new BiomeZoom(seed);
+    }
+
+    /** The biome of a cell of 4 blocks, by the coordinates of the cell. */
+    public OverworldBiome cell(ColumnCache columns, int cellX, int cellY, int cellZ) {
+        BiomeTable.Column biomes = new BiomeTable.Column();
+        float offset = this.find(columns, cellX, cellZ, biomes);
+        return OverworldBiome.of(biomes.at(depth(cellY, offset)));
+    }
+
+    /** What the biomes of the old terrain are here. */
+    public interface OldBiomes {
+
+        /** @return the biome of 26.4 that has the same ground, or null */
+        OverworldBiome official(int id);
+    }
+
+    public Area chunk(ColumnCache columns, int chunkX, int chunkZ) {
+        return this.chunk(columns, chunkX, chunkZ, Blender.EMPTY, id -> null);
+    }
+
+    /** @param blender what leads over to old terrain, whose biomes reach into the chunk */
+    public Area chunk(ColumnCache columns, int chunkX, int chunkZ, Blender blender, OldBiomes oldBiomes) {
+        columns.start(blender);
+        return new Area(columns, chunkX, chunkZ, blender, oldBiomes);
+    }
+
+    private float find(ColumnCache columns, int cellX, int cellZ, BiomeTable.Column biomes) {
+        int x = cellX << 2;
+        int z = cellZ << 2;
+        ColumnCache.Column column = columns.at(x, z);
+        BiomeTable.find(
+            BiomeTable.quantize(this.noises.temperature(x, z, column.shiftX, column.shiftZ)),
+            BiomeTable.quantize(this.noises.vegetation(x, z, column.shiftX, column.shiftZ)),
+            BiomeTable.quantize(column.continents),
+            BiomeTable.quantize(column.erosion),
+            BiomeTable.quantize(column.ridges),
+            biomes);
+        return column.offset;
+    }
+
+    private static int depth(int cellY, float offset) {
+        return BiomeTable.quantize(OverworldDensity.depth(cellY << 2) + offset);
+    }
+
+    /** The biomes of the blocks of one chunk. */
+    public final class Area {
+
+        public final int chunkX;
+        public final int chunkZ;
+        public final Blender blender;
+        private final int cellX;
+        private final int cellZ;
+        private final byte[] cells = new byte[SIZE * SIZE * SIZE_Y];
+        /** The ids of the biomes that come from old terrain, or -1; null if there are none. */
+        private int[] old;
+        private long present;
+
+        private Area(ColumnCache columns, int chunkX, int chunkZ, Blender blender, OldBiomes oldBiomes) {
+            this.chunkX = chunkX;
+            this.chunkZ = chunkZ;
+            this.blender = blender;
+            this.cellX = BiomeZoom.cell(chunkX << 4);
+            this.cellZ = BiomeZoom.cell(chunkZ << 4);
+            BiomeTable.Column biomes = new BiomeTable.Column();
+            for (int x = 0; x < SIZE; x++) {
+                for (int z = 0; z < SIZE; z++) {
+                    float offset = OverworldBiomes.this.find(columns, this.cellX + x, this.cellZ + z, biomes);
+                    int at = (x * SIZE + z) * SIZE_Y;
+                    for (int y = 0; y < SIZE_Y; y++) {
+                        byte biome = biomes.at(depth(MIN_CELL_Y + y, offset));
+                        this.cells[at + y] = biome;
+                        this.present |= 1L << biome;
+                    }
+                    // the old terrain says the same at each of its heights
+                    int id = blender.biome(this.cellX + x, 0, this.cellZ + z);
+                    if (id >= 0) this.setOld(at, id, oldBiomes.official(id));
+                }
+            }
+        }
+
+        private void setOld(int at, int id, OverworldBiome official) {
+            if (this.old == null) {
+                this.old = new int[this.cells.length];
+                Arrays.fill(this.old, -1);
+            }
+            int from = at - MIN_CELL_Y;
+            Arrays.fill(this.old, from, from + OLD_CELLS_Y, id);
+            if (official == null) return;
+            Arrays.fill(this.cells, from, from + OLD_CELLS_Y, (byte) official.ordinal());
+            this.present |= 1L << official.ordinal();
+        }
+
+        /** Whether some of its blocks can have one of the biomes of {@link #mask}. */
+        public boolean hasAny(long mask) {
+            return (this.present & mask) != 0L;
+        }
+
+        public OverworldBiome at(int x, int y, int z) {
+            return OverworldBiome.of(this.cells[this.cell(x, y, z)]);
+        }
+
+        /** The id of the biome of old terrain that is the one of a block, or -1. */
+        public int oldAt(int x, int y, int z) {
+            return this.old == null ? -1 : this.old[this.cell(x, y, z)];
+        }
+
+        /** Which of the cells around a block gives it its biome. Below the world of 26.4 all is as at its bottom. */
+        private int cell(int x, int blockY, int z) {
+            int y = Math.max(blockY, OverworldChunk.MIN_Y);
+            int at = ((BiomeZoom.cell(x) - this.cellX) * SIZE + BiomeZoom.cell(z) - this.cellZ) * SIZE_Y
+                + BiomeZoom.cell(y)
+                - MIN_CELL_Y;
+            byte[] c = this.cells;
+            byte biome = c[at];
+            int far = at + SIZE * SIZE_Y;
+            if (this.old != null || biome != c[at + 1]
+                || biome != c[at + SIZE_Y]
+                || biome != c[at + SIZE_Y + 1]
+                || biome != c[far]
+                || biome != c[far + 1]
+                || biome != c[far + SIZE_Y]
+                || biome != c[far + SIZE_Y + 1]) {
+                int nearest = OverworldBiomes.this.zoom.nearest(x, y, z);
+                return ((nearest & 4) == 0 ? at : far) + (nearest & 1) * SIZE_Y + (nearest >> 1 & 1);
+            }
+            return at;
+        }
+    }
+
+    public static long mask(OverworldBiome... biomes) {
+        long mask = 0L;
+        for (OverworldBiome biome : biomes) mask |= 1L << biome.ordinal();
+        return mask;
+    }
+}

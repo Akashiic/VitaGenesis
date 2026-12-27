@@ -75,6 +75,10 @@ public final class XoroshiroRandom {
         return this.nextLong() >>> 64 - bits;
     }
 
+    public boolean nextBoolean() {
+        return (this.nextLong() & 1L) != 0L;
+    }
+
     public float nextFloat() {
         return this.nextBits(24) * 5.9604645E-8F;
     }

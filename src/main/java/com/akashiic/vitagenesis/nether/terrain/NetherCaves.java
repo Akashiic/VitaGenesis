@@ -1,8 +1,8 @@
 package com.akashiic.vitagenesis.nether.terrain;
 
-import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
-import com.akashiic.vitagenesis.nether.noise.Sine;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 import com.akashiic.vitagenesis.noise.Mth;
+import com.akashiic.vitagenesis.noise.Sine;
 
 /**
  * 26.4 {@code CaveWorldCarver} with the numbers of {@code carver/nether_cave}, the only carver of the five biomes.

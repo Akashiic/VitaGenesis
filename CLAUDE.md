@@ -20,7 +20,9 @@
   gravada no chunk (`NewChunks`), desligável em `surface.plants` e `surface.oceans`; e as estruturas acima de 0
   do pacote `structure`, que só nascem onde nenhum chunk do lugar delas existia, desligáveis em `structures`;
   e o Nether da 26.4 (pacote `nether`, pedido do dono do projeto em 2026-12-26), inteiro em chunks novos do Nether,
-  desligável em `nether.enabled` (ligado por padrão desde 2026-12-27, depois dos testes no TEOF).
+  desligável em `nether.enabled` (ligado por padrão desde 2026-12-27, depois dos testes no TEOF);
+  e o relevo da superfície da 26.4 (pacote `overworld`, pedido do dono do projeto em 2026-12-27), só em chunks novos do
+  mundo normal, desligado por padrão em `overworld.enabled` até as árvores, minérios e estruturas acompanharem.
 - Arquitetura e decisões em `docs/DESIGN.md`; uso em `README.md`.
 - Prioridade: qualidade técnica e segurança acima de velocidade; testar com evidência antes de afirmar.
 - Limitações do Below Core ou da API: pare e reporte ao usuário (ele corrige o Below Core); não contorne com

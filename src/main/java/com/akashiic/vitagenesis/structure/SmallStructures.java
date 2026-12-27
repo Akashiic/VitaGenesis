@@ -7,7 +7,7 @@ import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.chunk.Chunk;
 
-import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 
 /** The structures that never leave their chunk: they are placed from the terrain of that chunk alone. */
 final class SmallStructures {

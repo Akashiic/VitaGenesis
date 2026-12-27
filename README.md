@@ -164,6 +164,8 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
 | `nether.enabled` | true | terreno, biomas, plantas, minérios e tudo o mais que a 26.4 gera no Nether, em chunks novos (Et Futurum Chrono com os blocos carmesim e distorcidos ligados; sem isso o Nether fica como era) |
 | `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
+| `overworld.enabled` | false | relevo, biomas, água, cavernas e veios da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); árvores, plantas e minérios ainda são os da 1.7.10. Os chunks que já existem não mudam, e o relevo novo se emenda neles |
+| `overworld.modBiomes` / `modBiomeShare` | true / 1,25 | biomas de outros mods no relevo novo, e quanto do terreno do clima deles ocupam (1,25 dá mais ou menos a área que tinham) |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |
 | `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e das do Nether |
 | `structures.mansionBiomes` / `outpostBiomes` / `noBastionBiomes` | listas | biomas, pelo nome |
@@ -216,6 +218,7 @@ tools/selftest.sh -128                                      # idem, piso -128
 tools/selftest.sh -64 -Petfuturum.jar=<etfuturum-...-dev.jar>  # idem, com o Et Futurum Chrono
 tools/clienttest.sh                                         # cliente headless (xvfb-run; EGL/Mesa: libegl1 libegl-mesa0 libgles2)
 tools/crucibletest.sh <cópia do servidor>                   # self-test no servidor real (Crucible + pack), linha de comando de produção
+tools/clienttest.sh overworld               # imagens do relevo novo no cliente
 tools/netherbench.sh <servidor> <cenários> <saída> <cenário>...  # tempo do Nether: 1.7.10, Netherlicious, novo, pack inteiro
 ```
 

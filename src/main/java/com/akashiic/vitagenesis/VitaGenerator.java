@@ -17,6 +17,8 @@ import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.noise.XoroshiroRandom;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 import com.akashiic.vitagenesis.structure.DeepStructures;
 import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.surface.NewChunks;
@@ -43,6 +45,28 @@ final class VitaGenerator implements IDeepGenerator {
 
     CaveFeatures features(long seed) {
         return this.features.computeIfAbsent(seed, CaveFeatures::new);
+    }
+
+    /** What the structures below 0 do to the ground of a chunk, or null. */
+    OverworldTerrainGenerator.Shaper shaper(WorldServer world, int chunkX, int chunkZ) {
+        DeepStructures structures = Structures.deep(world, this.features(world.getSeed()));
+        if (structures == null) return null;
+        int ceiling = CaveConfig.settings()
+            .ceiling();
+        DeepCaves.Shaper shaper = structures.shaper(chunkX, chunkZ, ceiling);
+        if (!shaper.shapes()) return null;
+        return new OverworldTerrainGenerator.Shaper() {
+
+            @Override
+            public int top() {
+                return ceiling;
+            }
+
+            @Override
+            public double density(int x, int y, int z) {
+                return shaper.density(x, y, z);
+            }
+        };
     }
 
     /** Drops the per-seed caches (server stopped: the next world may have another seed, Mystcraft ages add more). */
@@ -75,7 +99,8 @@ final class VitaGenerator implements IDeepGenerator {
             + Ores.describe()
             + CaveFeatures.describe()
             + Structures.describe()
-            + ExternalFeatures.describe();
+            + ExternalFeatures.describe()
+            + (OverworldConfig.enabled ? " overworld" : "");
     }
 
     /** Only {@link LayerConfig#dimensions}: other dimensions may have an underground of their own. */
@@ -98,6 +123,11 @@ final class VitaGenerator implements IDeepGenerator {
     public void generateTerrain(Chunk chunk, int minY, long seed, boolean retrogen) {
         long t = System.nanoTime();
         if (!retrogen) NewChunks.mark(chunk);
+        if (!retrogen
+            && OverworldGeneration.fillDeep(chunk, BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID))) {
+            GenStats.add(GenStats.TERRAIN, System.nanoTime() - t);
+            return;
+        }
         // the layer itself, always: VitaGenesis is what the deep layer is made of
         DeepLayer.generate(chunk, minY, this.bedrock.computeIfAbsent(seed, DeepLayer::bedrockRandom));
         if (!CaveConfig.enabled || retrogen && !CaveConfig.retrogen) {
@@ -144,8 +174,9 @@ final class VitaGenerator implements IDeepGenerator {
     @Override
     public void onLit(WorldServer world, Chunk chunk) {
         OceanLife.light(world, chunk);
-        if (!CaveConfig.enabled || !FeatureConfig.flowingFluids) return;
         NBTTagCompound data = BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID);
+        if (FeatureConfig.flowingFluids) OverworldGeneration.startFluids(world, chunk, data);
+        if (!CaveConfig.enabled || !FeatureConfig.flowingFluids) return;
         // decorated while VitaGenesis was off: what is there may be what players built
         if (!data.getBoolean(DECORATED)) return;
         long t = System.nanoTime();

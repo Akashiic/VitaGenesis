@@ -1,5 +1,6 @@
 package com.akashiic.vitagenesis.nether.noise;
 
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 import com.akashiic.vitagenesis.noise.XoroshiroRandom;
 
 /**

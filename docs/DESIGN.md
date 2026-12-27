@@ -487,6 +487,74 @@ depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
 A fase `nether-structures` do self-test acha as quatro no terreno novo e confere blocos, baús, spawners, mobs, conquistas
 e `/locate`.
 
+### 8.7 Superfície da 26.4 (porte da 26.4.1)
+
+Pacote `overworld`, desligado por padrão (`overworld.enabled`). Vale para a dimensão 0, em mundo do tipo padrão, com o
+gerador e o `WorldChunkManager` originais, e só para chunks novos. Um chunk novo é gerado inteiro de uma vez, do piso ao
+Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
+
+| Peça | Papel |
+|---|---|
+| `noise`, `biome`, `terrain` | o porte, sem classes do jogo: densidade, aquíferos, veios, biomas, superfície, cavernas e carvers |
+| `OverworldGenerator` | estende `ChunkProviderGenerate`: põe os blocos, guarda o que é abaixo de 0 até o Below Core pedir, e herda estruturas e população da 1.7.10 com seus eventos |
+| `OverworldChunkManager` | os biomas para o resto do jogo; pode ser chamado de qualquer thread |
+| `WorldBiomes` | bioma da 26.4 para o bioma registrado (`OverworldAPI` do Chrono, por reflexão) e, sem ele, o antigo mais parecido |
+| `ModBiomes` | biomas de outros mods |
+| `OverworldGeneration` | troca o gerador ao carregar o mundo, e acorda os fluidos no `onLit` |
+
+**Fidelidade.** Com o piso em −64, os blocos são os da 26.4.1, um por um (`OverworldParityTest`, 360 chunks em 3
+sementes). Com piso mais baixo, tudo de Y 0 para cima continua igual, o que fica preso ao fundo (lava, piso, veios de
+ferro) acompanha o piso, e carvers a mais preenchem o que passa de −64.
+
+**Biomas de outros mods.** Regiões de uns 400 blocos sorteiam um bioma das listas do `BiomeManager` do clima, pelo peso, e
+ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superfície dele próprio (`genTerrainBlocks`).
+Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não estão na lista do Forge (o jogo os soma em
+`GenLayerBiome`), então o peso deles entra à parte.
+
+**Testes no servidor** (2026-12-27; self-test `overworld*`, Java 21, piso −128): rocha e fluidos no lugar que o porte
+manda, o mesmo depois de reiniciar, nenhum bloco mudado em chunks da 1.7.10 cercados por novos. O terreno custa 6 a 8 ms
+por chunk dentro do jogo; no TEOF 7.9, o chunk inteiro, com todos os mods, 19 a 28 ms.
+
+**O que ainda é da 1.7.10:** árvores, plantas, minérios acima de 0, lagos, masmorras e estruturas. A faixa de deepslate do
+Et Futurum até Y 22 e os blobs de granito e afins também continuam por cima do relevo novo.
+
+**Limites conhecidos.** Para um chunk que ainda não existe, o `OverworldChunkManager` só sabe a altura aproximada do chão;
+na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
+uma caverna aberta para o céu fica escura dali para baixo.
+
+### 8.8 Passagem do terreno antigo para o novo (porte da 26.4.1)
+
+Pacote `overworld/blend`, usado pelo `OverworldGenerator` (§8.7). É o `Blender`/`BlendingData` oficial: um chunk novo a até 7
+chunks de um antigo recebe a altura dele, que se desfaz com a distância.
+
+| Peça | Papel |
+|---|---|
+| `Blender` | por chunk novo: `alpha` e `offset` (altura, em 27 células de 4 blocos), `density` (2 células), `biome` e `blocksCarver` |
+| `OldChunk` | por chunk antigo: altura, densidade e bioma das colunas da borda que olham para chunks novos; o terreno antigo é Y 0 a 255 |
+| `SavedChunk`, `GroundBlocks` | lê blocos e biomas do NBT salvo (1.7.10, EndlessIDs e NotEnoughIDs) e diz o que é chão sem ter um mundo |
+| `OldTerrain` | por mundo: acha os chunks antigos, com cache; nunca carrega nem altera um chunk |
+| `ChunkStates` | o que se sabe de cada chunk, em `data/vitagenesis_terrain` |
+
+**Quem é antigo.** Todo chunk que existe sem a marca `vitagenesis:terrain` (raiz do NBT). A `N` de `NewChunks` não serve:
+os chunks de relevo antigo feitos por versões anteriores do VitaGenesis também a têm. Para não ler todos os vizinhos,
+`since.dat` guarda quando o mundo passou a ter terreno novo: o que foi salvo antes disso é antigo só pela data na tabela da
+região. Os `r.X.Z.dat` guardam o resto e podem ser apagados (o NBT responde); **`since.dat` não**: sem ele tudo o que existe
+passa a contar como antigo.
+
+**Ligação com o gerador.** `OldTerrain.register()` uma vez no início, sempre; `OldTerrain.of(world)` antes do primeiro chunk
+novo; `blender(x, z)` por chunk; `markNew(chunk)` em cada chunk novo. `alpha` e `offset` dependem do chunk que se está
+gerando, também fora dele, então um cache de colunas não pode passar de um chunk para outro quando o `Blender` não é vazio.
+
+**Diferenças para a 26.4.1**, de propósito:
+- `blocksCarver` protege os 4 blocos junto do terreno antigo. A 26.4.1 inverteu esse filtro e só deixa cavernas ali.
+- Na última coluna de um chunk (x ou z = 15) o jogo pega o bioma da borda oposta; aqui é o da própria coluna.
+- O chão dos biomas de outros mods (`topBlock`) também conta como superfície.
+- Fluidos da borda não são acordados (`generateBorderTicks`): a água poderia escorrer para dentro do chunk antigo.
+
+Conferido em 336 casos bit a bit (`tools/parity/BlendReference.java`): borda reta, canto, ilhas, chunks soltos e buraco.
+Num servidor de teste (Java 21, 1.600 chunks antigos), achar e misturar custa de 0,1 a 0,4 ms por chunk novo; ler um chunk
+da região, 0,25 ms.
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o

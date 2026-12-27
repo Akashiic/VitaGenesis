@@ -17,8 +17,8 @@ import static com.akashiic.vitagenesis.nether.terrain.NetherChunk.WARPED_WART;
 
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
 import com.akashiic.vitagenesis.nether.noise.ColumnNoise;
-import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
 import com.akashiic.vitagenesis.nether.noise.NetherNoises;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 
 /** {@code material_rule/nether}: which block the rock is, one column at a time. */
 final class NetherSurface {
