@@ -58,6 +58,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code overworld} and {@code overworld-reload}: {@link OverworldTest}, in a world of its own.</li>
  * <li>{@code overworld-structures}: {@link OldStructureTest} and those of {@link StructureTest} on the new surface;
  * a second time in the same world it also compares.</li>
+ * <li>{@code overworld-old-ores}: the same with the ores of 1.7.10.</li>
  * <li>{@code overworld-old} and {@code overworld-blend}: chunks of 1.7.10, and then the new surface around them.</li>
  * </ul>
  * The report is {@code vitagenesis-selftest-<phase>.txt} in the server directory.
@@ -162,6 +163,7 @@ public final class SelfTest {
                 new NetherTest(this.report(), phase.equals("nether-reload")).run();
                 return;
             case "overworld":
+            case "overworld-old-ores":
             case "overworld-reload":
                 new OverworldTest(this.report(), world).run(phase.equals("overworld-reload"));
                 return;
@@ -345,7 +347,8 @@ public final class SelfTest {
     public static void registerFeatures() {
         String phase = System.getProperty("vitagenesis.selftest.phase", "full");
         if (phase.startsWith("nether")) NetherTest.configure(phase.equals("nether-structures"));
-        if (phase.startsWith("overworld")) OverworldTest.configure(!phase.equals("overworld-old"));
+        if (phase.startsWith("overworld"))
+            OverworldTest.configure(!phase.equals("overworld-old"), phase.equals("overworld-old-ores"));
         TestFeatures.register();
     }
 

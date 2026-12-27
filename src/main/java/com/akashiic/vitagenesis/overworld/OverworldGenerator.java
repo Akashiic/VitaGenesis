@@ -2,6 +2,7 @@ package com.akashiic.vitagenesis.overworld;
 
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
 import java.util.WeakHashMap;
@@ -22,7 +23,6 @@ import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
-import com.akashiic.vitagenesis.overworld.blend.Blender;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.terrain.BaseHeights;
 import com.akashiic.vitagenesis.overworld.terrain.ColumnCache;
@@ -45,6 +45,8 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     private static final int HEIGHT = 256;
     /** The soil of a biome goes no further below the level of the surface. */
     private static final int SOIL_DEPTH = 16;
+    /** Features look at the biomes of 3 x 3 chunks, and players generate them in rows. */
+    private static final int AREAS = 256;
 
     private final WorldServer world;
     private final int minY;
@@ -59,6 +61,14 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     /** What is below 0 of the chunks that Below Core has not asked for yet. */
     private final Map<Chunk, Ground> waiting = new WeakHashMap<>();
     private double[] stone = new double[256];
+    /** The biomes of the chunks that were asked for last. */
+    private final Map<Long, OverworldBiomes.Area> areas = new LinkedHashMap<>(16, 0.75F, true) {
+
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, OverworldBiomes.Area> eldest) {
+            return this.size() > AREAS;
+        }
+    };
 
     OverworldGenerator(WorldServer world, OverworldChunkManager manager, OverworldGeneration.Shapers shapers) {
         super(
@@ -81,11 +91,41 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         return this.generate(chunkX, chunkZ).codes;
     }
 
+    private static long key(int chunkX, int chunkZ) {
+        return (long) chunkX << 32 | chunkZ & 0xFFFFFFFFL;
+    }
+
+    /** The biomes of a chunk in three dimensions, or null for one of the old ground. */
+    public OverworldBiomes.Area biomes(int chunkX, int chunkZ) {
+        long key = key(chunkX, chunkZ);
+        OverworldBiomes.Area area = this.areas.get(key);
+        if (area == null) {
+            if (this.isOld(chunkX, chunkZ)) return null;
+            area = this.terrain.biomes(chunkX, chunkZ, this.oldTerrain.blender(chunkX, chunkZ), WorldBiomes::official);
+            this.areas.put(key, area);
+        }
+        return area;
+    }
+
+    /** The biome of a block, or null in a chunk of the old ground. */
+    public OverworldBiome biome(int x, int y, int z) {
+        OverworldBiomes.Area area = this.biomes(x >> 4, z >> 4);
+        return area == null ? null : area.at(x, y, z);
+    }
+
+    /** Whether a chunk existed before this generator, and must stay as it is. */
+    public boolean isOld(int chunkX, int chunkZ) {
+        return this.oldTerrain.isOld(chunkX, chunkZ);
+    }
+
     private Ground generate(int chunkX, int chunkZ) {
-        Blender blender = this.oldTerrain.blender(chunkX, chunkZ);
-        OverworldBiomes.Area area = this.terrain.biomes(chunkX, chunkZ, blender, WorldBiomes::official);
+        // first, as the structures ask for the biomes of other chunks
+        OverworldTerrainGenerator.Shaper shaper = this.shapers.of(this.world, chunkX, chunkZ);
+        OverworldBiomes.Area area = this.terrain
+            .biomes(chunkX, chunkZ, this.oldTerrain.blender(chunkX, chunkZ), WorldBiomes::official);
+        this.areas.put(key(chunkX, chunkZ), area);
         Ground ground = new Ground(area, OverworldChunk.size(this.minY));
-        this.terrain.generate(area, this.shapers.of(this.world, chunkX, chunkZ), ground.codes, ground.flowing);
+        this.terrain.generate(area, shaper, ground.codes, ground.flowing);
         for (int i = 0; i < 256; i++) {
             int x = i & 15;
             int z = i >> 4;
@@ -227,7 +267,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     }
 
     /** Whether a fluid from this column could get to a chunk that must not change. */
-    private boolean reachesOldTerrain(Chunk chunk, int x, int z) {
+    public boolean reachesOldTerrain(Chunk chunk, int x, int z) {
         int sideX = x < 8 ? -1 : 1;
         int sideZ = z < 8 ? -1 : 1;
         return this.oldTerrain.isOld(chunk.xPosition + sideX, chunk.zPosition)

@@ -29,6 +29,10 @@ final class GlowLichen {
     }
 
     static void place(Level lv, Random r, int x, int y, int z) {
+        if (lv.exact()) {
+            FaceGrowth.lichen(lv, r, x, y, z);
+            return;
+        }
         if (!lv.air(x, y, z)) return;
         int[] dirs = shuffled(r, -1);
         if (grow(lv, r, x, y, z, dirs)) return;

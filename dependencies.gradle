@@ -31,8 +31,11 @@ dependencies {
 
     compileOnly("org.jetbrains:annotations:26.0.2")
 
+    testImplementation(files(bellowJar("api")))
     testImplementation(platform('org.junit:junit-bom:5.9.2'))
     testImplementation('org.junit.jupiter:junit-jupiter')
+    // for the configs of GTNHLib, which has it in the game only
+    testRuntimeOnly('it.unimi.dsi:fastutil:8.5.15')
     testRuntimeOnly('org.junit.platform:junit-platform-launcher')
 }
 

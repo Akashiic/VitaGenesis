@@ -56,6 +56,7 @@ public final class StructureTest {
         void line(String text);
     }
 
+    private static final int SULFUR_Y = -30;
     private static final int RADIUS = 9;
     private static final int SMALL_RADIUS = 4;
 
@@ -488,18 +489,26 @@ public final class StructureTest {
         this.report.check(ok, kind.id + " spawns: " + names);
     }
 
+    /** The nearest column with sulfur caves at {@link #SULFUR_Y}: on the new surface they are not those of a column. */
+    private static int[] findSulfur(WorldServer world, CaveFeatures caves) {
+        for (int r = 0; r <= 100; r++)
+            for (int a = -r; a <= r; a++) for (int[] c : new int[][] { { a, -r }, { a, r }, { -r, a }, { r, a } }) {
+                int x = (c[0] << 4) + 8;
+                int z = (c[1] << 4) + 8;
+                if (caves.caveBiome(world, x, SULFUR_Y, z) == CaveBiomes.SULFUR) return new int[] { x, z };
+            }
+        return null;
+    }
+
     private void sulfurCubes(WorldServer world, CaveFeatures caves) {
-        int[] area = SelfTest.findArea(world, caves, CaveBiomes.SULFUR);
-        if (area == null) {
+        int[] at = findSulfur(world, caves);
+        if (at == null) {
             this.report.line("no sulfur caves");
             return;
         }
-        int x = (area[0] << 4) + 8;
-        int z = (area[1] << 4) + 8;
-        for (int i = 0; i < 64 && caves.caveBiome(world, x, z) != CaveBiomes.SULFUR; i++) x++;
         int cubes = 0;
         for (int i = 0; i < 200; i++) {
-            BiomeGenBase.SpawnListEntry e = world.spawnRandomCreature(EnumCreatureType.monster, x, -30, z);
+            BiomeGenBase.SpawnListEntry e = world.spawnRandomCreature(EnumCreatureType.monster, at[0], SULFUR_Y, at[1]);
             if (e != null && e.entityClass.getSimpleName()
                 .equals("EntitySulfurCube")) cubes++;
         }

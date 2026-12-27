@@ -59,6 +59,8 @@ final class LushCaves {
         int rz = Placement.uniform(r, 4, 7) + 1;
         Set<Long> placed = new HashSet<>();
         List<long[]> order = new ArrayList<>();
+        // the game goes through a hash set of the positions
+        Set<Position> positions = new HashSet<>();
         ForgeDirection toSurface = dy < 0 ? ForgeDirection.DOWN : ForgeDirection.UP;
         for (int x = -rx; x <= rx; x++) {
             boolean edgeX = x == -rx || x == rx;
@@ -74,13 +76,18 @@ final class LushCaves {
                 for (int k = 0; !lv.air(px, py, pz) && k < verticalRange; k++) py -= dy;
                 int sy = py + dy;
                 if (!lv.air(px, py, pz) || !lv.sturdy(px, sy, pz, toSurface.getOpposite())) continue;
-                int d = Placement.uniform(r, depthMin, depthMax)
+                int d = (lv.exact() && depthMin == depthMax ? depthMin : Placement.uniform(r, depthMin, depthMax))
                     + (extraBottomChance > 0.0F && r.nextFloat() < extraBottomChance ? 1 : 0);
                 if (placeGround(lv, px, sy, pz, dy, d, ground, replaceable)) {
                     long key = key(px, sy, pz);
                     if (placed.add(key)) order.add(new long[] { px, sy, pz });
                 }
             }
+        }
+        if (lv.exact()) {
+            for (long[] p : order) positions.add(new Position(p));
+            order.clear();
+            for (Position p : positions) order.add(p.at);
         }
         List<long[]> result = order;
         if (waterlogged) {
@@ -96,7 +103,9 @@ final class LushCaves {
             result = new ArrayList<>(order);
             result.removeAll(water);
         }
-        if (vegetation != null && vegetationChance > 0.0F) {
+        if (lv.exact() && waterlogged && vegetation != null) {
+            result = onTheRim(lv, r, order, result, vegetationChance, vegetation);
+        } else if (vegetation != null && vegetationChance > 0.0F) {
             for (long[] p : result) {
                 if (r.nextFloat() < vegetationChance) vegetation.place(lv, r, (int) p[0], (int) p[1] - dy, (int) p[2]);
             }
@@ -104,6 +113,49 @@ final class LushCaves {
         Set<Long> keys = new HashSet<>();
         for (long[] p : result) keys.add(key((int) p[0], (int) p[1], (int) p[2]));
         return keys;
+    }
+
+    /**
+     * The plants of a pool stand in its water in 26.4, where the blocks of 1.7.10 cannot. They draw the same numbers,
+     * and as many others grow around the water.
+     */
+    private static List<long[]> onTheRim(Level lv, Random r, List<long[]> ground, List<long[]> rim, float chance,
+        Vegetation vegetation) {
+        List<long[]> water = new ArrayList<>(ground);
+        water.removeAll(rim);
+        int plants = 0;
+        for (int i = water.size(); i > 0; i--) {
+            if (r.nextFloat() >= chance) continue;
+            plants++;
+            drawDripleaf(r);
+        }
+        if (plants == 0 || rim.isEmpty()) return rim;
+        Random own = new Random(ground.get(0)[0] * 341873128712L + ground.get(0)[2] * 132897987541L);
+        for (int i = 0; i < plants; i++) {
+            long[] p = rim.get(own.nextInt(rim.size()));
+            vegetation.place(lv, own, (int) p[0], (int) p[1] + 1, (int) p[2]);
+        }
+        return rim;
+    }
+
+    /** With the hash of the {@code BlockPos} of the game. */
+    private static final class Position {
+
+        final long[] at;
+
+        Position(long[] at) {
+            this.at = at;
+        }
+
+        @Override
+        public int hashCode() {
+            return ((int) this.at[1] + (int) this.at[2] * 31) * 31 + (int) this.at[0];
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Position position && java.util.Arrays.equals(this.at, position.at);
+        }
     }
 
     private static long key(int x, int y, int z) {
@@ -223,15 +275,30 @@ final class LushCaves {
 
     /** {@code dripleaf}: small in one of five cases, else big with a stem of 0..4 (weight 2) or none (weight 1). */
     static void dripleaf(Level lv, Random r, int x, int y, int z) {
+        if (lv.exact()) {
+            int[] drawn = drawDripleaf(r);
+            dripleaf(lv, x, y, z, drawn[0] < 0, drawn[1], drawn[0]);
+            return;
+        }
         boolean small = r.nextInt(5) == 0;
         int facing = r.nextInt(4);
+        dripleaf(lv, x, y, z, small, facing, small ? 0 : Placement.weightedUniform(r, DRIPLEAF_STEMS));
+    }
+
+    /** As 26.4 draws it: the height of the stem or -1 for a small one, and the side it faces. */
+    private static int[] drawDripleaf(Random r) {
+        int kind = r.nextInt(5);
+        if (kind == 0) return new int[] { -1, r.nextInt(4) };
+        return new int[] { r.nextInt(3) < 2 ? r.nextInt(5) : 0, kind - 1 };
+    }
+
+    private static void dripleaf(Level lv, int x, int y, int z, boolean small, int facing, int stem) {
         if (small) {
             if (!lv.air(x, y, z) || !lv.air(x, y + 1, z) || !lv.writable(x, y + 1, z)) return;
             lv.set(x, y, z, CaveBlocks.smallDripleaf, facing);
             lv.set(x, y + 1, z, CaveBlocks.smallDripleaf, facing | 8);
             return;
         }
-        int stem = Placement.weightedUniform(r, DRIPLEAF_STEMS);
         // block_column: every block needs air above it, and a column cut short keeps its leaf
         int free = 0;
         while (free <= stem && lv.air(x, y + 1 + free, z)) free++;

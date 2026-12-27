@@ -141,7 +141,7 @@ public final class WorldEvents {
         }
         if (!CaveConfig.enabled || !NewChunks.applies(world) || !BellowAPI.hasDeepLayers(world)) return;
         CaveFeatures caves = this.features.apply(world.getSeed());
-        int biome = caves.caveBiome(world, event.x, event.z);
+        int biome = caves.caveBiome(world, event.x, event.y, event.z);
         if (biome == CaveBiomes.DEEP_DARK || Structures.at(world, caves, event.x, event.y, event.z) != null) {
             event.setCanceled(true);
         } else if (biome == CaveBiomes.SULFUR && event.type == EnumCreatureType.monster) {

@@ -83,7 +83,7 @@ final class VitaGenerator implements IDeepGenerator {
             + CaveFeatures.describe()
             + Structures.describe()
             + ExternalFeatures.describe()
-            + (OverworldConfig.enabled ? " overworld" : "");
+            + (OverworldConfig.enabled ? OverworldConfig.oldOres ? " overworld=oldOres" : " overworld" : "");
     }
 
     /** Only {@link LayerConfig#dimensions}: other dimensions may have an underground of their own. */
@@ -133,32 +133,41 @@ final class VitaGenerator implements IDeepGenerator {
     public void decorate(IDeepRegion region) {
         long t = System.nanoTime();
         Structures.below(region.world(), region.centerChunkX(), region.centerChunkZ());
+        CaveFeatures features = this.features(region.seed());
+        if (features.decorateNew(region)) {
+            this.markDecorated(region);
+            GenStats.add(GenStats.DECORATION, System.nanoTime() - t);
+            return;
+        }
         if (!CaveConfig.enabled) {
-            this.features.computeIfAbsent(region.seed(), CaveFeatures::new)
-                .decorateOres(
-                    region,
-                    CaveConfig.settings()
-                        .ceiling());
+            features.decorateOres(
+                region,
+                CaveConfig.settings()
+                    .ceiling());
             GenStats.add(GenStats.DECORATION, System.nanoTime() - t);
             return;
         }
         try {
-            this.features.computeIfAbsent(region.seed(), CaveFeatures::new)
-                .decorate(region, CaveConfig.settings());
+            features.decorate(region, CaveConfig.settings());
         } finally {
             // ours to start the fluids of, even if a feature failed
-            Chunk centre = region.chunkAt(region.centerChunkX() << 4, region.centerChunkZ() << 4);
-            BellowAPI.getGeneratorData(centre, VitaGenesis.GENERATOR_ID)
-                .setBoolean(DECORATED, true);
-            centre.setChunkModified();
+            this.markDecorated(region);
         }
         GenStats.add(GenStats.DECORATION, System.nanoTime() - t);
+    }
+
+    private void markDecorated(IDeepRegion region) {
+        Chunk centre = region.chunkAt(region.centerChunkX() << 4, region.centerChunkZ() << 4);
+        BellowAPI.getGeneratorData(centre, VitaGenesis.GENERATOR_ID)
+            .setBoolean(DECORATED, true);
+        centre.setChunkModified();
     }
 
     @Override
     public void onLit(WorldServer world, Chunk chunk) {
         OceanLife.light(world, chunk);
         NBTTagCompound data = BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID);
+        CaveFeatures.light(world, chunk, data);
         if (FeatureConfig.flowingFluids) OverworldGeneration.startFluids(world, chunk, data);
         if (!CaveConfig.enabled || !FeatureConfig.flowingFluids) return;
         // decorated while VitaGenesis was off: what is there may be what players built

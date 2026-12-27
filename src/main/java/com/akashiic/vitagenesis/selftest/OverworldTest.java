@@ -14,6 +14,7 @@ import java.util.zip.CRC32;
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
+import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
@@ -68,8 +69,9 @@ final class OverworldTest {
     /**
      * Also makes a biome of another mod, but where there may be real ones ({@code -Dvitagenesis.selftest.biome=false}).
      */
-    static void configure(boolean enabled) {
+    static void configure(boolean enabled, boolean oldOres) {
         OverworldConfig.enabled = enabled;
+        OverworldConfig.oldOres = oldOres;
         if (!Boolean.parseBoolean(System.getProperty("vitagenesis.selftest.biome", "true"))) return;
         int id = 60;
         while (BiomeGenBase.getBiomeGenArray()[id] != null) id++;
@@ -103,7 +105,8 @@ final class OverworldTest {
         }
         this.report.line("biomes " + biomes);
         this.report.line("blocks " + blocks);
-        if (!reload) this.share();
+        this.underground();
+        if (!reload && !OverworldConfig.oldOres) this.share();
         File file = new File(CHECKSUM_FILE);
         if (reload) {
             String before = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
@@ -209,6 +212,66 @@ final class OverworldTest {
         if (y >= 0) return chunk.getBlock(x, y, z);
         ExtendedBlockStorage section = BellowAPI.getDeepSection(chunk, y >> 4);
         return section == null ? Blocks.air : section.getBlockByExtId(x, y & 15, z);
+    }
+
+    /** What generates under the ground, for all chunks of the areas, and if its light is right. */
+    private void underground() {
+        Map<String, Integer> above = new TreeMap<>();
+        Map<String, Integer> below = new TreeMap<>();
+        int[] dark = new int[2];
+        int lamps = 0;
+        int diamondsAt = 0;
+        int chunks = 0;
+        int radius = RADIUS - 3;
+        for (int[] area : AREAS) {
+            for (int cx = area[0] - radius; cx <= area[0] + radius; cx++) {
+                for (int cz = area[1] - radius; cz <= area[1] + radius; cz++) {
+                    Chunk chunk = this.world.getChunkFromChunkCoords(cx, cz);
+                    chunks++;
+                    for (int i = 0; i < 256; i++) {
+                        for (int y = this.minY; y < 256; y++) {
+                            int x = i & 15;
+                            int z = i >> 4;
+                            Block block = this.block(chunk, x, y, z);
+                            String name = Block.blockRegistry.getNameForObject(block)
+                                .replaceAll(".*:", "");
+                            if (name.matches(".*ore.*|stone_1|tuff|mob_spawner|glow_lichen|amethyst.*|calcite")
+                                || name.matches("dripstone_block|pointed_dripstone|sculk.*|cave_vine.*|moss.*|geode.*")
+                                || name.matches("deepslate|sulfur.*|icicle|packed_ice|clay|spore_blossom"))
+                                (y < 0 ? below : above).merge(name, 1, Integer::sum);
+                            if (block == Blocks.diamond_ore) diamondsAt = Math.max(diamondsAt, y);
+                            if (block.getLightValue() == 0 || block.getMaterial() == Material.lava) continue;
+                            // the game plants them while chunks nearby are missing, and then leaves out their light
+                            if (block == Blocks.brown_mushroom) continue;
+                            lamps++;
+                            int light = this.world.getSavedLightValue(EnumSkyBlock.Block, cx << 4 | x, y, cz << 4 | z);
+                            int value = block.getLightValue(this.world, cx << 4 | x, y, cz << 4 | z);
+                            if (light < value) {
+                                dark[y < 0 ? 0 : 1]++;
+                                if (dark[0] + dark[1] <= 10) this.report.line(
+                                    name + " without its light at "
+                                        + (cx << 4 | x)
+                                        + " "
+                                        + y
+                                        + " "
+                                        + (cz << 4 | z)
+                                        + ": "
+                                        + light
+                                        + " of "
+                                        + value);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        this.report.line("under the ground of " + chunks + " chunks, from 0 up: " + above);
+        this.report.line("and below 0: " + below);
+        this.report.check(
+            dark[0] + dark[1] == 0,
+            lamps + " blocks that shine, without their light: " + dark[1] + " from 0 up, " + dark[0] + " below");
+        this.report.check(above.getOrDefault("coal_ore", 0) > chunks * 20, "coal from 0 up");
+        if (!OverworldConfig.oldOres) this.report.check(diamondsAt <= 16, "highest diamond at " + diamondsAt);
     }
 
     /** How much of a large area each biome has. */

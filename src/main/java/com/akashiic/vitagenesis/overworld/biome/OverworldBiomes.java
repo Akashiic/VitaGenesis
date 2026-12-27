@@ -17,10 +17,13 @@ import com.akashiic.vitagenesis.overworld.terrain.OverworldDensity;
 public final class OverworldBiomes {
 
     private static final int SIZE = 6;
-    /** The heights of old terrain, 0 to 255. */
-    private static final int OLD_CELLS_Y = 64;
     private static final int MIN_CELL_Y = BiomeZoom.cell(OverworldChunk.MIN_Y);
-    private static final int SIZE_Y = BiomeZoom.cell(OverworldChunk.TOP - 1) + 2 - MIN_CELL_Y;
+    /** Where the world of 26.4 ends, above this one: features ask for biomes there. */
+    private static final int TOP = 320;
+    /** The cells of the world of 26.4. Blocks at its ends that look for others get these. */
+    private static final int BOTTOM_CELL_Y = OverworldChunk.MIN_Y >> 2;
+    private static final int TOP_CELL_Y = TOP - 1 >> 2;
+    private static final int SIZE_Y = TOP_CELL_Y + 2 - MIN_CELL_Y;
 
     private final OverworldNoises noises;
     private final BiomeZoom zoom;
@@ -102,7 +105,8 @@ public final class OverworldBiomes {
                     float offset = OverworldBiomes.this.find(columns, this.cellX + x, this.cellZ + z, biomes);
                     int at = (x * SIZE + z) * SIZE_Y;
                     for (int y = 0; y < SIZE_Y; y++) {
-                        byte biome = biomes.at(depth(MIN_CELL_Y + y, offset));
+                        int cellY = Math.min(Math.max(MIN_CELL_Y + y, BOTTOM_CELL_Y), TOP_CELL_Y);
+                        byte biome = biomes.at(depth(cellY, offset));
                         this.cells[at + y] = biome;
                         this.present |= 1L << biome;
                     }
@@ -119,9 +123,9 @@ public final class OverworldBiomes {
                 Arrays.fill(this.old, -1);
             }
             int from = at - MIN_CELL_Y;
-            Arrays.fill(this.old, from, from + OLD_CELLS_Y, id);
+            Arrays.fill(this.old, from, at + SIZE_Y, id);
             if (official == null) return;
-            Arrays.fill(this.cells, from, from + OLD_CELLS_Y, (byte) official.ordinal());
+            Arrays.fill(this.cells, from, at + SIZE_Y, (byte) official.ordinal());
             this.present |= 1L << official.ordinal();
         }
 
@@ -139,24 +143,23 @@ public final class OverworldBiomes {
             return this.old == null ? -1 : this.old[this.cell(x, y, z)];
         }
 
-        /** Which of the cells around a block gives it its biome. Below the world of 26.4 all is as at its bottom. */
-        private int cell(int x, int blockY, int z) {
-            int y = Math.max(blockY, OverworldChunk.MIN_Y);
-            int at = ((BiomeZoom.cell(x) - this.cellX) * SIZE + BiomeZoom.cell(z) - this.cellZ) * SIZE_Y
-                + BiomeZoom.cell(y)
-                - MIN_CELL_Y;
+        /** Which of the cells around a block gives it its biome. Outside the world of 26.4 all is as at its ends. */
+        private int cell(int x, int y, int z) {
+            int cellY = Math.min(Math.max(BiomeZoom.cell(y) - MIN_CELL_Y, 0), SIZE_Y - 1);
+            int up = BiomeZoom.cell(y) < MIN_CELL_Y || cellY == SIZE_Y - 1 ? 0 : 1;
+            int at = ((BiomeZoom.cell(x) - this.cellX) * SIZE + BiomeZoom.cell(z) - this.cellZ) * SIZE_Y + cellY;
             byte[] c = this.cells;
             byte biome = c[at];
             int far = at + SIZE * SIZE_Y;
-            if (this.old != null || biome != c[at + 1]
+            if (this.old != null || biome != c[at + up]
                 || biome != c[at + SIZE_Y]
-                || biome != c[at + SIZE_Y + 1]
+                || biome != c[at + SIZE_Y + up]
                 || biome != c[far]
-                || biome != c[far + 1]
+                || biome != c[far + up]
                 || biome != c[far + SIZE_Y]
-                || biome != c[far + SIZE_Y + 1]) {
+                || biome != c[far + SIZE_Y + up]) {
                 int nearest = OverworldBiomes.this.zoom.nearest(x, y, z);
-                return ((nearest & 4) == 0 ? at : far) + (nearest & 1) * SIZE_Y + (nearest >> 1 & 1);
+                return ((nearest & 4) == 0 ? at : far) + (nearest & 1) * SIZE_Y + (nearest >> 1 & 1) * up;
             }
             return at;
         }

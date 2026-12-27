@@ -17,6 +17,8 @@ import com.akashiic.vitagenesis.structure.Structures;
 final class OldStructureTest {
 
     private static final String FILE = "vitagenesis-selftest-old-structures-counts.txt";
+    /** The chunks to load around one. */
+    private static final int TEMPLE = 3;
 
     private final StructureTest.Report report;
     private final WorldServer world;
@@ -32,9 +34,9 @@ final class OldStructureTest {
         this.look("stronghold", 9, "end_portal_frame=12", "stonebrick", "mob_spawner", "iron_bars", "chest");
         this.look("mineshaft", 7, "rail", "planks", "fence", "web");
         this.look("mineshaft_mesa", 7, "rail", "planks", "fence");
-        this.look("desert_pyramid", 3, "tnt=9", "chest", "stone_pressure_plate=1", "sandstone");
-        this.look("jungle_pyramid", 3, "dispenser=2", "chest=2", "lever=3", "mossy_cobblestone");
-        this.look("swamp_hut", 3, "cauldron=1", "flower_pot=1", "crafting_table=1", "planks");
+        this.look("desert_pyramid", TEMPLE, "tnt=9", "chest", "stone_pressure_plate=1", "sandstone");
+        this.look("jungle_pyramid", TEMPLE, "dispenser=2", "chest=2", "lever=3", "mossy_cobblestone");
+        this.look("swamp_hut", TEMPLE, "cauldron=1", "flower_pot=1", "crafting_table=1", "planks");
         this.look("old_village", 7, "cobblestone", "planks", "fence");
         File file = new File(FILE);
         if (file.exists()) this.report.check(
@@ -64,7 +66,7 @@ final class OldStructureTest {
         boolean all = true;
         for (String content : contents) {
             String[] want = content.split("=");
-            int[] n = this.count(Block.getBlockFromName(want[0]), at, radius - 1);
+            int[] n = this.count(Block.getBlockFromName(want[0]), at, radius);
             all &= want.length == 1 ? n[0] + n[1] > 0 : n[0] + n[1] == Integer.parseInt(want[1]);
             found.append(' ')
                 .append(want[0])
@@ -85,10 +87,12 @@ final class OldStructureTest {
 
     private int[] count(Block block, int[] at, int radius) {
         int[] count = new int[2];
-        int minY = BellowAPI.getMinY(this.world);
-        for (int x = (at[0] >> 4) - radius << 4; x < (at[0] >> 4) + radius + 1 << 4; x++)
-            for (int z = (at[2] >> 4) - radius << 4; z < (at[2] >> 4) + radius + 1 << 4; z++)
-                for (int y = minY; y < 128; y++) if (this.world.getBlock(x, y, z) == block) count[y < 0 ? 1 : 0]++;
+        // a temple is one piece: what is around and under it, such as the chests of dungeons, is not its own
+        boolean temple = radius == TEMPLE;
+        int reach = temple ? 16 : (radius - 1) * 16 + 8;
+        int minY = temple ? at[1] - 20 : BellowAPI.getMinY(this.world);
+        for (int x = at[0] - reach; x <= at[0] + reach; x++) for (int z = at[2] - reach; z <= at[2] + reach; z++)
+            for (int y = minY; y < 128; y++) if (this.world.getBlock(x, y, z) == block) count[y < 0 ? 1 : 0]++;
         return count;
     }
 }
