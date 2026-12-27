@@ -11,6 +11,8 @@
 #                 overworld-structures looks at all structures on it in one more new world, twice for reading them back;
 #                 overworld-old-ores: the same surface with the ores of 1.7.10;
 #                 overworld-plants: its trees and plants at a place of each biome, in one more world;
+#                 (only by hand, on a pack: overworld-mods visits the biomes of other mods and lists the free ids;
+#                 overworld-light and overworld-light-old compare light and time of the new ground and that of 1.7.10)
 #                 overworld-old makes chunks of 1.7.10 in one more world and overworld-blend new ones around them
 # Usage: tools/selftest.sh [floor, default -64] [extra gradle args]
 # Needs a Below Core checkout built with ./gradlew build in ../BelowCore (or -Pbellow.dir=<path>).

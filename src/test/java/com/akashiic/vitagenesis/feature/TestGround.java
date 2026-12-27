@@ -52,11 +52,11 @@ final class TestGround implements IDeepRegion, Ground {
         "magma", "sculk", "sculk_catalyst", "copper_ore", "raw_ore_block", "infested_deepslate", "mud", "red_sandstone",
         "coarse_dirt", "reinforced_deepslate", "deepslate_iron_ore", "deepslate_coal_ore", "deepslate_gold_ore",
         "deepslate_redstone_ore", "deepslate_diamond_ore", "deepslate_lapis_ore", "deepslate_copper_ore",
-        "deepslate_emerald_ore" };
+        "deepslate_emerald_ore", "bone", "rooted_dirt" };
     private static final String[] PLANTS = { "amethyst_cluster_1", "amethyst_cluster_2", "sulfur_spike", "icicle",
         "ice_crystal", "moss_carpet", "azalea", "cave_vine", "cave_vine_plant", "spore_blossom", "small_dripleaf",
         "big_dripleaf", "big_dripleaf_stem", "glow_lichen", "sculk_vein", "sculk_sensor", "sculk_shrieker",
-        "powder_snow", "pointed_dripstone" };
+        "powder_snow", "pointed_dripstone", "hanging_roots", "azalea_leaves" };
     private static final Map<Block, String> NAMES = new HashMap<>();
     private static final Map<Long, OverworldTerrainGenerator> GENERATORS = new HashMap<>();
     /** The chunks that were made last. */
@@ -124,10 +124,10 @@ final class TestGround implements IDeepRegion, Ground {
 
         private final boolean solid;
 
-        /** @param solid for sensors and shriekers, whole at the bottom */
-        Plant(boolean solid) {
-            super(solid ? Material.rock : Material.circuits);
-            this.solid = solid;
+        /** @param material rock for sensors and shriekers, whole at the bottom */
+        Plant(Material material) {
+            super(material);
+            this.solid = material == Material.rock;
         }
 
         @Override
@@ -227,7 +227,10 @@ final class TestGround implements IDeepRegion, Ground {
         for (String name : PLANTS) {
             boolean speleothem = name.equals("sulfur_spike") || name.equals("icicle")
                 || name.equals("pointed_dripstone");
-            Block block = speleothem ? new Pointed() : new Plant(name.contains("sculk_s"));
+            Block block = speleothem ? new Pointed()
+                : new Plant(
+                    name.contains("sculk_s") ? Material.rock
+                        : name.endsWith("leaves") ? Material.leaves : Material.circuits);
             register(id++, name, block);
         }
         LayerConfig.fillBlock = "auto";
@@ -236,6 +239,7 @@ final class TestGround implements IDeepRegion, Ground {
         CaveConfig.enabled = true;
         FeatureConfig.geodes = FeatureConfig.dripstoneCaves = FeatureConfig.lushCaves = FeatureConfig.lushPlants = true;
         FeatureConfig.sulfurCaves = FeatureConfig.iceCaves = FeatureConfig.deepDark = FeatureConfig.glowLichen = true;
+        FeatureConfig.fossils = FeatureConfig.caveMarkers = true;
         FeatureConfig.underwaterMagma = FeatureConfig.monsterRooms = FeatureConfig.springs = true;
         ores();
         CaveBlocks.resolve();
@@ -249,6 +253,8 @@ final class TestGround implements IDeepRegion, Ground {
         name("cave_vines", CaveBlocks.caveVine);
         name("cave_vines_plant", CaveBlocks.caveVinePlant);
         name("magma_block", CaveBlocks.magma);
+        name("bone_block", CaveBlocks.bone);
+        name("oak_log", Blocks.log);
     }
 
     /** Not through the registry, which would give the block to the game. */
@@ -341,6 +347,7 @@ final class TestGround implements IDeepRegion, Ground {
         name = name.substring(name.indexOf(':') + 1);
         if (block == CaveBlocks.efrStone) return meta == 1 ? "granite" : meta == 3 ? "diorite" : "andesite";
         if (block == CaveBlocks.azalea && meta == 1) return "flowering_azalea";
+        if (block == CaveBlocks.azaleaLeaves && meta == 1) return "flowering_azalea_leaves";
         if (block == CaveBlocks.amethystCluster1) return meta < 6 ? "small_amethyst_bud" : "medium_amethyst_bud";
         if (block == CaveBlocks.amethystCluster2) return meta < 6 ? "large_amethyst_bud" : "amethyst_cluster";
         return name;

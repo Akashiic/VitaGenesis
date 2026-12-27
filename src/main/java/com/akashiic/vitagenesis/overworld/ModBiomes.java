@@ -20,7 +20,7 @@ import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 /**
  * Where the biomes of other mods are. The land is cut into regions, and in some of them all of a climate belongs to a
  * biome from the list that Forge has for it. The part of the land is that of its weight in the list, as in 1.7.10. The
- * ground stays that of the climate. Immutable.
+ * ground stays that of the climate, unless the mod makes its own. Immutable.
  */
 final class ModBiomes {
 
@@ -30,25 +30,49 @@ final class ModBiomes {
     private static final float BEND = 72.0F;
     /** Desert, savanna and plains, which 1.7.10 adds in {@code GenLayerBiome} and not in the list of the climate. */
     private static final int DESERT_WEIGHT = 60;
+    /** How much of a climate each number of a rare biome has in 1.7.10: one of 13 places is rare. */
+    private static final float RARE_PART = 1.0F / 13.0F / DragonBiomes.VARIANTS;
 
     private final long seed;
     private final FloatNoise bend;
     private final Map<BiomeType, Choice[]> choices = new EnumMap<>(BiomeType.class);
+    /** Whether some biome has its own rivers, and beaches. */
+    private final boolean rivers;
+    private final boolean beaches;
+
+    /** Which biome would be at a block if there was no river or beach. */
+    interface Land {
+
+        OverworldBiome at(int x, int z, OverworldBiome instead);
+    }
 
     ModBiomes(long seed) {
         XoroshiroRandom random = new XoroshiroRandom(seed).forkPositional()
             .fromHashOf("vitagenesis:mod_biomes");
         this.seed = random.nextLong();
         this.bend = new FloatNoise(random, -7, 1.0D, 1.0D, 1.0D, 1.0D, 0.5D);
-        if (!OverworldConfig.modBiomes) return;
-        for (BiomeType type : BiomeType.values()) {
-            Choice[] found = choices(type);
-            if (found.length > 0) this.choices.put(type, found);
+        boolean rivers = false;
+        boolean beaches = false;
+        if (!OverworldConfig.modBiomes) {
+            this.rivers = false;
+            this.beaches = false;
+            return;
         }
+        DragonBiomes dragon = DragonBiomes.find();
+        for (BiomeType type : BiomeType.values()) {
+            Choice[] found = choices(type, dragon);
+            if (found.length > 0) this.choices.put(type, found);
+            for (Choice choice : found) {
+                rivers |= choice.river != null;
+                beaches |= choice.beach != null;
+            }
+        }
+        this.rivers = rivers;
+        this.beaches = beaches;
     }
 
     /** Those of other mods that are where a climate is, with their part of it from the first one on. */
-    private static Choice[] choices(BiomeType type) {
+    private static Choice[] choices(BiomeType type, DragonBiomes dragon) {
         List<BiomeEntry> entries = BiomeManager.getBiomes(type);
         List<Choice> found = new ArrayList<>();
         if (entries == null) return new Choice[0];
@@ -59,6 +83,15 @@ final class ModBiomes {
             BiomeGenBase biome = BiomeGenBase.getBiomeGenArray()[entry.biome.biomeID];
             if (entry.itemWeight <= 0 || biome == null || WorldBiomes.official(biome.biomeID) != null) continue;
             found.add(new Choice(biome, entry.itemWeight / (float) all * OverworldConfig.modBiomeShare));
+        }
+        if (dragon != null) {
+            for (BiomeGenBase biome : dragon.rare(type)) {
+                found.add(new Choice(biome, RARE_PART * OverworldConfig.modBiomeShare));
+            }
+            for (Choice choice : found) {
+                choice.river = dragon.river(choice.biome);
+                choice.beach = dragon.beach(choice.biome);
+            }
         }
         // whatever order the mods loaded in, and the same in each climate as far as possible
         found.sort(Comparator.comparingInt(c -> c.biome.biomeID));
@@ -100,13 +133,24 @@ final class ModBiomes {
     }
 
     /** The biome of another mod that is at a block in place of this one, or null. */
-    BiomeGenBase at(int x, int z, OverworldBiome official) {
+    BiomeGenBase at(int x, int z, OverworldBiome official, Land land) {
         if (this.choices.isEmpty()) return null;
-        BiomeType climate = climate(official);
+        boolean river = official == OverworldBiome.RIVER;
+        boolean beach = official == OverworldBiome.BEACH || official == OverworldBiome.STONY_SHORE;
+        if (!river && !beach) {
+            Choice choice = this.choice(climate(official), x, z);
+            return choice == null ? null : choice.biome;
+        }
+        if (!(river ? this.rivers : this.beaches)) return null;
+        Choice choice = this.choice(climate(land.at(x, z, official)), x, z);
+        return choice == null ? null : river ? choice.river : choice.beach;
+    }
+
+    private Choice choice(BiomeType climate, int x, int z) {
         Choice[] found = climate == null ? null : this.choices.get(climate);
         if (found == null) return null;
         float chance = this.chance(x, z);
-        for (Choice choice : found) if (chance < choice.end) return choice.biome;
+        for (Choice choice : found) if (chance < choice.end) return choice;
         return null;
     }
 
@@ -149,6 +193,9 @@ final class ModBiomes {
         final BiomeGenBase biome;
         final float part;
         float end;
+        /** What the rivers and beaches in it are, or null if they are the usual ones. */
+        BiomeGenBase river;
+        BiomeGenBase beach;
 
         Choice(BiomeGenBase biome, float part) {
             this.biome = biome;

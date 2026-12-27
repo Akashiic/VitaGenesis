@@ -30,6 +30,7 @@ import com.akashiic.bellow.api.IDeepChunk;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.GenStats;
+import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.SurfaceConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
@@ -170,6 +171,13 @@ public final class SelfTest {
                 return;
             case "overworld-plants":
                 new PlantsTest(this.report(), world).run();
+                return;
+            case "overworld-light":
+            case "overworld-light-old":
+                LightCheck.compare(this.report(), world);
+                return;
+            case "overworld-mods":
+                new ModBiomesTest(this.report(), world).run();
                 return;
             case "overworld-structures":
                 new OldStructureTest(this.report(), world).run();
@@ -352,7 +360,9 @@ public final class SelfTest {
         String phase = System.getProperty("vitagenesis.selftest.phase", "full");
         if (phase.startsWith("nether")) NetherTest.configure(phase.equals("nether-structures"));
         if (phase.startsWith("overworld"))
-            OverworldTest.configure(!phase.equals("overworld-old"), phase.equals("overworld-old-ores"));
+            OverworldTest.configure(!phase.endsWith("-old"), phase.equals("overworld-old-ores"));
+        // the other phases are about the deep layer and the structures of a world with the ground of 1.7.10
+        else OverworldConfig.enabled = false;
         TestFeatures.register();
     }
 

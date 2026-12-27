@@ -54,6 +54,19 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean monsterRooms;
 
+    @Config.Comment({
+        "Fossils of 26.4 under deserts and swamps: bones with coal ore, or with diamond ore below 0. Only in chunks",
+        "with the new surface (overworld.enabled), and with the files of the game that structures need (Et Futurum",
+        "Chrono: bone blocks)." })
+    @Config.DefaultBoolean(true)
+    public static boolean fossils;
+
+    @Config.Comment({
+        "What shows from the surface that there is a cave: azalea trees over lush caves, with their roots down to",
+        "the ceiling, and sulfur springs over sulfur caves. Only in chunks with the new surface (overworld.enabled)." })
+    @Config.DefaultBoolean(true)
+    public static boolean caveMarkers;
+
     @Config.Comment("Water and lava springs in cave walls.")
     @Config.DefaultBoolean(true)
     public static boolean springs;

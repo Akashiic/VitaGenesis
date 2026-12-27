@@ -62,6 +62,8 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     private static final int HEIGHT = 256;
     /** The soil of a biome goes no further below the level of the surface. */
     private static final int SOIL_DEPTH = 16;
+    /** How much ground there is over a cave under a surface of another mod. */
+    private static final int CAVE_ROOF = 8;
     /** Features look at the biomes of 3 x 3 chunks, and players generate them in rows. */
     private static final int AREAS = 256;
 
@@ -195,6 +197,7 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
             ground.biomes,
             this.world);
         MinecraftForge.EVENT_BUS.post(event);
+        this.findReshaped(ground, blocks, meta);
         if (event.getResult() != Event.Result.DENY) this.otherSurfaces(ground, blocks, meta);
         GenStats.add(GenStats.OVERWORLD, System.nanoTime() - start);
 
@@ -211,6 +214,77 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         return chunk;
     }
 
+    /**
+     * Finds the columns that another mod gave a shape of its own (the Luminous Cliffs of ChromatiCraft, and the slopes
+     * around them). Their surface is made anew, and the caves far below it stay.
+     */
+    private void findReshaped(Ground ground, Block[] blocks, byte[] meta) {
+        int height = OverworldChunk.TOP - this.minY;
+        int lowest = HEIGHT;
+        for (int column = 0; column < 256; column++) {
+            int codes = column * height - this.minY;
+            int start = column << 8;
+            int changed = -1;
+            for (int y = 0; y < HEIGHT && changed < 0; y++) {
+                if (opened(blocks[start + y], ground.codes[codes + y]) != 0) changed = y;
+            }
+            if (changed < 0) continue;
+            if (ground.reshaped == null) {
+                ground.reshaped = new int[256];
+                Arrays.fill(ground.reshaped, -1);
+            }
+            // where the ground ends that was not open before, or else where it did
+            int surface = this.terrain.surface(
+                ground.area.blender,
+                ground.area.chunkX << 4 | column >> 4,
+                ground.area.chunkZ << 4 | column & 15);
+            for (int y = changed; y < surface; y++) {
+                if (opened(blocks[start + y], ground.codes[codes + y]) > 0) surface = y;
+            }
+            ground.reshaped[column] = surface;
+            lowest = Math.min(lowest, surface);
+        }
+        if (ground.reshaped == null) return;
+        for (int column = 0; column < 256; column++) {
+            if (ground.reshaped[column] < 0) continue;
+            int codes = column * height - this.minY;
+            int start = column << 8;
+            for (int y = 0; y < HEIGHT; y++) {
+                byte code = ground.codes[codes + y];
+                Block block = blocks[start + y];
+                if (isUnchanged(block, code)) continue;
+                if (y < lowest - CAVE_ROOF) {
+                    if (opened(block, code) == 0) continue;
+                    blocks[start + y] = code == OverworldChunk.AIR ? null : OverworldBlocks.block(code);
+                    meta[start + y] = OverworldBlocks.meta(code);
+                } else if (!isOpen(block)) {
+                    ground.codes[codes + y] = block.getMaterial() == Material.rock ? OverworldChunk.STONE
+                        : OverworldChunk.DIRT;
+                } else if (block != null && block.getMaterial() == Material.water) {
+                    ground.codes[codes + y] = OverworldChunk.WATER;
+                } else if (block == null || block.getMaterial() != Material.lava) {
+                    ground.codes[codes + y] = OverworldChunk.AIR;
+                }
+            }
+        }
+    }
+
+    /** @return more than 0 for an open block that was ground, less for ground that was open, or else 0 */
+    private static int opened(Block block, byte code) {
+        boolean open = code <= OverworldChunk.LAVA;
+        return isUnchanged(block, code) || isOpen(block) == open ? 0 : open ? -1 : 1;
+    }
+
+    private static boolean isUnchanged(Block block, byte code) {
+        return code == OverworldChunk.AIR ? block == null : block == OverworldBlocks.block(code);
+    }
+
+    /** Air, a fluid or a plant. */
+    private static boolean isOpen(Block block) {
+        return block == null || !block.getMaterial()
+            .blocksMovement();
+    }
+
     /** The biomes that are not of 26.4 make their own surface, as they do in 1.7.10. */
     private void otherSurfaces(Ground ground, Block[] blocks, byte[] meta) {
         int chunkX = ground.area.chunkX;
@@ -218,7 +292,8 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         boolean started = false;
         for (int i = 0; i < 256; i++) {
             BiomeGenBase biome = ground.biomes[i];
-            if (WorldBiomes.official(biome.biomeID) != null) continue;
+            boolean reshaped = ground.reshaped != null && ground.reshaped[(i & 15) << 4 | i >> 4] >= 0;
+            if (!reshaped && WorldBiomes.official(biome.biomeID) != null) continue;
             if (!started) {
                 started = true;
                 this.random.setSeed(chunkX * 341873128712L + chunkZ * 132897987541L);
@@ -232,7 +307,8 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     private void otherSurface(Ground ground, BiomeGenBase biome, int x, int z, Block[] blocks, byte[] meta) {
         int chunkX = ground.area.chunkX;
         int chunkZ = ground.area.chunkZ;
-        int surface = this.terrain.surface(ground.area.blender, chunkX << 4 | x, chunkZ << 4 | z);
+        int surface = ground.reshaped == null ? -1 : ground.reshaped[x << 4 | z];
+        if (surface < 0) surface = this.terrain.surface(ground.area.blender, chunkX << 4 | x, chunkZ << 4 | z);
         int start = (x << 4 | z) << 8;
         int codes = (x << 4 | z) * (OverworldChunk.TOP - this.minY) - this.minY;
         Block[] before = Arrays.copyOfRange(blocks, start, start + HEIGHT);
@@ -457,6 +533,8 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         final BitSet flowing = new BitSet();
         /** By z and then x. */
         final BiomeGenBase[] biomes = new BiomeGenBase[256];
+        /** By x and then z: where the surface begins in a column that another mod changed, or -1; null if none is. */
+        int[] reshaped;
 
         Ground(OverworldBiomes.Area area, int size) {
             this.area = area;

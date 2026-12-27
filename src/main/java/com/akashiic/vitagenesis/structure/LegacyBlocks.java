@@ -1,5 +1,6 @@
 package com.akashiic.vitagenesis.structure;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -289,17 +290,19 @@ public final class LegacyBlocks {
         add("gold_ore", MC + "gold_ore");
         // without these the place stays empty
         for (String own : new String[] { "barrel", "bell", "campfire", "candle", "decorated_pot", "lectern",
-            "moss_carpet", "pointed_dripstone", "powder_snow", "sculk", "sculk_vein", "sculk_sensor", "sculk_catalyst",
-            "sculk_shrieker", "trial_spawner", "vault", "heavy_core", "lodestone", "bush", "cactus_flower",
-            "cartography_table", "closed_eyeblossom", "composter", "cornflower", "creaking_heart", "dried_ghast",
-            "firefly_bush", "fletching_table", "grindstone", "leaf_litter", "lily_of_the_valley", "loom",
-            "pale_hanging_moss", "pale_moss_carpet", "pink_petals", "resin_block", "sea_pickle", "seagrass",
-            "short_dry_grass", "smithing_table", "stonecutter", "straw_bed", "sweet_berry_bush", "tall_dry_grass",
-            "wildflowers", "bamboo", "bee_nest", "kelp", "red_shrub", "shelf_mushroom", "tall_seagrass" })
-            add(own, EF + own);
+            "hanging_roots", "potent_sulfur", "sulfur_spike", "moss_carpet", "pointed_dripstone", "powder_snow",
+            "sculk", "sculk_vein", "sculk_sensor", "sculk_catalyst", "sculk_shrieker", "trial_spawner", "vault",
+            "heavy_core", "lodestone", "bush", "cactus_flower", "cartography_table", "closed_eyeblossom", "composter",
+            "cornflower", "creaking_heart", "dried_ghast", "firefly_bush", "fletching_table", "grindstone",
+            "leaf_litter", "lily_of_the_valley", "loom", "pale_hanging_moss", "pale_moss_carpet", "pink_petals",
+            "resin_block", "sea_pickle", "seagrass", "short_dry_grass", "smithing_table", "stonecutter", "straw_bed",
+            "sweet_berry_bush", "tall_dry_grass", "wildflowers", "bamboo", "bee_nest", "kelp", "red_shrub",
+            "shelf_mushroom", "tall_seagrass" }) add(own, EF + own);
         add("kelp_plant", EF + "kelp");
         add("azalea", EF + "azalea");
         add("flowering_azalea", EF + "azalea@1");
+        add("azalea_leaves", EF + "azalea_leaves", MC + "leaves");
+        add("flowering_azalea_leaves", EF + "azalea_leaves@1", MC + "leaves");
         add("mangrove_propagule", EF + "sapling");
         for (int i = 0; i < CORALS.length; i++) {
             add(CORALS[i] + "_coral", EF + "coral@" + i);
@@ -311,6 +314,7 @@ public final class LegacyBlocks {
         add("rooted_dirt", EF + "rooted_dirt", MC + "dirt");
         for (String stone : new String[] { "calcite", "cinnabar", "sulfur" }) add(stone, EF + stone, MC + "stone");
         add("copper_ore", EF + "copper_ore", MC + "stone");
+        add("deepslate_diamond_ore", EF + "deepslate_diamond_ore", MC + "diamond_ore");
         add("deepslate_iron_ore", EF + "deepslate_iron_ore", MC + "iron_ore");
         add("raw_copper_block", EF + "raw_ore_block", MC + "stone");
         add("raw_iron_block", EF + "raw_ore_block@1", MC + "iron_ore");
@@ -354,6 +358,8 @@ public final class LegacyBlocks {
             String hanging = EF + "hanging_propagule";
             return this.registered.test(hanging) ? new Legacy(hanging, state.integer("age", 0)) : null;
         }
+        // there is no water in blocks, and these are the floor of a pool
+        if (state.is("sulfur_spike") && state.on("waterlogged")) return new Legacy(MC + "water", 0);
         String[] blocks = BLOCKS.get(state.id);
         if (blocks == null) return null;
         for (String block : blocks) {
@@ -556,6 +562,10 @@ public final class LegacyBlocks {
                 return s.on("attached") ? 4 : 0;
             case "tripwire_hook":
                 return horizontal(s.facing()) + (s.on("attached") ? 4 : 0);
+            case "potent_sulfur":
+                return Arrays.asList("dry", "wet", "dormant", "erupting")
+                    .indexOf(s.get("potent_sulfur_state", "dry"));
+            case "sulfur_spike":
             case "pointed_dripstone":
                 return ("up".equals(s.get("vertical_direction", "up")) ? 5 : 0) + thickness(s.get("thickness", "tip"));
             case "sculk_shrieker":

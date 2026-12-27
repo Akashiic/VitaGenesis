@@ -32,6 +32,9 @@ public final class OverworldChunkManager extends WorldChunkManager {
     private final ModBiomes modBiomes;
     /** Guards itself: it is for one thread. */
     private final ColumnCache columns;
+    /** Another one, as it is asked for while the first one is in use. Guards itself too. */
+    private final ColumnCache landColumns;
+    private final ModBiomes.Land land = this::findLand;
     private final AtomicReferenceArray<ChunkBiomes> cache = new AtomicReferenceArray<>(CACHE);
 
     OverworldChunkManager(long seed) {
@@ -39,6 +42,7 @@ public final class OverworldChunkManager extends WorldChunkManager {
         this.biomes = new OverworldBiomes(seed, this.noises);
         this.modBiomes = new ModBiomes(seed);
         this.columns = new ColumnCache(this.noises);
+        this.landColumns = new ColumnCache(this.noises);
     }
 
     /** The biome of a column whose highest block is just below {@code y}. */
@@ -52,7 +56,13 @@ public final class OverworldChunkManager extends WorldChunkManager {
 
     /** The biome of another mod that a column has in place of one of 26.4, or null. */
     BiomeGenBase other(int x, int z, OverworldBiome biome) {
-        return this.modBiomes.at(x, z, biome);
+        return this.modBiomes.at(x, z, biome, this.land);
+    }
+
+    private OverworldBiome findLand(int x, int z, OverworldBiome instead) {
+        synchronized (this.landColumns) {
+            return this.biomes.land(this.landColumns, x >> 2, z >> 2, instead);
+        }
     }
 
     private BiomeGenBase choose(int x, int z, OverworldBiome biome) {

@@ -39,8 +39,8 @@ partes ficam desligadas e o resto é gerado igual.
 Os blocos que emitem luz (lava, líquen, glow berries, ametista, magma) saem iluminados, e os fluidos com lado aberto
 começam a escorrer, como na 1.18.
 
-**Fora:** raízes pendentes / terra enraizada (e a azaleia enraizada, que cresce na
-superfície), axolotl e glow squid. Os demais recursos dessas
+**Fora:** axolotl e glow squid. Raízes pendentes, terra enraizada e a azaleia que cresce acima da caverna só nascem com o
+relevo novo (`overworld.enabled`). Os demais recursos dessas
 cavernas são gerados.
 
 ## O que gera na superfície (só em chunks novos)
@@ -160,6 +160,7 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `caves.seal` | 4 | camadas sólidas sempre mantidas logo abaixo de Y 0 (mínimo 3; com 4 o fogo nas cavernas chega no máximo a Y −2) |
 | `caves.fade` | 8 | blocos abaixo do selo em que as cavernas se fecham suavemente (sem teto plano) |
 | `features.geodes` / `dripstoneCaves` / `lushCaves` / `glowLichen` / `underwaterMagma` / `monsterRooms` / `springs` | true | recursos de caverna |
+| `features.fossils` / `caveMarkers` | true | no relevo novo: fósseis; azaleias e nascentes de enxofre na superfície, acima das cavernas |
 | `features.lushPlants` | true | dripleaf e spore blossom nas cavernas verdejantes (Et Futurum Chrono) |
 | `features.sulfurCaves` / `iceCaves` | true | cavernas de enxofre e de gelo (Et Futurum Chrono) |
 | `features.sulfurCaveReach` / `iceCaveReach` | 0.25 | quanto o clima pode se afastar do ideal de cada uma; maior = mais comum |
@@ -172,7 +173,7 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
 | `nether.enabled` | true | terreno, biomas, plantas, minérios e tudo o mais que a 26.4 gera no Nether, em chunks novos (Et Futurum Chrono com os blocos carmesim e distorcidos ligados; sem isso o Nether fica como era) |
 | `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
-| `overworld.enabled` | false | relevo, biomas, água, cavernas, veios, árvores e plantas da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); o subterrâneo também é o da 26.4 (minérios, geodos, masmorras, lagos de lava, cavernas de cada bioma). Os chunks que já existem não mudam, e o relevo novo se emenda neles |
+| `overworld.enabled` | true | relevo, biomas, água, cavernas, veios, árvores e plantas da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); o subterrâneo também é o da 26.4 (minérios, geodos, masmorras, lagos de lava, cavernas de cada bioma). Os chunks que já existem não mudam, e o relevo novo se emenda neles |
 | `overworld.oldOres` | false | no relevo novo, manter os minérios da 1.7.10 de Y 0 para cima (com terra, cascalho e as pedras do Et Futurum) e os da camada profunda abaixo; os minérios de outros mods são os mesmos nos dois casos |
 | `overworld.modBiomes` / `modBiomeShare` | true / 1,25 | biomas de outros mods no relevo novo, e quanto do terreno do clima deles ocupam (1,25 dá mais ou menos a área que tinham) |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |

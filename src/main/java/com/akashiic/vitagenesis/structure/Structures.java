@@ -72,8 +72,13 @@ public final class Structures {
                     + ".jar, or switch the structures off: structures.enabled=false in the configuration of VitaGenesis.",
                 e);
         }
-        writer = new BlockWriter(data);
+        use(data);
         VitaGenesis.LOG.info("Structures of Minecraft {}: {}", GameData.VERSION, kinds);
+    }
+
+    static void use(GameData files) {
+        data = files;
+        writer = new BlockWriter(files);
     }
 
     public static void close() {
@@ -256,8 +261,13 @@ public final class Structures {
         return ground == null ? null : new GroundStructures(world.getSeed(), data, ground);
     }
 
+    /** A structure file that a feature places, or null without the files of the game. */
+    public static FeatureTemplate template(String id) {
+        return data == null ? null : new FeatureTemplate(data.template(id), writer);
+    }
+
     /** Whether there are the files of the game, without which nothing of 26.4 is built. */
-    static boolean isOpen() {
+    public static boolean isOpen() {
         return data != null;
     }
 

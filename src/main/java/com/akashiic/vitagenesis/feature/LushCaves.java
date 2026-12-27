@@ -16,8 +16,8 @@ import com.akashiic.vitagenesis.CaveBlocks;
  * The lush caves of 1.18 with the blocks Et Futurum has: moss patches on floors (with azalea, flowering azalea, moss
  * carpet and grass) and ceilings (with cave vines), clay patches and clay pools, cave vines with glow berries, and
  * vines. Et Futurum Chrono adds dripleaves and spore blossoms; without them their patches still form. Rooted azalea
- * trees (with their rooted dirt and hanging roots) grow up to the surface, which belongs to the 1.7.10 world, and are
- * left out.
+ * trees (with their rooted dirt and hanging roots) grow up to the surface: only the new one has them
+ * ({@link RootSystem}).
  */
 final class LushCaves {
 
