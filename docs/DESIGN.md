@@ -487,6 +487,39 @@ depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
 A fase `nether-structures` do self-test acha as quatro no terreno novo e confere blocos, baús, spawners, mobs, conquistas
 e `/locate`.
 
+### 8.7 Passagem do terreno antigo para o novo (porte da 26.4.1)
+
+Pacote `overworld/blend`, ainda sem ligação com um gerador. É o `Blender`/`BlendingData` oficial: um chunk novo a até 7
+chunks de um antigo recebe a altura dele, que se desfaz com a distância.
+
+| Peça | Papel |
+|---|---|
+| `Blender` | por chunk novo: `alpha` e `offset` (altura, em 27 células de 4 blocos), `density` (2 células), `biome` e `blocksCarver` |
+| `OldChunk` | por chunk antigo: altura, densidade e bioma das colunas da borda que olham para chunks novos; o terreno antigo é Y 0 a 255 |
+| `SavedChunk`, `GroundBlocks` | lê blocos e biomas do NBT salvo (1.7.10, EndlessIDs e NotEnoughIDs) e diz o que é chão sem ter um mundo |
+| `OldTerrain` | por mundo: acha os chunks antigos, com cache; nunca carrega nem altera um chunk |
+| `ChunkStates` | o que se sabe de cada chunk, em `data/vitagenesis_terrain` |
+
+**Quem é antigo.** Todo chunk que existe sem a marca `vitagenesis:terrain` (raiz do NBT). A `N` de `NewChunks` não serve:
+os chunks de relevo antigo feitos por versões anteriores do VitaGenesis também a têm. Para não ler todos os vizinhos,
+`since.dat` guarda quando o mundo passou a ter terreno novo: o que foi salvo antes disso é antigo só pela data na tabela da
+região. Os `r.X.Z.dat` guardam o resto e podem ser apagados (o NBT responde); **`since.dat` não**: sem ele tudo o que existe
+passa a contar como antigo.
+
+**Ligação com o gerador.** `OldTerrain.register()` uma vez no início, sempre; `OldTerrain.of(world)` antes do primeiro chunk
+novo; `blender(x, z)` por chunk; `markNew(chunk)` em cada chunk novo. `alpha` e `offset` dependem do chunk que se está
+gerando, também fora dele, então um cache de colunas não pode passar de um chunk para outro quando o `Blender` não é vazio.
+
+**Diferenças para a 26.4.1**, de propósito:
+- `blocksCarver` protege os 4 blocos junto do terreno antigo. A 26.4.1 inverteu esse filtro e só deixa cavernas ali.
+- Na última coluna de um chunk (x ou z = 15) o jogo pega o bioma da borda oposta; aqui é o da própria coluna.
+- O chão dos biomas de outros mods (`topBlock`) também conta como superfície.
+- Fluidos da borda não são acordados (`generateBorderTicks`): a água poderia escorrer para dentro do chunk antigo.
+
+Conferido em 336 casos bit a bit (`tools/parity/BlendReference.java`): borda reta, canto, ilhas, chunks soltos e buraco.
+Num servidor de teste (Java 21, 1.600 chunks antigos), achar e misturar custa de 0,1 a 0,4 ms por chunk novo; ler um chunk
+da região, 0,25 ms.
+
 ## 9. Luz e fluidos
 
 O terreno e a decoração escrevem sem luz: rodam com a vizinhança parcialmente carregada, onde o
