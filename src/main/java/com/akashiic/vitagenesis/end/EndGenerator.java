@@ -37,11 +37,13 @@ public final class EndGenerator implements IChunkProvider {
     private final World world;
     private final Random random = new Random();
     private final EndTerrainGenerator terrain;
+    private final EndDecoration decoration;
 
     EndGenerator(World world) {
         this.world = world;
         this.terrain = world.getWorldChunkManager() instanceof EndChunkManager end ? end.terrain()
             : new EndTerrainGenerator(world.getSeed());
+        this.decoration = EndChunks.decorate(world, this.terrain.biomes());
         EndStructures.terrain(world, new EndTerrain() {
 
             @Override
@@ -96,14 +98,16 @@ public final class EndGenerator implements IChunkProvider {
         MinecraftForge.EVENT_BUS
             .post(new PopulateChunkEvent.Pre(provider, this.world, this.random, chunkX, chunkZ, false));
         try {
-            // the pillars and the dragon of the main island are still those of its biome
-            this.world.getBiomeGenForCoords(x + 16, z + 16)
-                .decorate(this.world, this.random, x, z);
+            // the other biomes have nothing of 1.7.10
+            if (this.world.getBiomeGenForCoords(x + 16, z + 16) == BiomeGenBase.sky) {
+                EndDecoration.decorateMainIsland(this.world, this.random, chunkX, chunkZ);
+            }
         } finally {
             MinecraftForge.EVENT_BUS
                 .post(new PopulateChunkEvent.Post(provider, this.world, this.random, chunkX, chunkZ, false));
             BlockFalling.fallInstantly = false;
         }
+        this.decoration.populated(chunkX, chunkZ);
     }
 
     @Override

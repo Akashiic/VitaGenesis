@@ -32,6 +32,10 @@ public final class EndGeneration {
         if (!EndConfig.enabled) return;
         try {
             Class<?> api = Class.forName(API);
+            if (!EndFight.resolve()) {
+                off("this Et Futurum Chrono has no EndFightAPI, update it");
+                return;
+            }
             Method biome = api.getMethod("getBiome", String.class);
             for (byte i = 0; i < BIOMES.length; i++) {
                 BIOMES[i] = (BiomeGenBase) biome.invoke(null, EndBiomes.name(i));

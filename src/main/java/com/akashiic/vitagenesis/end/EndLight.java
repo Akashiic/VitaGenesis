@@ -29,9 +29,9 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
- * The light of what the cities put into a new chunk, such as end rods. They write to the storage of the chunk while it
- * is alone. The world lights a block only when all chunks at 17 blocks from it are loaded, so the chunk waits for the
- * 5 x 5 around it, also in its save.
+ * The light of what was put into a new chunk, such as the end rods of a city or a gateway. Most of it was written to the
+ * storage of the chunk while it was alone. The world lights a block only when all chunks at 17 blocks from it are loaded, so the chunk waits for the
+ * 5 x 5 around it, also in its save, and for their features: what comes later could stand in the light.
  */
 public final class EndLight {
 
@@ -44,7 +44,7 @@ public final class EndLight {
     private static final Set<Chunk> DARK = Collections.newSetFromMap(new WeakHashMap<>());
 
     /** The loaded ones of them that have something to light. */
-    private final Set<Chunk> waiting = new LinkedHashSet<>();
+    private static final Set<Chunk> WAITING = new LinkedHashSet<>();
 
     private EndLight() {}
 
@@ -58,6 +58,12 @@ public final class EndLight {
 
     static void generated(Chunk chunk) {
         DARK.add(chunk);
+    }
+
+    /** Something that shines was added to a loaded chunk. */
+    static void darken(Chunk chunk) {
+        DARK.add(chunk);
+        WAITING.add(chunk);
     }
 
     /** Whether a chunk still waits for the light of its blocks. */
@@ -83,25 +89,25 @@ public final class EndLight {
         Chunk chunk = event.getChunk();
         if (event.world.isRemote || !DARK.contains(chunk)) return;
         if (sources(chunk).isEmpty()) DARK.remove(chunk);
-        else this.waiting.add(chunk);
+        else WAITING.add(chunk);
     }
 
     @SubscribeEvent
     public void unloaded(ChunkEvent.Unload event) {
-        if (!event.world.isRemote) this.waiting.remove(event.getChunk());
+        if (!event.world.isRemote) WAITING.remove(event.getChunk());
     }
 
     @SubscribeEvent
     public void unloaded(WorldEvent.Unload event) {
-        if (!event.world.isRemote) this.waiting.removeIf(chunk -> chunk.worldObj == event.world);
+        if (!event.world.isRemote) WAITING.removeIf(chunk -> chunk.worldObj == event.world);
     }
 
     @SubscribeEvent
     public void tick(TickEvent.WorldTickEvent event) {
-        if (this.waiting.isEmpty() || event.world.isRemote || event.phase != TickEvent.Phase.END) return;
+        if (WAITING.isEmpty() || event.world.isRemote || event.phase != TickEvent.Phase.END) return;
         long start = System.nanoTime();
         Set<Chunk> lit = new HashSet<>();
-        for (Iterator<Chunk> i = this.waiting.iterator(); i.hasNext();) {
+        for (Iterator<Chunk> i = WAITING.iterator(); i.hasNext();) {
             Chunk chunk = i.next();
             if (chunk.worldObj != event.world || !isSurrounded(chunk)) continue;
             i.remove();
@@ -116,7 +122,10 @@ public final class EndLight {
         IChunkProvider provider = chunk.worldObj.getChunkProvider();
         for (int x = -REACH; x <= REACH; x++) {
             for (int z = -REACH; z <= REACH; z++) {
-                if (!provider.chunkExists(chunk.xPosition + x, chunk.zPosition + z)) return false;
+                int chunkX = chunk.xPosition + x;
+                int chunkZ = chunk.zPosition + z;
+                if (!provider.chunkExists(chunkX, chunkZ) || EndChunks.isBare(provider.provideChunk(chunkX, chunkZ)))
+                    return false;
             }
         }
         return true;

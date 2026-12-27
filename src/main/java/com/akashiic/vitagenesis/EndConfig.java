@@ -8,11 +8,11 @@ import com.gtnewhorizon.gtnhlib.config.Config;
 public class EndConfig {
 
     @Config.Comment({
-        "Terrain and biomes of 26.4, block by block: the main island and the outer ones. NOT FINISHED, only for tests: the",
-        "outer islands have no chorus plants yet, and the small ones are missing. In a world with an older End the new",
-        "chunks meet the old ones at a hard edge: begin with an End that has no chunks (without the folder DIM1). Needs Et",
-        "Futurum Chrono with endDimensionProvider in experiments.cfg on; without it the End stays as it was, and the log",
-        "tells why." })
+        "Terrain, biomes and features of 26.4, block by block: the main island with its ten pillars, and the outer ones with",
+        "chorus plants, small islands and return gateways. Off until it is tested with the whole modpack. In a world with an",
+        "older End the new chunks meet the old ones at a hard edge: begin with an End that has no chunks (without the folder",
+        "DIM1). Needs Et Futurum Chrono with endDimensionProvider in experiments.cfg on; without it the End stays as it was,",
+        "and the log tells why." })
     @Config.DefaultBoolean(false)
     @Config.RequiresMcRestart
     public static boolean enabled;

@@ -5,7 +5,10 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.zip.CRC32;
 
@@ -25,11 +28,12 @@ import com.akashiic.vitagenesis.end.EndChunks;
 import com.akashiic.vitagenesis.end.EndGeneration;
 import com.akashiic.vitagenesis.end.EndGenerator;
 import com.akashiic.vitagenesis.end.biome.EndBiomes;
+import com.akashiic.vitagenesis.end.feature.EndArea;
 import com.akashiic.vitagenesis.end.terrain.EndTerrainGenerator;
 
 /**
- * The End in the game: its chunks have the blocks and biomes that the unit tests compare with 26.4.1, except for the
- * pillars of the main island; it loads no chunk by accident, and a second server reads the same.
+ * The End in the game: its chunks have the blocks, features and biomes that the unit tests compare with 26.4.1; it loads
+ * no chunk by accident, and a second server reads the same.
  */
 final class EndTerrainTest {
 
@@ -73,17 +77,26 @@ final class EndTerrainTest {
         this.report.check(generator instanceof EndGenerator, "generator of the End: " + generator + " in " + shell);
 
         EndTerrainGenerator reference = new EndTerrainGenerator(world.getSeed());
+        EndDecorationTest features = new EndDecorationTest(this.report, world, reference);
         if (!this.reload) this.cascade(world);
         CRC32 sum = new CRC32();
+        int[] highlands = null;
         for (byte biome = 0; biome < EndBiomes.COUNT; biome++) {
             int[] centre = biome == EndBiomes.THE_END ? new int[2] : find(reference.biomes(), biome);
             long start = System.nanoTime();
             SelfTest.load(world, centre, RADIUS);
             double millis = (System.nanoTime() - start) / 1e6 / (SIZE * SIZE);
-            this.area(world, reference, centre, biome, millis, sum);
+            this.area(world, reference, features, centre, biome, millis, sum);
+            if (biome == EndBiomes.THE_END) features.mainIsland();
+            if (biome == EndBiomes.END_HIGHLANDS) {
+                features.plants(centre, RADIUS);
+                highlands = centre;
+            }
             if (biome != EndBiomes.THE_END) this.asOthersSeeIt(world, shell, centre, biome);
         }
         this.manager(world, reference);
+        features.platform();
+        features.returnGateway();
         File file = new File(CHECKSUM_FILE);
         if (this.reload) {
             String before = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
@@ -95,6 +108,9 @@ final class EndTerrainTest {
                 Long.toHexString(sum.getValue())
                     .getBytes(StandardCharsets.UTF_8));
         }
+        if (this.reload) features.waiting(highlands, RADIUS);
+        else features.oldChunk();
+        features.growth(highlands);
         this.report.line(GenStats.report());
     }
 
@@ -108,9 +124,12 @@ final class EndTerrainTest {
         this.report.check(loaded == 36, "36 chunks asked for, " + loaded + " loaded");
     }
 
-    /** The nearest chunk of a biome that has the same one on all sides, which the narrow barrens never have. */
+    /**
+     * A chunk of a biome that has the same one on all sides, which the narrow barrens never have. Each biome is searched
+     * farther out, so that the areas have no chunks in common.
+     */
     private static int[] find(EndBiomes biomes, byte biome) {
-        for (int r = 65; r < 1000; r++) {
+        for (int r = 65 + 30 * biome; r < 1000; r++) {
             for (int x = -r; x <= r; x++) {
                 for (int z = -r; z <= r; z += Math.abs(x) == r ? 1 : 2 * r) {
                     boolean all = true;
@@ -125,17 +144,16 @@ final class EndTerrainTest {
         throw new IllegalStateException("No biome " + biome + " near the main island");
     }
 
-    private void area(WorldServer world, EndTerrainGenerator reference, int[] centre, byte biome, double millis,
-        CRC32 sum) {
-        int stone = 0;
-        int added = 0;
-        int removed = 0;
+    private void area(WorldServer world, EndTerrainGenerator reference, EndDecorationTest features, int[] centre,
+        byte biome, double millis, CRC32 sum) {
+        EndGrid grid = features.expected(centre, RADIUS);
+        int[] found = new int[EndArea.FOREIGN + 1];
+        Map<String, Integer> wrong = new TreeMap<>();
         int biomes = 0;
         int unmarked = 0;
         int borders = 0;
         for (int i = 0; i < SIZE * SIZE; i++) {
             Chunk chunk = world.getChunkFromChunkCoords(centre[0] - RADIUS + i / SIZE, centre[1] - RADIUS + i % SIZE);
-            boolean[] solid = reference.generate(chunk.xPosition, chunk.zPosition);
             byte[] stored = reference.biomes()
                 .stored(chunk.xPosition, chunk.zPosition);
             if (!EndChunks.isGenerated(chunk)) unmarked++;
@@ -149,24 +167,32 @@ final class EndTerrainTest {
                     sum.update(id >> 8);
                     for (int y = 0; y < EndTerrainGenerator.HEIGHT; y++) {
                         Block block = chunk.getBlock(x, y, z);
-                        boolean wanted = solid[EndTerrainGenerator.index(x, y, z)];
-                        if (wanted) stone++;
-                        if (wanted && block != Blocks.end_stone) removed++;
-                        else if (!wanted && block != Blocks.air) added++;
                         sum.update(Block.getIdFromBlock(block));
+                        byte code = features.code(block);
+                        found[code]++;
+                        int blockX = chunk.xPosition << 4 | x;
+                        int blockZ = chunk.zPosition << 4 | z;
+                        if (code == grid.block(blockX, y, blockZ) || EndDecorationTest.isNearPillar(blockX, blockZ))
+                            continue;
+                        wrong.merge(Block.blockRegistry.getNameForObject(block), 1, Integer::sum);
                     }
                 }
             }
         }
         String where = EndBiomes.name(biome) + " at chunk " + centre[0] + " " + centre[1];
         this.report.line(
-            String.format("%s: %d end stone, %d columns at borders, %.2f ms per chunk", where, stone, borders, millis));
+            String.format(
+                "%s: blocks %s, %d columns at borders, %.2f ms per chunk",
+                where,
+                Arrays.toString(found),
+                borders,
+                millis));
         this.report.check(biomes == 0, biomes + " columns with another biome");
         this.report.check(unmarked == 0, unmarked + " chunks without mark");
-        if (biome == EndBiomes.THE_END) {
-            this.report.check(stone > 0 && added > 0, added + " blocks of pillars, " + removed + " in the ground");
-        } else this.report.check(added + removed == 0, added + removed + " blocks that 26.4 does not have there");
-        if (biome == EndBiomes.END_HIGHLANDS) this.report.check(stone > 0, "an island in the highlands");
+        this.report.check(wrong.isEmpty(), wrong + " blocks that 26.4 does not have there");
+        if (biome == EndBiomes.END_HIGHLANDS) {
+            this.report.check(found[EndArea.END_STONE] > 0, "an island in the highlands");
+        }
     }
 
     /**

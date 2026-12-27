@@ -227,9 +227,9 @@ exige os mesmos blocos no mundo, e confere a luz de cada bloco.
 **Custo** no servidor de teste (Java 21, 4 × 784 chunks), com a luz: 1,1 a 2,2 ms por chunk em média, p99 de 2,7 a
 5,8 ms, máximo de 13,4 ms. A luz é cerca de 70 %. Com terreno e população, um chunk novo custa de 2,9 a 4,0 ms.
 
-### 3.4 Terreno e biomas do End (porte da 26.4.1)
+### 3.4 Terreno, biomas e decoração do End (porte da 26.4.1)
 
-Desligado por padrão (`end.enabled`) até a decoração das ilhas externas existir (corais, ilhas pequenas, portais de volta).
+Desligado por padrão (`end.enabled`) até o teste final com o modpack inteiro.
 O Et Futurum Chrono (`EndAPI`, por reflexão) registra os quatro biomas novos e entrega a dimensão. Se faltar o Chrono, um
 dos biomas ou `endDimensionProvider`, o End fica como era e o log diz por quê.
 
@@ -241,13 +241,27 @@ dos biomas ou `endDimensionProvider`, o End fica como era e o log diz por quê.
 | `EndGenerator` | o gerador; responde às cidades (§8.12) sem criar chunk |
 | `EndChunkManager` | o bioma por coluna, para o resto do jogo |
 | `EndChunks` | a marca dos chunks novos, gravada neles |
-| `EndLight` | a luz do que as cidades põem num chunk novo |
+| `EndFeatures` | as features na ordem e com os sorteios da 26.4.1; escreve por `EndArea` e não conhece o mundo |
+| `EndDecoration` | quando cada chunk ganha as features, e a fila dos que esperam |
+| `LoadedEnd` | o `EndArea` dos 3 × 3 chunks carregados |
+| `EndFight` | a `EndFightAPI` do Chrono, por reflexão: pilares e portais |
+| `EndLight` | a luz do que brilha num chunk novo: varas das cidades, portais de volta, o fogo dos pilares |
 
 - **Regra de ouro.** Um chunk novo do End é inteiro do VitaGenesis, e um que já existe não muda. Não há passagem do terreno
   antigo para o novo: num End já explorado a divisa é um corte reto, por isso convém começar com um End vazio.
 - **A classe do gerador** no mundo continua `ChunkProviderEFREnd`, do Chrono, que repassa tudo. O Akashic ATM Family
   procura por ela e pelo método `getIslandHeightValue` para pôr o unobtainium.
-- **A ilha central** ainda ganha os pilares e o dragão da 1.7.10, pelo bioma dela.
+- **Decoração.** As features da 26.4.1 alcançam os 3 × 3 chunks em volta, e a 1.7.10 povoa de 2 × 2. O chunk ganha as suas
+  quando os 3 × 3 estão carregados e povoados; até lá fica com a marca `vitagenesis:endBare`, também no disco. Nenhuma
+  feature carrega nem gera chunk. Quem espera por um chunk que volta do disco entra numa fila de até 5 ms por tick.
+- **O que uma feature não troca:** bloco de cidade ou de outro mod, e nada num chunk sem a marca do gerador. A coluna do
+  coro para ali; o portal de volta que cortaria uma cidade não nasce (na 26.4.1 ele corta a cidade).
+- **A ilha central** tem os dez pilares da semente, nos lugares da 26.4.1, postos pelo Chrono (`EndFightAPI.placeSpike`). O
+  dragão é da luta do Chrono; com ela desligada nasce o da 1.7.10. Os eventos de minério da 1.7.10 continuam, para os
+  outros mods.
+- **Waystone.** O mod Waystones põe a do End no fim de `WorldGenSpikes.generate`. O gerador chama esse método acima do topo
+  do mundo, onde nenhum bloco cabe, e descarta o cristal que sobra.
+- **A plataforma de chegada** nasce com o chunk dela, e a cada viagem o `Teleporter` da 1.7.10 a refaz no mesmo lugar.
 - **Mobs.** Os biomas novos têm a mesma lista do bioma do End, com o que outros mods puseram só nela.
 - **Luz.** O mundo só ilumina um bloco com tudo carregado a 17 blocos dele. O chunk com varas do End espera pelos 5 × 5 em
   volta, também depois de reiniciar, e as seções são reenviadas a quem já as tem.
@@ -255,8 +269,13 @@ dos biomas ou `endDimensionProvider`, o End fica como era e o log diz por quê.
 **Paridade.** `tools/parity/EndReference.java` chama as classes do servidor 26.4.1, e `EndParityTest` compara 1 536 chunks
 inteiros (3 sementes, 8 lugares, também em coordenadas negativas), com ilhas, biomas, alturas e densidade: tudo igual.
 
+`EndFeaturesParityTest` faz o mesmo com a decoração: 150 áreas de 2 × 2 chunks (3 sementes, também a 3,7 milhões de blocos
+do centro), com ilhas pequenas, coro, portais e plataforma. Os pilares são do Chrono, e o self-test os compara com a lista
+que `tools/parity/EndDecorationReference.java` mostra.
+
 **Custo** no TEOF 7.9, medido com `netherbench` (semente 1): 2,51 ms por chunk com todos os mods, dos quais 0,77 do terreno;
-as ilhas do Chrono levam 2,32.
+as ilhas do Chrono levam 2,32. A decoração soma 0,12 ms por chunk (p99 4,2, máximo 12,3: os pilares), medida no
+self-test com o mesmo pack no Crucible.
 
 ## 4. Cavernas por ruído
 
