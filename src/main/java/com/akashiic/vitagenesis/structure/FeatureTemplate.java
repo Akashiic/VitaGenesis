@@ -50,7 +50,14 @@ public final class FeatureTemplate {
         Rotation turn = Rotation.values()[rotation];
         int halfX = this.template.sizeX / 2;
         int halfZ = this.template.sizeZ / 2;
-        this.placeFrom(x - turn.x(halfX, halfZ, 0, 0), y, z - turn.z(halfX, halfZ, 0, 0), rotation, 1.0F, random, placer);
+        this.placeFrom(
+            x - turn.x(halfX, halfZ, 0, 0),
+            y,
+            z - turn.z(halfX, halfZ, 0, 0),
+            rotation,
+            1.0F,
+            random,
+            placer);
     }
 
     /**

@@ -61,7 +61,8 @@ public class FeatureConfig {
     @Config.DefaultBoolean(true)
     public static boolean fossils;
 
-    @Config.Comment({ "What shows from the surface that there is a cave: azalea trees over lush caves, with their roots down to",
+    @Config.Comment({
+        "What shows from the surface that there is a cave: azalea trees over lush caves, with their roots down to",
         "the ceiling, and sulfur springs over sulfur caves. Only in chunks with the new surface (overworld.enabled)." })
     @Config.DefaultBoolean(true)
     public static boolean caveMarkers;

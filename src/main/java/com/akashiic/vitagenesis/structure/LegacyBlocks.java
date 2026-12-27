@@ -289,15 +289,15 @@ public final class LegacyBlocks {
         add("pale_moss_block", EF + "pale_moss_block", MC + "grass");
         add("gold_ore", MC + "gold_ore");
         // without these the place stays empty
-        for (String own : new String[] { "barrel", "bell", "campfire", "candle", "decorated_pot", "lectern", "hanging_roots", "potent_sulfur", "sulfur_spike",
-            "moss_carpet", "pointed_dripstone", "powder_snow", "sculk", "sculk_vein", "sculk_sensor", "sculk_catalyst",
-            "sculk_shrieker", "trial_spawner", "vault", "heavy_core", "lodestone", "bush", "cactus_flower",
-            "cartography_table", "closed_eyeblossom", "composter", "cornflower", "creaking_heart", "dried_ghast",
-            "firefly_bush", "fletching_table", "grindstone", "leaf_litter", "lily_of_the_valley", "loom",
-            "pale_hanging_moss", "pale_moss_carpet", "pink_petals", "resin_block", "sea_pickle", "seagrass",
-            "short_dry_grass", "smithing_table", "stonecutter", "straw_bed", "sweet_berry_bush", "tall_dry_grass",
-            "wildflowers", "bamboo", "bee_nest", "kelp", "red_shrub", "shelf_mushroom", "tall_seagrass" })
-            add(own, EF + own);
+        for (String own : new String[] { "barrel", "bell", "campfire", "candle", "decorated_pot", "lectern",
+            "hanging_roots", "potent_sulfur", "sulfur_spike", "moss_carpet", "pointed_dripstone", "powder_snow",
+            "sculk", "sculk_vein", "sculk_sensor", "sculk_catalyst", "sculk_shrieker", "trial_spawner", "vault",
+            "heavy_core", "lodestone", "bush", "cactus_flower", "cartography_table", "closed_eyeblossom", "composter",
+            "cornflower", "creaking_heart", "dried_ghast", "firefly_bush", "fletching_table", "grindstone",
+            "leaf_litter", "lily_of_the_valley", "loom", "pale_hanging_moss", "pale_moss_carpet", "pink_petals",
+            "resin_block", "sea_pickle", "seagrass", "short_dry_grass", "smithing_table", "stonecutter", "straw_bed",
+            "sweet_berry_bush", "tall_dry_grass", "wildflowers", "bamboo", "bee_nest", "kelp", "red_shrub",
+            "shelf_mushroom", "tall_seagrass" }) add(own, EF + own);
         add("kelp_plant", EF + "kelp");
         add("azalea", EF + "azalea");
         add("flowering_azalea", EF + "azalea@1");

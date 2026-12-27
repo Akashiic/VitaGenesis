@@ -330,15 +330,21 @@ final class UndergroundFeatures {
         BooleanSupplier fossils = () -> FeatureConfig.fossils && CaveBlocks.bone != null && Structures.isOpen();
         this.add("fossil_upper", UNDERGROUND_STRUCTURES, 0, FOSSILS, fossils, (lv, r) -> {
             if (r.nextFloat() >= 1.0F / 64.0F) return;
-            inSquare(lv, r, 1, () -> Placement.uniform(r, 0, TOP), (x, y, z) -> {
-                if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Blocks.coal_ore);
-            });
+            inSquare(
+                lv,
+                r,
+                1,
+                () -> Placement.uniform(r, 0, TOP),
+                (x, y, z) -> { if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Blocks.coal_ore); });
         });
         this.add("fossil_lower", UNDERGROUND_STRUCTURES, 1, FOSSILS, fossils, (lv, r) -> {
             if (r.nextFloat() >= 1.0F / 64.0F) return;
-            inSquare(lv, r, 1, () -> Placement.uniform(r, lv.minY, -8), (x, y, z) -> {
-                if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Fossil.diamondOre());
-            });
+            inSquare(
+                lv,
+                r,
+                1,
+                () -> Placement.uniform(r, lv.minY, -8),
+                (x, y, z) -> { if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Fossil.diamondOre()); });
         });
         BooleanSupplier rooms = () -> FeatureConfig.monsterRooms && OverworldEvents.mayHaveMonsterRooms();
         this.add(

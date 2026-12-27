@@ -65,9 +65,8 @@ abstract class RootSystem {
             int rx = x + around(r, ROOT_RADIUS);
             int rz = z + around(r, ROOT_RADIUS);
             Block block = lv.block(rx, y, rz);
-            if (isSoil(block) || lv.baseStone(rx, y, rz)
-                || block == Blocks.clay
-                || block == Blocks.gravel) lv.set(rx, y, rz, this.root(), 0);
+            if (isSoil(block) || lv.baseStone(rx, y, rz) || block == Blocks.clay || block == Blocks.gravel)
+                lv.set(rx, y, rz, this.root(), 0);
         }
     }
 
@@ -138,8 +137,9 @@ abstract class RootSystem {
                 int radius = dy < 1 ? 0 : 1;
                 for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
                     Block block = lv.block(x + dx, y + dy, z + dz);
-                    if (block == Blocks.vine || !isFree(lv, x + dx, y + dy, z + dz)
-                        && !block.isWood(lv.world, x + dx, y + dy, z + dz)) return false;
+                    if (block == Blocks.vine
+                        || !isFree(lv, x + dx, y + dy, z + dz) && !block.isWood(lv.world, x + dx, y + dy, z + dz))
+                        return false;
                 }
             }
             int[] bend = HORIZONTAL[r.nextInt(4)];
