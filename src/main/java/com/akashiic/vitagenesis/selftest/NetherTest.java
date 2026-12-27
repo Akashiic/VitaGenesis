@@ -244,6 +244,7 @@ final class NetherTest {
         }
         int compared = 0;
         int different = 0;
+        Map<String, Integer> changes = new TreeMap<>();
         int biomes = 0;
         int unstored = 0;
         int dark = 0;
@@ -269,7 +270,10 @@ final class NetherTest {
                             // a spring is lava that flows
                             String wanted = name(replay.block((minX + cx << 4) + x, y, (minZ + cz << 4) + z));
                             if (!name.replace("flowing_", "")
-                                .equals(wanted)) here++;
+                                .equals(wanted)) {
+                                here++;
+                                changes.merge(wanted + " -> " + name, 1, Integer::sum);
+                            }
                         }
                         BiomeGenBase stored = chunk.getBiomeGenForWorldCoords(x, z, world.getWorldChunkManager());
                         sum.update(stored.biomeID);
@@ -294,6 +298,12 @@ final class NetherTest {
                 millis,
                 compared,
                 (SIZE - 2) * (SIZE - 2)));
+        // in a pack these are the ores and structures of the other mods
+        changes.entrySet()
+            .stream()
+            .sorted((a, b) -> b.getValue() - a.getValue())
+            .limit(12)
+            .forEach(change -> this.report.line("  " + change.getValue() + " x " + change.getKey()));
         this.report.check(compared > 0 && different == 0, different + " blocks differ from the terrain and features");
         this.report.check(dark == 0, dark + " blocks with the wrong light");
         this.report.check(biomes == 0, biomes + " columns with another biome");
