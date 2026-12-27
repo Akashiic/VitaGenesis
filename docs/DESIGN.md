@@ -487,9 +487,40 @@ depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
 A fase `nether-structures` do self-test acha as quatro no terreno novo e confere blocos, baús, spawners, mobs, conquistas
 e `/locate`.
 
-### 8.7 Passagem do terreno antigo para o novo (porte da 26.4.1)
+### 8.7 Superfície da 26.4 (porte da 26.4.1)
 
-Pacote `overworld/blend`, ainda sem ligação com um gerador. É o `Blender`/`BlendingData` oficial: um chunk novo a até 7
+Pacote `overworld`, desligado por padrão (`overworld.enabled`). Vale para a dimensão 0, em mundo do tipo padrão, com o
+gerador e o `WorldChunkManager` originais, e só para chunks novos. Um chunk novo é gerado inteiro de uma vez, do piso ao
+Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
+
+| Peça | Papel |
+|---|---|
+| `noise`, `biome`, `terrain` | o porte, sem classes do jogo: densidade, aquíferos, veios, biomas, superfície, cavernas e carvers |
+| `OverworldGenerator` | estende `ChunkProviderGenerate`: põe os blocos, guarda o que é abaixo de 0 até o Below Core pedir, e herda estruturas e população da 1.7.10 com seus eventos |
+| `OverworldChunkManager` | os biomas para o resto do jogo; pode ser chamado de qualquer thread |
+| `WorldBiomes` | bioma da 26.4 para o bioma registrado (`OverworldAPI` do Chrono, por reflexão) e, sem ele, o antigo mais parecido |
+| `ModBiomes` | biomas de outros mods |
+| `OverworldGeneration` | troca o gerador ao carregar o mundo, e acorda os fluidos no `onLit` |
+
+**Fidelidade.** Com o piso em −64, os blocos são os da 26.4.1, um por um (`OverworldParityTest`, 360 chunks em 3
+sementes). Com piso mais baixo, tudo de Y 0 para cima continua igual, o que fica preso ao fundo (lava, piso, veios de
+ferro) acompanha o piso, e carvers a mais preenchem o que passa de −64.
+
+**Biomas de outros mods.** Regiões de uns 400 blocos sorteiam um bioma das listas do `BiomeManager` do clima, pelo peso, e
+ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superfície dele próprio (`genTerrainBlocks`).
+Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não estão na lista do Forge (o jogo os soma em
+`GenLayerBiome`), então o peso deles entra à parte.
+
+**O que ainda é da 1.7.10:** árvores, plantas, minérios acima de 0, lagos, masmorras e estruturas. A faixa de deepslate do
+Et Futurum até Y 22 e os blobs de granito e afins também continuam por cima do relevo novo.
+
+**Limites conhecidos.** Para um chunk que ainda não existe, o `OverworldChunkManager` só sabe a altura aproximada do chão;
+na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
+uma caverna aberta para o céu fica escura dali para baixo.
+
+### 8.8 Passagem do terreno antigo para o novo (porte da 26.4.1)
+
+Pacote `overworld/blend`, usado pelo `OverworldGenerator` (§8.7). É o `Blender`/`BlendingData` oficial: um chunk novo a até 7
 chunks de um antigo recebe a altura dele, que se desfaz com a distância.
 
 | Peça | Papel |

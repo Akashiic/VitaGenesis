@@ -28,8 +28,9 @@ public class OverworldConfig {
 
     @Config.Comment({
         "How much of the land of their climate the biomes of other mods get, times what their weights in the lists of",
-        "Forge give them." })
-    @Config.DefaultFloat(1.0F)
+        "Forge give them. More than 1 because mountains, beaches and rivers, where they are not, are more of the land",
+        "than in 1.7.10: with 1.25 each has about the area that it had." })
+    @Config.DefaultFloat(1.25F)
     @Config.RangeFloat(min = 0.0F, max = 10.0F)
     @Config.RequiresMcRestart
     public static float modBiomeShare;
