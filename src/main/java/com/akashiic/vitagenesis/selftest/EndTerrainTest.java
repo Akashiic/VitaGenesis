@@ -6,6 +6,8 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.zip.CRC32;
 
@@ -75,13 +77,18 @@ final class EndTerrainTest {
         EndTerrainGenerator reference = new EndTerrainGenerator(world.getSeed());
         if (!this.reload) this.cascade(world);
         CRC32 sum = new CRC32();
+        int[][] centres = new int[EndBiomes.COUNT][];
+        double[] millis = new double[EndBiomes.COUNT];
+        // all first: the places can touch, and mods put ores into the last chunks of one once the next is there
         for (byte biome = 0; biome < EndBiomes.COUNT; biome++) {
-            int[] centre = biome == EndBiomes.THE_END ? new int[2] : find(reference.biomes(), biome);
+            centres[biome] = biome == EndBiomes.THE_END ? new int[2] : find(reference.biomes(), biome);
             long start = System.nanoTime();
-            SelfTest.load(world, centre, RADIUS);
-            double millis = (System.nanoTime() - start) / 1e6 / (SIZE * SIZE);
-            this.area(world, reference, centre, biome, millis, sum);
-            if (biome != EndBiomes.THE_END) this.asOthersSeeIt(world, shell, centre, biome);
+            SelfTest.load(world, centres[biome], RADIUS);
+            millis[biome] = (System.nanoTime() - start) / 1e6 / (SIZE * SIZE);
+        }
+        for (byte biome = 0; biome < EndBiomes.COUNT; biome++) {
+            this.area(world, reference, centres[biome], biome, millis[biome], sum);
+            if (biome != EndBiomes.THE_END) this.asOthersSeeIt(world, shell, centres[biome], biome);
         }
         this.manager(world, reference);
         File file = new File(CHECKSUM_FILE);
@@ -133,6 +140,7 @@ final class EndTerrainTest {
         int biomes = 0;
         int unmarked = 0;
         int borders = 0;
+        Map<String, Integer> others = new TreeMap<>();
         for (int i = 0; i < SIZE * SIZE; i++) {
             Chunk chunk = world.getChunkFromChunkCoords(centre[0] - RADIUS + i / SIZE, centre[1] - RADIUS + i % SIZE);
             boolean[] solid = reference.generate(chunk.xPosition, chunk.zPosition);
@@ -153,6 +161,8 @@ final class EndTerrainTest {
                         if (wanted) stone++;
                         if (wanted && block != Blocks.end_stone) removed++;
                         else if (!wanted && block != Blocks.air) added++;
+                        if (block != (wanted ? Blocks.end_stone : Blocks.air))
+                            others.merge(Block.blockRegistry.getNameForObject(block), 1, Integer::sum);
                         sum.update(Block.getIdFromBlock(block));
                     }
                 }
@@ -162,6 +172,7 @@ final class EndTerrainTest {
         this.report.line(
             String.format("%s: %d end stone, %d columns at borders, %.2f ms per chunk", where, stone, borders, millis));
         this.report.check(biomes == 0, biomes + " columns with another biome");
+        this.report.line("other blocks: " + others);
         this.report.check(unmarked == 0, unmarked + " chunks without mark");
         if (biome == EndBiomes.THE_END) {
             this.report.check(stone > 0 && added > 0, added + " blocks of pillars, " + removed + " in the ground");
