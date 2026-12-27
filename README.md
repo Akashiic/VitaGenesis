@@ -101,6 +101,11 @@ quantidades são os de lá):
   onde nenhum chunk do lugar delas existia: num mundo pré-gerado, só fora da área pré-gerada.
 - `/vitagenesis locate <estrutura>` (operador) mostra a mais próxima. O `/locate` do Et Futurum Chrono também acha
   todas elas, com os nomes da 26.4 (`fortress`, `bastion_remnant`, `ruined_portal_nether`, `nether_fossil`).
+- **No relevo novo** (`overworld.enabled`), todas ficam nos lugares da 26.4 para a mesma semente, e o chão se molda a
+  elas em vez de elas procurarem terreno plano. As fortalezas (128, em anéis), minas (também abaixo de 0 e nas
+  badlands), pirâmides, templos da selva e cabanas da 1.7.10 vão para os lugares e alturas da 26.4
+  (`structures.newPlaces`), e o `/locate` as acha: `stronghold`, `mineshaft`, `mineshaft_mesa`, `desert_pyramid`,
+  `jungle_pyramid`, `swamp_hut`. Nenhuma nasce cortada na divisa com chunks antigos.
 - **Vilas**: nos lugares das vilas da 1.7.10, metade é da 26.4 e metade continua antiga, com as casas que outros mods
   põem nelas (`villageShare`: 0 só antigas, 1 só novas). Na neve e na taiga, onde a 1.7.10 não tem vilas, são todas da
   26.4. Se outro mod trocar o gerador de vilas do terreno, só ele faz vilas. Vila que já existe não muda.
@@ -167,6 +172,7 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `overworld.enabled` | false | relevo, biomas, água, cavernas e veios da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); árvores, plantas e minérios ainda são os da 1.7.10. Os chunks que já existem não mudam, e o relevo novo se emenda neles |
 | `overworld.modBiomes` / `modBiomeShare` | true / 1,25 | biomas de outros mods no relevo novo, e quanto do terreno do clima deles ocupam (1,25 dá mais ou menos a área que tinham) |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |
+| `structures.newPlaces` | true | no relevo novo, fortalezas, minas, pirâmides, templos e cabanas nos lugares da 26.4; `false` = nos da 1.7.10 |
 | `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e das do Nether |
 | `structures.mansionBiomes` / `outpostBiomes` / `noBastionBiomes` | listas | biomas, pelo nome |
 | `structures.spawns` | true | mobs da 26.4 no lugar certo (Deep Dark, estruturas, cavernas de enxofre) |

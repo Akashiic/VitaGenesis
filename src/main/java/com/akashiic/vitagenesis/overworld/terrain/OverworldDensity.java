@@ -17,7 +17,6 @@ public final class OverworldDensity {
 
     static final int CELL_XZ = 4;
     static final int CELL_Y = 8;
-    private static final int CORNERS_XZ = 5;
     /** Nothing is above it, in old terrain and in new one. */
     private static final int OLD_TOP = 256;
 
@@ -35,6 +34,8 @@ public final class OverworldDensity {
     private final ColumnCache columns;
     private final int minY;
     private final int height;
+    private final int size;
+    private final int cornersXZ;
     private final int cornersY;
 
     private final BlendedNoise.Buffers buffers = new BlendedNoise.Buffers();
@@ -50,12 +51,19 @@ public final class OverworldDensity {
      *             what closes them is at the floor.
      */
     public OverworldDensity(OverworldNoises noises, ColumnCache columns, int minY) {
+        this(noises, columns, minY, 16);
+    }
+
+    /** @param size the length of the sides of the area that is filled at once, a multiple of 4 */
+    OverworldDensity(OverworldNoises noises, ColumnCache columns, int minY, int size) {
         this.noises = noises;
         this.columns = columns;
         this.minY = minY;
         this.height = OverworldChunk.TOP - minY;
+        this.size = size;
+        this.cornersXZ = size / CELL_XZ + 1;
         this.cornersY = this.height / CELL_Y + 1;
-        this.base = new float[CORNERS_XZ * CORNERS_XZ * this.cornersY];
+        this.base = new float[this.cornersXZ * this.cornersXZ * this.cornersY];
         this.corners = new float[this.base.length];
         this.near = new float[this.cornersY];
         this.far = new float[this.cornersY];
@@ -95,17 +103,20 @@ public final class OverworldDensity {
      * @param blender what leads over to old terrain, the same that {@link ColumnCache#start} got
      */
     public int fill(int chunkX, int chunkZ, int atLeastY, Blender blender, float[] out) {
-        int minX = chunkX << 4;
-        int minZ = chunkZ << 4;
+        return this.fillArea(chunkX << 4, chunkZ << 4, atLeastY, blender, out);
+    }
+
+    /** The same for the area of this size that has its corner at a block, both multiples of 4. */
+    int fillArea(int minX, int minZ, int atLeastY, Blender blender, float[] out) {
         int cells = blender.isEmpty() ? this.cells(minX, minZ, atLeastY) : this.cell(OLD_TOP);
         this.fillCorners(minX, minZ, cells + 1, blender);
         this.noodles.start(minX, minZ);
-        for (int cellX = 0; cellX < CORNERS_XZ - 1; cellX++) {
+        for (int cellX = 0; cellX < this.cornersXZ - 1; cellX++) {
             for (int x = 0; x < CELL_XZ; x++) {
-                for (int cellZ = 0; cellZ < CORNERS_XZ - 1; cellZ++) {
+                for (int cellZ = 0; cellZ < this.cornersXZ - 1; cellZ++) {
                     this.between(cellX, cellZ, x, cells + 1);
                     for (int z = 0; z < CELL_XZ; z++) {
-                        int at = ((cellX * CELL_XZ + x) * 16 + cellZ * CELL_XZ + z) * this.height;
+                        int at = ((cellX * CELL_XZ + x) * this.size + cellZ * CELL_XZ + z) * this.height;
                         this.fillColumn(cellX, cellZ, x, z, cells, out, at);
                     }
                 }
@@ -117,8 +128,8 @@ public final class OverworldDensity {
     /** How many cells from the bottom on can have ground or are not above {@code atLeastY}. */
     private int cells(int minX, int minZ, int atLeastY) {
         int cells = Math.max(1, Math.min(this.cell(atLeastY) + 1, this.cornersY - 1));
-        for (int x = 0; x < CORNERS_XZ; x++) {
-            for (int z = 0; z < CORNERS_XZ; z++) {
+        for (int x = 0; x < this.cornersXZ; x++) {
+            for (int z = 0; z < this.cornersXZ; z++) {
                 ColumnCache.Column column = this.columns.at(minX + x * CELL_XZ, minZ + z * CELL_XZ);
                 while (cells < this.cornersY - 1 && ground(column, this.minY + cells * CELL_Y) + MOST_NOISE >= 0.0F)
                     cells++;
@@ -141,15 +152,15 @@ public final class OverworldDensity {
             minX,
             this.minY,
             minZ,
-            CORNERS_XZ,
+            this.cornersXZ,
             sizeY,
-            CORNERS_XZ,
+            this.cornersXZ,
             CELL_XZ,
             CELL_Y,
             CELL_XZ);
         this.noises.base.fill(this.base, grid, this.buffers);
-        for (int ix = 0; ix < CORNERS_XZ; ix++) {
-            for (int iz = 0; iz < CORNERS_XZ; iz++) {
+        for (int ix = 0; ix < this.cornersXZ; ix++) {
+            for (int iz = 0; iz < this.cornersXZ; iz++) {
                 int x = grid.blockX(ix);
                 int z = grid.blockZ(iz);
                 ColumnCache.Column column = this.columns.at(x, z);
@@ -167,7 +178,7 @@ public final class OverworldDensity {
     }
 
     private int corner(int x, int z) {
-        return (x * CORNERS_XZ + z) * this.cornersY;
+        return (x * this.cornersXZ + z) * this.cornersY;
     }
 
     /** The ground with the caves: only entrances near the surface, and all of them below. */
@@ -273,7 +284,8 @@ public final class OverworldDensity {
 
         private final float[][] known = new float[4][OverworldDensity.this.corners.length];
         /** Whether a cell can have them: 0 not known yet, 1 no, 2 yes. */
-        private final byte[] cells = new byte[(CORNERS_XZ - 1) * (CORNERS_XZ - 1)
+        private final byte[] cells = new byte[(OverworldDensity.this.cornersXZ - 1)
+            * (OverworldDensity.this.cornersXZ - 1)
             * (OverworldDensity.this.cornersY - 1)];
         private int minX;
         private int minZ;
@@ -308,7 +320,8 @@ public final class OverworldDensity {
         }
 
         private boolean possible(int cellX, int cellY, int cellZ) {
-            int cell = (cellX * (CORNERS_XZ - 1) + cellZ) * (OverworldDensity.this.cornersY - 1) + cellY;
+            int cell = (cellX * (OverworldDensity.this.cornersXZ - 1) + cellZ) * (OverworldDensity.this.cornersY - 1)
+                + cellY;
             if (this.cells[cell] == 0) {
                 boolean found = false;
                 for (int i = 0; i < 8 && !found; i++)

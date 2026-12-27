@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 
@@ -27,6 +28,7 @@ import net.minecraft.world.gen.structure.StructureComponent;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.TileData;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.surface.OceanLife;
 import com.google.gson.JsonObject;
 
@@ -76,6 +78,8 @@ final class SurfaceStructures {
     /** Null while the fortresses of the world are not at the places of 26.4. */
     private Fortresses fortresses;
     private NetherTerrain provided;
+    /** Null while the ground of the world is not that of 26.4. */
+    private GroundStructures onGround;
 
     SurfaceStructures(WorldServer world, GameData data, BlockWriter writer, StructureKind... kinds) {
         this.world = world;
@@ -91,6 +95,19 @@ final class SurfaceStructures {
             .contains(kind);
     }
 
+    /** What decides about the structures if the ground of the world is that of 26.4, or null. */
+    GroundStructures onGround() {
+        if (this.onGround == null) {
+            OverworldGround ground = OverworldGeneration.ground(this.world);
+            if (ground != null) this.onGround = new GroundStructures(this.seed, this.data, ground);
+        }
+        return this.onGround;
+    }
+
+    private StructureGrid grid(StructureKind kind) {
+        return this.onGround() == null ? kind.grid : GroundStructures.grid(kind);
+    }
+
     /** A chunk that the generator of the world has just made. */
     void generate(Chunk chunk) {
         ChunkLevel level = null;
@@ -101,9 +118,10 @@ final class SurfaceStructures {
                 level = this.small(kind, chunk, level);
                 continue;
             }
-            int margin = margin(kind);
+            // the ground of 26.4 was made for the structures, any other has to be changed
+            int margin = this.onGround() == null ? margin(kind) : 0;
             List<int[]> near = new ArrayList<>();
-            kind.grid
+            this.grid(kind)
                 .near(this.seed, chunk.xPosition, chunk.zPosition, kind.reach, (x, z) -> near.add(new int[] { x, z }));
             for (int[] at : near) {
                 Start start = this.start(kind, at[0], at[1], chunk);
@@ -150,6 +168,8 @@ final class SurfaceStructures {
 
     /** Whether a small structure may start in a chunk, before its terrain is asked. */
     private boolean smallPossible(StructureKind kind, int chunkX, int chunkZ) {
+        if (kind == StructureKind.BURIED_TREASURE && this.onGround() != null) return this.onGround()
+            .treasure(chunkX, chunkZ, TREASURE_PROBABILITY);
         return kind != StructureKind.BURIED_TREASURE
             || StructureGrid.kept(this.seed, chunkX, chunkZ, TREASURE_PROBABILITY)
                 && this.biome((chunkX << 4) + 9, (chunkZ << 4) + 9, StructureConfig.buriedTreasureBiomes);
@@ -173,7 +193,7 @@ final class SurfaceStructures {
 
     private void place(Start start, ChunkLevel level, Chunk chunk) {
         level.measure();
-        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER) {
+        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER && this.onGround() == null) {
             if (start.kind == StructureKind.TRAIL_RUINS) level.bury(start);
             else this.slope(start, level);
             level.measure();
@@ -226,6 +246,11 @@ final class SurfaceStructures {
     private Start start(StructureKind kind, int chunkX, int chunkZ, Chunk current) {
         String key = kind.id + " " + chunkX + " " + chunkZ;
         if (this.starts.containsKey(key)) return this.starts.get(key);
+        if (this.onGround() != null) {
+            Start start = this.startOnGround(kind, chunkX, chunkZ);
+            this.starts.put(key, start);
+            return start;
+        }
         boolean decided = this.decisions.decided(kind, chunkX, chunkZ);
         Start start = null;
         if (!decided || this.decisions.box(kind, chunkX, chunkZ) != null) {
@@ -248,6 +273,43 @@ final class SurfaceStructures {
         }
         this.starts.put(key, start);
         return start;
+    }
+
+    /**
+     * On the ground of 26.4 a structure depends on nothing but the seed and the chunks that are older than the
+     * generator, of which it must not touch any. The others were made with it, so what is there does not matter.
+     */
+    private Start startOnGround(StructureKind kind, int chunkX, int chunkZ) {
+        Box known = this.decisions.box(kind, chunkX, chunkZ);
+        // one that stands in old chunks stays known, but what is missing of it was planned for another ground
+        if (known != null && this.touchesOld(known)) return null;
+        Start start = this.plan(kind, chunkX, chunkZ);
+        if (start != null
+            && this.touchesOld(start.box.grown(GroundStructures.adaptation(kind) == null ? 0 : GroundBeard.REACH)))
+            start = null;
+        Box box = start == null ? null : start.box;
+        if (!Objects.equals(known, box)) this.decisions.decide(kind, chunkX, chunkZ, box);
+        return start;
+    }
+
+    private boolean touchesOld(Box box) {
+        OverworldGround ground = this.onGround().ground;
+        for (int x = box.minX >> 4; x <= box.maxX >> 4; x++)
+            for (int z = box.minZ >> 4; z <= box.maxZ >> 4; z++) if (ground.isOld(x, z)) return true;
+        return false;
+    }
+
+    /** Adds what the structures around a chunk do to the ground of 26.4. */
+    void shape(GroundBeard beard, int chunkX, int chunkZ) {
+        for (StructureKind kind : this.kinds) {
+            GroundBeard.Adaptation adaptation = GroundStructures.adaptation(kind);
+            if (adaptation == null || !Structures.enabled(kind)) continue;
+            this.grid(kind)
+                .near(this.seed, chunkX, chunkZ, kind.reach, (x, z) -> {
+                    Start start = this.start(kind, x, z, null);
+                    if (start != null && GroundBeard.reaches(start.box, chunkX, chunkZ)) beard.add(start, adaptation);
+                });
+        }
     }
 
     /** @param current the chunk that is being made now, or null */
@@ -275,6 +337,12 @@ final class SurfaceStructures {
 
     private Start plan(StructureKind kind, int chunkX, int chunkZ) {
         List<? extends Piece> pieces;
+        if (this.onGround() != null) {
+            pieces = kind == StructureKind.VILLAGE && !this.newVillage(chunkX, chunkZ) ? null
+                : this.onGround()
+                    .plan(kind, chunkX, chunkZ);
+            return pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
+        }
         switch (kind) {
             case MANSION:
                 pieces = this.mansion(chunkX, chunkZ);
@@ -482,9 +550,9 @@ final class SurfaceStructures {
      */
     boolean newVillage(int chunkX, int chunkZ) {
         if (!Structures.enabled(StructureKind.VILLAGE)) return false;
-        StructureGrid grid = StructureKind.VILLAGE.grid;
-        int[] at = grid.start(this.seed, Math.floorDiv(chunkX, grid.spacing), Math.floorDiv(chunkZ, grid.spacing));
-        if (at[0] != chunkX || at[1] != chunkZ || this.villageStyle(chunkX, chunkZ) == null) return false;
+        if (!this.grid(StructureKind.VILLAGE)
+            .isStart(this.seed, chunkX, chunkZ)) return false;
+        if (this.onGround() == null && this.villageStyle(chunkX, chunkZ) == null) return false;
         return StructureGrid.kept(this.seed + VILLAGE_SHARE_SALT, chunkX, chunkZ, (float) StructureConfig.villageShare)
             || !this.oldVillage(chunkX, chunkZ);
     }
@@ -605,11 +673,18 @@ final class SurfaceStructures {
         return generator.provideChunk(chunkX, chunkZ);
     }
 
+    /** Calls the visitor for the places of a kind around a chunk, also for those that old chunks had. */
+    private void near(StructureKind kind, int chunkX, int chunkZ, int reach, StructureGrid.Visitor visitor) {
+        kind.grid.near(this.seed, chunkX, chunkZ, reach, visitor);
+        if (this.grid(kind) != kind.grid) this.grid(kind)
+            .near(this.seed, chunkX, chunkZ, reach, visitor);
+    }
+
     /** The structure whose box has a position, among those near enough to be known. */
     StructureKind at(int x, int y, int z) {
         for (StructureKind kind : this.kinds) {
             boolean[] found = { false };
-            kind.grid.near(this.seed, x >> 4, z >> 4, kind.reach, (cx, cz) -> {
+            this.near(kind, x >> 4, z >> 4, kind.reach, (cx, cz) -> {
                 Box box = this.decisions.box(kind, cx, cz);
                 if (box != null && box.contains(x, y, z)) found[0] = true;
             });
@@ -621,7 +696,7 @@ final class SurfaceStructures {
     /** Whether a position is in one of the pieces of a structure, not only in the box around it. */
     boolean inside(StructureKind kind, int x, int y, int z) {
         boolean[] found = { false };
-        kind.grid.near(this.seed, x >> 4, z >> 4, kind.reach, (cx, cz) -> {
+        this.near(kind, x >> 4, z >> 4, kind.reach, (cx, cz) -> {
             Box box = this.decisions.box(kind, cx, cz);
             if (box == null || !box.contains(x, y, z)) return;
             Start start = this.start(kind, cx, cz, null);
@@ -633,7 +708,7 @@ final class SurfaceStructures {
     /** Whether one of the structures reaches into an area. */
     boolean touches(int x0, int z0, int x1, int z1) {
         boolean[] found = { false };
-        for (StructureKind kind : this.kinds) kind.grid.near(this.seed, x0 >> 4, z0 >> 4, kind.reach + 2, (cx, cz) -> {
+        for (StructureKind kind : this.kinds) this.near(kind, x0 >> 4, z0 >> 4, kind.reach + 2, (cx, cz) -> {
             Box box = this.decisions.box(kind, cx, cz);
             if (box != null && box.intersects(x0, z0, x1, z1)) found[0] = true;
         });
@@ -647,7 +722,8 @@ final class SurfaceStructures {
     int[] locate(StructureKind kind, int x, int z, int cells) {
         int[] best = null;
         double nearest = Double.MAX_VALUE;
-        int spacing = kind.grid.spacing;
+        StructureGrid grid = this.grid(kind);
+        int spacing = grid.spacing;
         int cellX = Math.floorDiv(x >> 4, spacing);
         int cellZ = Math.floorDiv(z >> 4, spacing);
         // rings of cells, until none of the next one can be nearer
@@ -656,7 +732,7 @@ final class SurfaceStructures {
             for (int cx = cellX - ring; cx <= cellX + ring; cx++) {
                 boolean side = Math.abs(cx - cellX) == ring;
                 for (int cz = cellZ - ring; cz <= cellZ + ring; cz += side || ring == 0 ? 1 : 2 * ring) {
-                    int[] at = kind.grid.start(this.seed, cx, cz);
+                    int[] at = grid.start(this.seed, cx, cz);
                     double distance = Math.pow((at[0] << 4) - x, 2) + Math.pow((at[1] << 4) - z, 2);
                     if (distance >= nearest) continue;
                     Box box = this.located(kind, at[0], at[1]);
@@ -670,11 +746,17 @@ final class SurfaceStructures {
     }
 
     private Box located(StructureKind kind, int chunkX, int chunkZ) {
-        if (this.decisions.decided(kind, chunkX, chunkZ)) return this.decisions.box(kind, chunkX, chunkZ);
+        if (this.decisions.decided(kind, chunkX, chunkZ) && this.onGround() == null)
+            return this.decisions.box(kind, chunkX, chunkZ);
         Start start;
         if (this.small(kind)) {
+            Box known = this.decisions.box(kind, chunkX, chunkZ);
+            if (known != null) return known;
             start = this.exists(chunkX, chunkZ) || !this.smallPossible(kind, chunkX, chunkZ) ? null
                 : this.planSmall(kind, this.provide(chunkX, chunkZ));
+        } else if (this.onGround() != null) {
+            start = this.start(kind, chunkX, chunkZ, null);
+            if (start == null) return this.decisions.box(kind, chunkX, chunkZ);
         } else {
             start = this.plan(kind, chunkX, chunkZ);
             if (start != null && (!this.free(start, null) || this.oldFortress(start))) start = null;

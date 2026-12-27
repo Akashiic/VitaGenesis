@@ -32,9 +32,14 @@ public final class OverworldBiomes {
 
     /** The biome of a cell of 4 blocks, by the coordinates of the cell. */
     public OverworldBiome cell(ColumnCache columns, int cellX, int cellY, int cellZ) {
+        return this.cell(columns, cellX, cellY, cellZ, null);
+    }
+
+    /** @param last what the search before gave, or null: 26.4 stays with it where two biomes are as near */
+    public OverworldBiome cell(ColumnCache columns, int cellX, int cellY, int cellZ, OverworldBiome last) {
         BiomeTable.Column biomes = new BiomeTable.Column();
         float offset = this.find(columns, cellX, cellZ, biomes);
-        return OverworldBiome.of(biomes.at(depth(cellY, offset)));
+        return OverworldBiome.of(biomes.at(depth(cellY, offset), last == null ? -1 : (byte) last.ordinal()));
     }
 
     /** What the biomes of the old terrain are here. */

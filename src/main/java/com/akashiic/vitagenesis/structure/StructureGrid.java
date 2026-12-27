@@ -28,6 +28,12 @@ final class StructureGrid {
         return new int[] { cellX * this.spacing + dx, cellZ * this.spacing + dz };
     }
 
+    /** Whether a chunk is the one of its cell. */
+    boolean isStart(long seed, int chunkX, int chunkZ) {
+        int[] at = this.start(seed, Math.floorDiv(chunkX, this.spacing), Math.floorDiv(chunkZ, this.spacing));
+        return at[0] == chunkX && at[1] == chunkZ;
+    }
+
     private int draw(Random random, int room) {
         return this.triangular ? (random.nextInt(room) + random.nextInt(room)) / 2 : random.nextInt(room);
     }

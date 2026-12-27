@@ -24,6 +24,14 @@ final class JigsawAssembler {
         int firstFree(int x, int z);
     }
 
+    /** Whether a structure may be somewhere, which depends on the biome. */
+    interface Place {
+
+        Place ANY = (x, y, z) -> true;
+
+        boolean allows(int x, int y, int z);
+    }
+
     /** Vertical room for the pieces. */
     static final class Limits {
 
@@ -102,6 +110,12 @@ final class JigsawAssembler {
      */
     static List<PoolPiece> assemble(GameData data, JsonObject json, int x, int y, int z, long seed, Random random,
         Limits limits, Ground ground) {
+        return assemble(data, json, x, y, z, seed, random, limits, ground, Place.ANY);
+    }
+
+    /** @param place asked for the middle of the first piece */
+    static List<PoolPiece> assemble(GameData data, JsonObject json, int x, int y, int z, long seed, Random random,
+        Limits limits, Ground ground, Place place) {
         PoolAliases aliases = PoolAliases.create(json.getAsJsonArray("pool_aliases"), x, y, z, seed);
         int size = json.get("size")
             .getAsInt();
@@ -151,6 +165,7 @@ final class JigsawAssembler {
         centre.move(0, bottom - (box.minY + GROUND_LEVEL_DELTA), 0);
         if (limits.strict && (centre.box.minY < limits.minY || centre.box.maxY > limits.maxY)) return null;
         int cy = bottom + ay - y;
+        if (!place.allows(cx, cy, cz)) return null;
         a.pieces.add(centre);
         if (size > 0) {
             int reach = json.get("max_distance_from_center")

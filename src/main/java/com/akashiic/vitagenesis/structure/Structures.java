@@ -3,6 +3,7 @@ package com.akashiic.vitagenesis.structure;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,6 +23,8 @@ import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 
 /** The structures of the running server: opens the files of the game, and finds the structures of each world. */
 public final class Structures {
@@ -38,6 +41,8 @@ public final class Structures {
 
     /** The generators of the Nether that know their own terrain. */
     private static final Map<Integer, NetherTerrain> TERRAIN = new HashMap<>();
+
+    private static final Map<Integer, OldStructures> OLD = new HashMap<>();
 
     private Structures() {}
 
@@ -76,6 +81,7 @@ public final class Structures {
         SURFACE.clear();
         SHARED_VILLAGES.clear();
         TERRAIN.clear();
+        OLD.clear();
         writer = null;
         if (data == null) return;
         try {
@@ -199,6 +205,8 @@ public final class Structures {
         if (chunk.isTerrainPopulated || ((IDeepChunk) chunk).bellow$isFromDisk()) return;
         SurfaceStructures surface = surface(chunk.worldObj);
         if (surface != null) surface.generate(chunk);
+        DeepStructures deep = DEEP.get(chunk.worldObj.provider.dimensionId);
+        if (deep != null) deep.placeAbove(chunk, ceiling());
     }
 
     static void terrain(World world, NetherTerrain terrain) {
@@ -228,6 +236,42 @@ public final class Structures {
         return surface == null || !surface.has(StructureKind.NETHER_FOSSIL) ? null : surface.beard(chunkX, chunkZ);
     }
 
+    /** What the structures do to the ground of 26.4 in a chunk that is being made, or null for nothing. */
+    public static OverworldTerrainGenerator.Shaper shaper(WorldServer world, CaveFeatures features, int chunkX,
+        int chunkZ) {
+        GroundBeard beard = new GroundBeard(chunkX, chunkZ);
+        SurfaceStructures surface = surface(world);
+        if (surface != null) surface.shape(beard, chunkX, chunkZ);
+        DeepStructures deep = deep(world, features);
+        if (deep != null) deep.shape(beard, chunkX, chunkZ, ceiling());
+        OldStructures old = OLD.get(world.provider.dimensionId);
+        if (old != null) old.shape(beard, chunkX, chunkZ);
+        return beard.isEmpty() ? null : beard;
+    }
+
+    /** What decides about the structures of 1.7.10 on the ground of 26.4, or null without the files of the game. */
+    static GroundStructures onGround(World world) {
+        if (data == null || !StructureConfig.newPlaces) return null;
+        OverworldGround ground = OverworldGeneration.ground(world);
+        return ground == null ? null : new GroundStructures(world.getSeed(), data, ground);
+    }
+
+    /** Whether there are the files of the game, without which nothing of 26.4 is built. */
+    static boolean isOpen() {
+        return data != null;
+    }
+
+    /** The structures of 1.7.10 in a world with the ground of 26.4. */
+    static OldStructures old(World world) {
+        return OLD.computeIfAbsent(world.provider.dimensionId, dimension -> new OldStructures());
+    }
+
+    /** Writes the part below 0 of the structures of 1.7.10 into the centre chunk of a region. */
+    public static void below(World world, int chunkX, int chunkZ) {
+        OldStructures old = OLD.get(world.provider.dimensionId);
+        if (old != null) old.below(world, chunkX, chunkZ);
+    }
+
     static void sharesVillages(World world) {
         SHARED_VILLAGES.add(world.provider.dimensionId);
     }
@@ -252,9 +296,10 @@ public final class Structures {
     public static StructureKind at(World world, CaveFeatures features, int x, int y, int z) {
         if (y >= 0) {
             SurfaceStructures surface = surface(world);
-            return surface == null ? null : surface.at(x, y, z);
+            StructureKind kind = surface == null ? null : surface.at(x, y, z);
+            if (kind != null || !OverworldGeneration.isActive(world)) return kind;
         }
-        DeepStructures deep = deep(world, features);
+        DeepStructures deep = features == null ? DEEP.get(world.provider.dimensionId) : deep(world, features);
         return deep == null ? null : deep.at(x, y, z, ceiling());
     }
 
@@ -267,6 +312,28 @@ public final class Structures {
     private static int ceiling() {
         return CaveConfig.settings()
             .ceiling();
+    }
+
+    /** The structures of 1.7.10 that {@link #locateOld} finds on the ground of 26.4. */
+    public static List<String> oldIds() {
+        return Arrays.asList(
+            OldStructures.STRONGHOLD,
+            OldStructures.MINESHAFT,
+            OldStructures.MESA_MINESHAFT,
+            OldStructures.PYRAMID,
+            OldStructures.JUNGLE_TEMPLE,
+            OldStructures.HUT,
+            OldStructures.OLD_VILLAGE);
+    }
+
+    /** Whether the structures of 1.7.10 in a world are at the places of 26.4. */
+    public static boolean hasNewPlaces(World world) {
+        return OLD.containsKey(world.provider.dimensionId) && onGround(world) != null;
+    }
+
+    /** The nearest structure of 1.7.10 of a world for which {@link #hasNewPlaces}: {x, y, z}, or null. */
+    public static int[] locateOld(World world, String id, int x, int z) {
+        return old(world).locate(world, id, x, z);
     }
 
     /** The nearest structure of a kind within so many cells of its grid: {x, y, z}, or null. */

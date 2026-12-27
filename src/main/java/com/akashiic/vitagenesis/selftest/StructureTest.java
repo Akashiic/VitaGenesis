@@ -66,6 +66,14 @@ public final class StructureTest {
     }
 
     void run() {
+        this.runOverworld();
+        this.runNether(
+            new CaveFeatures(
+                DimensionManager.getWorld(0)
+                    .getSeed()));
+    }
+
+    void runOverworld() {
         WorldServer overworld = DimensionManager.getWorld(0);
         CaveFeatures caves = new CaveFeatures(overworld.getSeed());
         this.structure(
@@ -129,7 +137,6 @@ public final class StructureTest {
             "etfuturum:grass_path",
             "minecraft:farmland",
             "minecraft:chest");
-        this.runNether(caves);
         this.structure(
             overworld,
             caves,

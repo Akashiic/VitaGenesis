@@ -35,20 +35,30 @@ final class BlockWorld extends World {
         super(null, null, (WorldSettings) null, null, null);
     }
 
+    /** Before anything else touches the classes of the pieces, which keep the items that they find. */
+    static void registerBlocks() {
+        try {
+            Field field = Unsafe.class.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            Field loader = Loader.class.getDeclaredField("instance"); // the blocks ask it who registers them
+            loader.setAccessible(true);
+            if (loader.get(null) == null) loader.set(null, ((Unsafe) field.get(null)).allocateInstance(Loader.class));
+            if (!Block.blockRegistry.getKeys()
+                .isEmpty()) return;
+            Block.registerBlocks();
+            Item.registerItems();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     /** Without the constructor, which wants a whole game. */
     static BlockWorld create(NetherTerrain terrain) {
         try {
             Field field = Unsafe.class.getDeclaredField("theUnsafe");
             field.setAccessible(true);
             Unsafe unsafe = (Unsafe) field.get(null);
-            Field loader = Loader.class.getDeclaredField("instance"); // the blocks ask it who registers them
-            loader.setAccessible(true);
-            if (loader.get(null) == null) loader.set(null, unsafe.allocateInstance(Loader.class));
-            if (Block.blockRegistry.getKeys()
-                .isEmpty()) {
-                Block.registerBlocks();
-                Item.registerItems();
-            }
+            registerBlocks();
             BlockWorld world = (BlockWorld) unsafe.allocateInstance(BlockWorld.class);
             Field provider = World.class.getField("provider");
             unsafe.putObject(world, unsafe.objectFieldOffset(provider), new WorldProviderHell());

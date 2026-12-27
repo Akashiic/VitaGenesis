@@ -42,6 +42,16 @@ public class LegacyRandom extends Random {
         return super.nextGaussian();
     }
 
+    /** For {@link #restore}. */
+    protected final long state() {
+        return this.state;
+    }
+
+    /** Goes back to where it was. */
+    protected final void restore(long state) {
+        this.state = state;
+    }
+
     /** {@code consumeCount}: throws away that many ints. */
     public final void skip(int count) {
         for (int i = 0; i < count; i++) this.next(32);
