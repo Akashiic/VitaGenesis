@@ -216,6 +216,7 @@ tools/selftest.sh -128                                      # idem, piso -128
 tools/selftest.sh -64 -Petfuturum.jar=<etfuturum-...-dev.jar>  # idem, com o Et Futurum Chrono
 tools/clienttest.sh                                         # cliente headless (xvfb-run; EGL/Mesa: libegl1 libegl-mesa0 libgles2)
 tools/crucibletest.sh <cópia do servidor>                   # self-test no servidor real (Crucible + pack), linha de comando de produção
+tools/netherbench.sh <servidor> <cenários> <saída> <cenário>...  # tempo do Nether: 1.7.10, Netherlicious, novo, pack inteiro
 ```
 
 CI: cada push (em qualquer branch) e cada pull request compila contra a `main` do Below Core, roda os testes
@@ -229,3 +230,7 @@ Relatórios em `run/server/vitagenesis-selftest-*.txt`. O teste de cliente põe 
 verdejante e de uma de gotejamento, confere que o cliente recebeu os mesmos blocos, luz e faces de líquen que o
 servidor e tira screenshots (`run/client/screenshots/`); rode-o depois do `selftest.sh`, de quem ele copia a
 configuração de experimentos do EFR.
+
+O `netherbench` mede a geração, as cascatas e o tick do Nether com os jars reofuscados, em Java 21; como montar o
+servidor e o que cada número quer dizer está em `tools/netherbench/README.md`, e a linha de base no §10 do
+`docs/DESIGN.md`.
