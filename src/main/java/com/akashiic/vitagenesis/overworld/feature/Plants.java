@@ -16,6 +16,16 @@ final class Plants {
         IN_WATER_SOURCE.at(-1, -1, 0),
         IN_WATER_SOURCE.at(0, -1, 1),
         IN_WATER_SOURCE.at(0, -1, -1));
+    /** Sand without a cave under it. */
+    static final Check FOR_WELL = Check.all(
+        Check.is("sand"),
+        Check.all(
+            Pos.box(new Pos(-2, -2, -2), new Pos(2, -1, 2))
+                .stream()
+                .map(
+                    pos -> Check.not(Check.has(Traits.AIR))
+                        .at(pos.x, pos.y, pos.z))
+                .toArray(Check[]::new)));
     private static final Check SHADED = Check.any(
         Check.below(Surface.MOTION_BLOCKING),
         Check.has(Traits.OVERRIDES_MUSHROOM_LIGHT_REQUIREMENT)
@@ -44,7 +54,11 @@ final class Plants {
                 .at(0, -1, 0)));
 
     static final Feature FOREST_ROCK = Features.boulder("mossy_cobblestone", Traits.FOREST_ROCK_CAN_PLACE_ON);
+    static final Feature ICEBERG_PACKED = new Iceberg("packed_ice");
+    static final Feature ICEBERG_BLUE = new Iceberg("blue_ice");
+    static final Feature BLUE_ICE = new BlueIce();
     static final Feature ICE_SPIKE = new IceSpike();
+    static final Feature DESERT_WELL = new DesertWell();
     static final Feature ICE_PATCH = Features.disk(
         Pick.just("packed_ice"),
         Ints.uniform(2, 3),

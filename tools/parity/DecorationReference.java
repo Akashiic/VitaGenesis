@@ -54,6 +54,7 @@ import net.minecraft.world.level.levelgen.feature.TreeFeature;
 import net.minecraft.world.level.levelgen.feature.foliageplacers.CherryFoliagePlacer;
 import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
  * Chunks of the overworld with their trees and plants, placed by the features of the official 26.4.1 server: only those
@@ -71,7 +72,15 @@ public final class DecorationReference {
     private static final Set<String> CAVE_PLANTS = Set.of("cave_vines", "classic_vines_cave_feature", "glow_lichen",
         "lush_caves_ceiling_vegetation", "lush_caves_clay", "lush_caves_vegetation", "rooted_azalea_tree", "spore_blossom");
     private static final Set<String> OTHERS = Set.of("forest_rock", "ice_spike", "ice_patch", "disk_clay", "disk_grass",
-        "disk_gravel", "disk_sand", "freeze_top_layer");
+        "disk_gravel", "disk_sand", "freeze_top_layer", "iceberg_packed", "iceberg_blue", "blue_ice", "desert_well");
+    /** Those that a place of their biome seldom has, with their chance per chunk and how many places of them to keep. */
+    private static final List<Rare> RARE = List.of(new Rare("iceberg_packed", 16, 6), new Rare("iceberg_blue", 200, 2),
+        new Rare("desert_well", 1000, 2));
+
+    private record Rare(String name, int oneIn, int places) {}
+
+
+    private static StructureTemplateManager files;
 
     private final OverworldReference overworld;
     private final Map<PlacedFeature, String> names = new IdentityHashMap<>();
@@ -107,6 +116,7 @@ public final class DecorationReference {
         this.registries = new RegistryAccess.ImmutableRegistryAccess(List.of(features.freeze()));
         this.generator = overworld.generator();
         this.fakeLevel = FeatureReference.fakeLevel(this.generator);
+        CaveReference.addFiles(this.fakeLevel, files);
         NoiseBiomeResolver resolver = overworld.biomes();
         Map<BlockPos, Holder<Biome>> known = new HashMap<>();
         this.cells = (x, y, z) -> known.computeIfAbsent(new BlockPos(x, y, z), cell -> resolver.getNoiseBiome(x, y, z));
@@ -124,13 +134,14 @@ public final class DecorationReference {
         SharedConstants.tryDetectVersion();
         PrintStream out = System.out;
         Bootstrap.bootStrap();
-        Reference.loadTags();
+        files = CaveReference.files(CaveReference.openData());
         Reference reference = new Reference(args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null);
         HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
         for (int i = 0; i < SEEDS.length; i++) {
             DecorationReference decoration = new DecorationReference(new OverworldReference(reference, registries, SEEDS[i]));
             if (i == 0) decoration.writeFeatures(reference);
-            for (int biome = i; biome < OverworldReference.FIRST_CAVE; biome += SEEDS.length) decoration.decorate(biome);
+            for (int biome = i; biome < OverworldReference.FIRST_CAVE; biome += SEEDS.length) decoration.decorate(decoration.find(biome));
+            for (Rare rare : RARE) decoration.decorate(rare);
         }
         reference.write(Path.of(args[0]));
         out.println("decorated the overworld");
@@ -194,8 +205,35 @@ public final class DecorationReference {
         throw new IllegalStateException("No " + OverworldReference.BIOMES.get(biome));
     }
 
-    private void decorate(int biome) throws IOException {
-        ChunkPos corner = this.find(biome);
+    /** The places nearest to the origin where the chance and the biome allow it in the first of the decorated chunks. */
+    private void decorate(Rare rare) throws IOException {
+        WorldgenRandom random = new WorldgenRandom(new XoroshiroRandomSource(0L));
+        for (int step = 0; step < this.steps.size(); step++) {
+            List<PlacedFeature> features = this.steps.get(step)
+                .features();
+            for (int i = 0; i < features.size(); i++) {
+                if (!rare.name.equals(this.names.get(features.get(i)))) continue;
+                PlacedFeature feature = features.get(i);
+                int found = 0;
+                for (int r = 0; found < rare.places; r++) for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+                    if (found == rare.places || Math.max(Math.abs(x), Math.abs(z)) != r) continue;
+                    long decoration = random.setDecorationSeed(this.overworld.seed, x << 4, z << 4);
+                    random.setFeatureSeed(decoration, i, step);
+                    if (random.nextFloat() >= 1.0F / rare.oneIn) continue;
+                    int blockX = (x << 4) + random.nextInt(16);
+                    int blockZ = (z << 4) + random.nextInt(16);
+                    if (!this.cells.getNoiseBiome(blockX >> 2, 16, blockZ >> 2)
+                        .value()
+                        .getGenerationSettings()
+                        .hasFeature(feature)) continue;
+                    this.decorate(new ChunkPos(x - 1, z - 1));
+                    found++;
+                }
+            }
+        }
+    }
+
+    private void decorate(ChunkPos corner) throws IOException {
         this.minChunkX = corner.x();
         this.minChunkZ = corner.z();
         this.chunks = new ProtoChunk[SIZE * SIZE];
@@ -336,6 +374,7 @@ public final class DecorationReference {
                 case "getChunk":
                     if (args.length == 1) return self.chunk(((BlockPos) args[0]).getX() >> 4, ((BlockPos) args[0]).getZ() >> 4);
                     return self.chunk((Integer) args[0], (Integer) args[1]);
+                case "updateNeighborsAt":
                 case "scheduleTick":
                     return null;
                 case "getRandom":

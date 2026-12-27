@@ -99,6 +99,7 @@ final class Kinds {
         add("birch_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF);
         add("birch_log", "axis=y", NONE, FULL, LOGS);
         add("birch_sapling", "stage=0", VEGETATION);
+        add("blue_ice", "", NONE, FULL);
         add("blue_orchid", "", VEGETATION, PLANT);
         add("brain_coral", "waterlogged=true", CORAL, WATER, CORALS);
         add("brain_coral_block", "", NONE, FULL);
@@ -296,6 +297,7 @@ final class Kinds {
         add("rose_bush", "half=lower", DOUBLE_PLANT, PLANT);
         add("sand", "", NONE, FULL, SUPPORTS_BAMBOO, SUPPORTS_CACTUS, SUPPORTS_DRY_VEGETATION, SUPPORTS_SUGAR_CANE);
         add("sandstone", "", NONE, FULL);
+        add("sandstone_slab", "type=bottom,waterlogged=false", NONE, SOLID, ANY_TOP, FULL_BOTTOM, IN_HEIGHTMAP);
         add("sea_pickle", "pickles=1,waterlogged=true", SEA_PICKLE, WATER);
         add("seagrass", "", SEAGRASS, PLANT, WATER, REPLACEABLE);
         add("shelf_mushroom", "age=0,facing=north", SHELF_MUSHROOM, YIELDS_TO_TREES);
@@ -310,6 +312,15 @@ final class Kinds {
         add("sugar_cane", "age=0", SUGAR_CANE);
         add("sulfur", "", NONE, FULL);
         add("sunflower", "half=lower", DOUBLE_PLANT, PLANT);
+        add(
+            "suspicious_sand",
+            "dusted=0",
+            NONE,
+            FULL,
+            SUPPORTS_BAMBOO,
+            SUPPORTS_CACTUS,
+            SUPPORTS_DRY_VEGETATION,
+            SUPPORTS_SUGAR_CANE);
         add("sweet_berry_bush", "age=0", VEGETATION);
         add("tall_dry_grass", "", DRY_VEGETATION, PLANT, REPLACEABLE);
         add("tall_grass", "half=lower", DOUBLE_PLANT, PLANT, REPLACEABLE);

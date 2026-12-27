@@ -107,9 +107,9 @@ final class OldStructures {
     private int[] temple(World world, StructureGrid grid, Class<?> piece, int x, int z) {
         return this.temples == null ? null : nearest(world, grid, x, z, (cx, cz) -> {
             StructureStart start = this.temples.at(cx, cz);
-            return start == null || start.getComponents()
-                .get(0)
-                .getClass() != piece ? null : start;
+            return start == null || !piece.isInstance(
+                start.getComponents()
+                    .get(0)) ? null : start;
         });
     }
 

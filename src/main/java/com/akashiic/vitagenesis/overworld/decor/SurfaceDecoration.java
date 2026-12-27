@@ -25,6 +25,7 @@ import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.feature.State;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceArea;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceFeatures;
+import com.akashiic.vitagenesis.structure.BuriedLoot;
 import com.akashiic.vitagenesis.surface.OceanLife;
 
 /**
@@ -201,11 +202,15 @@ public final class SurfaceDecoration {
         this.dropIfLoose(x, y - 1, z);
     }
 
-    /** Bees for a nest, and what tells a creaking heart that it grew here. */
+    /** Bees for a nest, what tells a creaking heart that it grew here, and what is in the sand of a well. */
     private void fillTile(int x, int y, int z) {
         TileEntity tile = this.world.getTileEntity(x, y, z);
         if (tile == null) return;
         Block block = this.world.getBlock(x, y, z);
+        if (block == SurfaceBlocks.suspiciousSand) {
+            BuriedLoot.bury(this.world, x, y, z, BuriedLoot.DESERT_WELL);
+            return;
+        }
         NBTTagCompound saved = new NBTTagCompound();
         tile.writeToNBT(saved);
         if (block == SurfaceBlocks.beeNest) {

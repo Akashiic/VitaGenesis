@@ -8,9 +8,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 import net.minecraft.block.Block;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.WorldServer;
 
 import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.vitagenesis.structure.BuriedLoot;
 import com.akashiic.vitagenesis.structure.Structures;
 
 /** The nearest structure of every kind of 1.7.10 on the ground of 26.4: that all of it is there, also below 0. */
@@ -34,7 +36,16 @@ final class OldStructureTest {
         this.look("stronghold", 9, "end_portal_frame=12", "stonebrick", "mob_spawner", "iron_bars", "chest");
         this.look("mineshaft", 7, "rail", "planks", "fence", "web");
         this.look("mineshaft_mesa", 7, "rail", "planks", "fence");
-        this.look("desert_pyramid", TEMPLE, "tnt=9", "chest", "stone_pressure_plate=1", "sandstone");
+        int[] pyramid = this.look(
+            "desert_pyramid",
+            TEMPLE,
+            "tnt=9",
+            "chest",
+            "stone_pressure_plate=1",
+            "sandstone",
+            "stained_hardened_clay",
+            "wool=0");
+        if (pyramid != null && BuriedLoot.suspiciousSand() != null) this.buried(pyramid);
         this.look("jungle_pyramid", TEMPLE, "dispenser=2", "chest=2", "lever=3", "mossy_cobblestone");
         this.look("swamp_hut", TEMPLE, "cauldron=1", "flower_pot=1", "crafting_table=1", "planks");
         this.look("old_village", 7, "cobblestone", "planks", "fence");
@@ -48,7 +59,7 @@ final class OldStructureTest {
     }
 
     /** @param contents blocks that are there, with how many if there is only one right number */
-    private void look(String id, int radius, String... contents) {
+    private int[] look(String id, int radius, String... contents) {
         long t0 = System.nanoTime();
         int[] at = null;
         // badlands are rare
@@ -56,7 +67,7 @@ final class OldStructureTest {
         long t1 = System.nanoTime();
         if (at == null) {
             this.report.check(false, id + " found");
-            return;
+            return null;
         }
         SelfTest.load(this.world, new int[] { at[0] >> 4, at[2] >> 4 }, radius);
         BellowAPI.runDeepStages(this.world);
@@ -83,6 +94,27 @@ final class OldStructureTest {
                 " found in %.1f s, %.1f ms per chunk around it",
                 (t1 - t0) / 1e9,
                 (t2 - t1) / 1e6 / (size * size)));
+        return at;
+    }
+
+    /** The suspicious sand in the buried room: 5 to 7 blocks and one in the roof, each with something in it. */
+    private void buried(int[] at) {
+        int found = 0;
+        int filled = 0;
+        for (int x = at[0] - 11; x <= at[0] + 11; x++) for (int z = at[2] - 11; z <= at[2] + 11; z++) {
+            for (int y = at[1] - 5; y <= at[1]; y++) {
+                if (this.world.getBlock(x, y, z) != BuriedLoot.suspiciousSand()) continue;
+                found++;
+                NBTTagCompound saved = new NBTTagCompound();
+                this.world.getTileEntity(x, y, z)
+                    .writeToNBT(saved);
+                if (saved.getString("LootTable")
+                    .endsWith(BuriedLoot.DESERT_PYRAMID)) filled++;
+            }
+        }
+        this.report.check(
+            found >= 6 && found <= 8 && filled == found,
+            "suspicious sand in the desert pyramid: " + found + ", with something in it: " + filled);
     }
 
     private int[] count(Block block, int[] at, int radius) {
