@@ -1,4 +1,4 @@
-package com.akashiic.vitagenesis.nether.noise;
+package com.akashiic.vitagenesis.noise;
 
 /** The sine of 26.4, which rounds to the nearest entry of its table and not down, as those before it. */
 public final class Sine {

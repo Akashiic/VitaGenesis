@@ -49,7 +49,8 @@ public final class OverworldDensity {
         this.columns = columns;
     }
 
-    static float depth(int y) {
+    /** How deep a height is, without the shape of the terrain: 0 at the level 128. */
+    public static float depth(int y) {
         return gradient(y, -64, 320, 1.5F, -1.5F);
     }
 
@@ -252,13 +253,19 @@ public final class OverworldDensity {
             if (!this.possible(cellX, cellY, cellZ)) return;
             float low = this.level(WHERE, cellX, cellY, cellZ, x, z);
             float step = (this.level(WHERE, cellX, cellY + 1, cellZ, x, z) - low) * 0.125F;
+            // the noise is a line within the cell
+            if (low < 0.0F && low + step * (CELL_Y - 1) < 0.0F) return;
+            float thickness = this.level(THICKNESS, cellX, cellY, cellZ, x, z);
+            float thicknessStep = (this.level(THICKNESS, cellX, cellY + 1, cellZ, x, z) - thickness) * 0.125F;
+            float ridgeA = this.level(RIDGE_A, cellX, cellY, cellZ, x, z);
+            float ridgeStepA = (this.level(RIDGE_A, cellX, cellY + 1, cellZ, x, z) - ridgeA) * 0.125F;
+            float ridgeB = this.level(RIDGE_B, cellX, cellY, cellZ, x, z);
+            float ridgeStepB = (this.level(RIDGE_B, cellX, cellY + 1, cellZ, x, z) - ridgeB) * 0.125F;
             for (int y = 0; y < CELL_Y; y++) {
                 // nothing is opened in what is open already, but the fluids in it depend on the density
                 if (low + step * y < 0.0F) continue;
-                float ridge = Math.max(
-                    Math.abs(this.block(RIDGE_A, cellX, cellY, cellZ, x, y, z)),
-                    Math.abs(this.block(RIDGE_B, cellX, cellY, cellZ, x, y, z)));
-                float noodle = this.block(THICKNESS, cellX, cellY, cellZ, x, y, z) + ridge * 1.5F;
+                float ridge = Math.max(Math.abs(ridgeA + ridgeStepA * y), Math.abs(ridgeB + ridgeStepB * y));
+                float noodle = thickness + thicknessStep * y + ridge * 1.5F;
                 if (noodle < density[at + y]) density[at + y] = noodle;
             }
         }
@@ -272,11 +279,6 @@ public final class OverworldDensity {
                 this.cells[cell] = (byte) (found ? 2 : 1);
             }
             return this.cells[cell] == 2;
-        }
-
-        private float block(int noise, int cellX, int cellY, int cellZ, int x, int y, int z) {
-            float low = this.level(noise, cellX, cellY, cellZ, x, z);
-            return low + (this.level(noise, cellX, cellY + 1, cellZ, x, z) - low) * 0.125F * y;
         }
 
         /** Between the corners of one height. */

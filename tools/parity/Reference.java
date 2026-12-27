@@ -186,7 +186,7 @@ public final class Reference {
             // a corner every 7 chunks: other places of the biomes and caves than those of the density
             for (int i = 0; i < 40; i++) {
                 ChunkPos pos = new ChunkPos((x >> 4) + i % 8 * 7, (z >> 4) + i / 8 * 7);
-                ChunkAccess built = this.build(registries, state, seed, biomes, zoomed, pos, output -> output);
+                ChunkAccess built = build(registries, state, this.generator(registries), zoomed, pos, NETHER_HEIGHT, output -> output);
                 this.each("terrain.txt", "block", seed,
                     new DensityVolume(16, 128, 16, pos.getMinBlockX(), 0, pos.getMinBlockZ(), 1, 1, 1),
                     (bx, by, bz) -> TerrainBlocks.index(built.getBlockState(new BlockPos(bx, by, bz))));
@@ -200,7 +200,7 @@ public final class Reference {
                         features.setTerrain(
                             cx,
                             cz,
-                            this.build(registries, state, seed, biomes, zoomed, new ChunkPos(chunkX + cx, chunkZ + cz),
+                            build(registries, state, this.generator(registries), zoomed, new ChunkPos(chunkX + cx, chunkZ + cz), NETHER_HEIGHT,
                                 features::addBiomes));
                     }
                 }
@@ -216,14 +216,14 @@ public final class Reference {
     }
 
     /** One chunk as {@code NoiseBasedChunkGenerator} leaves it, with caves and without structures and features. */
-    private ChunkAccess build(HolderLookup.Provider registries, RandomState state, long seed, NoiseBiomeResolver biomes,
-        BiomeManager zoomed, ChunkPos pos, UnaryOperator<Set<Holder<Biome>>> allBiomes) {
+    static ChunkAccess build(HolderLookup.Provider registries, RandomState state, NoiseBasedChunkGenerator generator,
+        BiomeManager zoomed, ChunkPos pos, LevelHeightAccessor height, UnaryOperator<Set<Holder<Biome>>> allBiomes) {
         MappedRegistry<Biome> registry = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable());
         registries.lookupOrThrow(Registries.BIOME)
             .listElements()
             .forEach(b -> registry.register(b.key(), b.value(), RegistrationInfo.BUILT_IN));
         // the biomes come straight from their source: the holders of the chunk would be those of the other registry
-        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, LevelHeightAccessor.create(0, 256),
+        ProtoChunk chunk = new ProtoChunk(pos, UpgradeData.EMPTY, height,
             PalettedContainerFactory.create(registry.freeze()), null) {
 
             @Override
@@ -236,7 +236,7 @@ public final class Reference {
                 return allBiomes.apply(output);
             }
         };
-        return this.generator(registries)
+        return generator
             .buildTerrain(chunk, Blender.empty(), state, noStructures(), null, null)
             .join();
     }
@@ -249,6 +249,8 @@ public final class Reference {
             registries.lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.NETHER));
     }
+
+    private static final LevelHeightAccessor NETHER_HEIGHT = LevelHeightAccessor.create(0, 256);
 
     private static StructureManager noStructures() {
         return new StructureManager(null, null, null) {

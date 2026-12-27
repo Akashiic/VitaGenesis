@@ -1,8 +1,6 @@
-package com.akashiic.vitagenesis.nether.noise;
+package com.akashiic.vitagenesis.noise;
 
 import java.util.Random;
-
-import com.akashiic.vitagenesis.noise.Mth;
 
 /**
  * 26.4 {@code LegacyRandomSource}, which the Nether still uses ({@code legacy_random_source}). It is the generator of

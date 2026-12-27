@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.Random;
 
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
-import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 
 /** A ruined portal of the Nether ({@code RuinedPortalStructure} and {@code RuinedPortalPiece} in the Nether). */
 final class NetherPortal extends TemplatePiece {

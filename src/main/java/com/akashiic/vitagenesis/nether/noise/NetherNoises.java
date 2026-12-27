@@ -2,6 +2,7 @@ package com.akashiic.vitagenesis.nether.noise;
 
 import com.akashiic.vitagenesis.noise.BlendedNoise;
 import com.akashiic.vitagenesis.noise.FloatPerlin;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 
 /**
  * Every noise and positional random of the Nether of 26.4 for one world seed ({@code RandomState}), with the numbers of

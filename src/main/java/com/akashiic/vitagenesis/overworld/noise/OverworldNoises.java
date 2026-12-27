@@ -49,6 +49,38 @@ public final class OverworldNoises {
     public final FloatNoise noodleRidgeA;
     public final FloatNoise noodleRidgeB;
 
+    // Underground water and lava
+    public final FloatNoise aquiferBarrier;
+    public final FloatNoise aquiferFloodedness;
+    public final FloatNoise aquiferSpread;
+    public final FloatNoise aquiferLava;
+
+    // Ore veins
+    public final FloatNoise oreVeininess;
+    public final FloatNoise oreVeinA;
+    public final FloatNoise oreVeinB;
+    public final FloatNoise oreGap;
+
+    // The blocks of the surface
+    public final FloatNoise surface;
+    public final FloatNoise surfaceSecondary;
+    public final FloatNoise surfaceSwamp;
+    public final FloatNoise smallPatch;
+    public final FloatNoise clayBandsOffset;
+    public final FloatNoise packedIce;
+    public final FloatNoise ice;
+    public final FloatNoise powderSnow;
+    public final FloatNoise calcite;
+    public final FloatNoise gravel;
+    public final FloatNoise sulfurCaveGradient;
+    public final FloatNoise iceCaveGradient;
+    public final FloatNoise badlandsSurface;
+    public final FloatNoise badlandsPillar;
+    public final FloatNoise badlandsPillarRoof;
+    public final FloatNoise icebergSurface;
+    public final FloatNoise icebergPillar;
+    public final FloatNoise icebergPillarRoof;
+
     public OverworldNoises(long seed) {
         this.random = new XoroshiroRandom(seed).forkPositional();
         this.offset = this.noise("offset", -3, 0.9381732587751005D, 1, 1, 1, 0);
@@ -82,6 +114,35 @@ public final class OverworldNoises {
         this.noodleThickness = this.single("noodle_thickness", -8);
         this.noodleRidgeA = this.single("noodle_ridge_a", -7);
         this.noodleRidgeB = this.single("noodle_ridge_b", -7);
+
+        this.aquiferBarrier = this.single("aquifer_barrier", -3);
+        this.aquiferFloodedness = this.single("aquifer_fluid_level_floodedness", -7);
+        this.aquiferSpread = this.single("aquifer_fluid_level_spread", -5);
+        this.aquiferLava = this.single("aquifer_lava", -1);
+
+        this.oreVeininess = this.single("ore_veininess", -8);
+        this.oreVeinA = this.single("ore_vein_a", -7);
+        this.oreVeinB = this.single("ore_vein_b", -7);
+        this.oreGap = this.single("ore_gap", -5);
+
+        this.surface = this.three("surface");
+        this.surfaceSecondary = this.noise("surface_secondary", -6, 1.0582769165096106D, 1, 1, 0, 1);
+        this.surfaceSwamp = this.single("surface_swamp", -2);
+        this.smallPatch = this.noise("small_patch", -3, 0.955388882960065D, 3);
+        this.clayBandsOffset = this.single("clay_bands_offset", -8);
+        this.packedIce = this.four("packed_ice", -7);
+        this.ice = this.four("ice", -4);
+        this.powderSnow = this.four("powder_snow", -6);
+        this.calcite = this.four("calcite", -9);
+        this.gravel = this.four("gravel", -8);
+        this.sulfurCaveGradient = this.noise("sulfur_cave_gradient", -5, 1.1817507833955654D, 1, 0, 1);
+        this.iceCaveGradient = this.noise("ice_cave_gradient", -4, 1.1817507833955654D, 1, 0, 1);
+        this.badlandsSurface = this.three("badlands_surface");
+        this.badlandsPillar = this.four("badlands_pillar", -2);
+        this.badlandsPillarRoof = this.single("badlands_pillar_roof", -8);
+        this.icebergSurface = this.three("iceberg_surface");
+        this.icebergPillar = this.four("iceberg_pillar", -6);
+        this.icebergPillarRoof = this.single("iceberg_pillar_roof", -3);
     }
 
     private FloatNoise noise(String name, int baseOctave, double baseAmplitude, double... modifiers) {
@@ -90,6 +151,14 @@ public final class OverworldNoises {
 
     private FloatNoise single(String name, int octave) {
         return this.noise(name, octave, 0.955388882960065D, 1);
+    }
+
+    private FloatNoise three(String name) {
+        return this.noise(name, -6, 0.9381732587751008D, 1, 1, 1);
+    }
+
+    private FloatNoise four(String name, int baseOctave) {
+        return this.noise(name, baseOctave, 0.939546696581729D, 1, 1, 1, 1);
     }
 
     /** {@code shift_x}, which moves the climate so that it does not follow a grid. */

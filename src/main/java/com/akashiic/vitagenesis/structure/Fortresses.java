@@ -25,7 +25,7 @@ import net.minecraft.world.gen.structure.StructureNetherBridgePieces;
 import net.minecraft.world.gen.structure.StructureStart;
 import net.minecraftforge.common.util.ForgeDirection;
 
-import com.akashiic.vitagenesis.nether.noise.LegacyRandom;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 
 /**
  * The fortresses of 1.7.10 at the places of 26.4, which they share with the bastions. Their plan did not change since:

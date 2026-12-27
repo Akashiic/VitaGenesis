@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.akashiic.vitagenesis.noise.FloatNoise;
 import com.akashiic.vitagenesis.noise.FloatPerlin;
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 
 /**
  * 26.4 {@code NormalNoise}, for the noises of the Nether that are one value per column (y = 0): two Perlin noises per

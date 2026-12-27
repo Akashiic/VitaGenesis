@@ -22,6 +22,8 @@ public final class ColumnCache {
     private final OverworldNoises noises;
     private final long[] keys = new long[SIZE * SIZE];
     private final Column[] columns = new Column[SIZE * SIZE];
+    /** The last column asked for that is not at multiples of 4. */
+    private final Column between = new Column();
     private final float[] coordinates = new float[TerrainShape.COORDINATES];
 
     public ColumnCache(OverworldNoises noises) {
@@ -50,7 +52,33 @@ public final class ColumnCache {
         return column.surface;
     }
 
+    /** {@code chunk_surface_level}: the same at any block, between those of the corners of its chunk. */
+    int smoothSurface(int x, int z) {
+        int x0 = x & ~15;
+        int z0 = z & ~15;
+        float tx = (x & 15) / 16.0F;
+        float tz = (z & 15) / 16.0F;
+        float near = (1.0F - tx) * this.surface(x0, z0) + tx * this.surface(x0 + 16, z0);
+        float far = (1.0F - tx) * this.surface(x0, z0 + 16) + tx * this.surface(x0 + 16, z0 + 16);
+        return Mth.floor((1.0F - tz) * near + tz * far);
+    }
+
+    /** {@code overworld/offset} at any block. */
+    float offsetAt(int x, int z) {
+        if (((x | z) & 3) == 0) return this.at(x, z).offset;
+        this.fillShape(this.between, x, z);
+        return this.between.offset;
+    }
+
     private void fill(Column column, int x, int z) {
+        float[] c = this.fillShape(column, x, z);
+        float jaggedness = TerrainShape.JAGGEDNESS.sample(c);
+        float peaks = jaggedness == 0.0F ? 0.0F : this.noises.jagged.at(x, 0, z, 1500.0D, 0.0D);
+        column.peaks = jaggedness * (peaks > 0.0F ? peaks : peaks * 0.5F);
+        column.surface = UNKNOWN;
+    }
+
+    private float[] fillShape(Column column, int x, int z) {
         OverworldNoises n = this.noises;
         float shiftX = n.shiftX(x, z);
         float shiftZ = n.shiftZ(x, z);
@@ -66,10 +94,7 @@ public final class ColumnCache {
         c[TerrainShape.FOLDED_RIDGES] = TerrainShape.fold(column.ridges);
         column.offset = TerrainShape.OFFSET.sample(c) + -0.50375F;
         column.factor = TerrainShape.FACTOR.sample(c);
-        float jaggedness = TerrainShape.JAGGEDNESS.sample(c);
-        float peaks = jaggedness == 0.0F ? 0.0F : n.jagged.at(x, 0, z, 1500.0D, 0.0D);
-        column.peaks = jaggedness * (peaks > 0.0F ? peaks : peaks * 0.5F);
-        column.surface = UNKNOWN;
+        return c;
     }
 
     private static int findSurface(float offset, float factor) {
@@ -92,7 +117,7 @@ public final class ColumnCache {
         public float continents;
         public float erosion;
         public float ridges;
-        float offset;
+        public float offset;
         float factor;
         /** The jaggedness times its noise. */
         float peaks;
