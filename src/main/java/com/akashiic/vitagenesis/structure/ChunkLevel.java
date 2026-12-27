@@ -13,6 +13,9 @@ import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
+import com.akashiic.vitagenesis.overworld.WorldBiomes;
+import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
+
 /**
  * A chunk that was generated just now and is not populated yet. Writes go straight into its sections: the light is
  * calculated once afterwards ({@link #finish}).
@@ -51,6 +54,12 @@ final class ChunkLevel extends WorldLevel {
                 .getMaterial() != Material.air) return (s << 4) + y + 1;
         }
         return 0;
+    }
+
+    @Override
+    String biome(int x, int z) {
+        OverworldBiome biome = WorldBiomes.official(this.world.getBiomeGenForCoords(x, z).biomeID);
+        return biome == null ? null : biome.id;
     }
 
     @Override

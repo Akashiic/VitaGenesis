@@ -26,6 +26,8 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
 
     private static final String CHRONO = "ganymedes01.etfuturum.world.structure.";
     private static final double FREQUENCY = 0.004D;
+    /** Any chunk may have one. */
+    static final StructureGrid EVERYWHERE = new StructureGrid(0, 1, 0, false);
     /** The height the pieces are made at. */
     private static final int MADE_AT = 50;
 

@@ -171,7 +171,7 @@ public final class Structures {
     }
 
     /** The structures above 0 of a world, or null if it is not one of the configured dimensions. */
-    private static SurfaceStructures surface(World world) {
+    static SurfaceStructures surface(World world) {
         if (data == null || !(world instanceof WorldServer)) return null;
         int dimension = world.provider.dimensionId;
         if (!SURFACE.containsKey(dimension)) {
@@ -319,7 +319,7 @@ public final class Structures {
         return surface != null && surface.has(kind) && surface.inside(kind, x, y, z);
     }
 
-    private static int ceiling() {
+    static int ceiling() {
         return CaveConfig.settings()
             .ceiling();
     }
