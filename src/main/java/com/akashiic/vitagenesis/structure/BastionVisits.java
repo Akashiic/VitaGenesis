@@ -7,6 +7,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.ContainerChest;
 import net.minecraft.inventory.IInventory;
+import net.minecraft.inventory.InventoryLargeChest;
 import net.minecraft.tileentity.TileEntityChest;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.event.entity.player.PlayerOpenContainerEvent;
@@ -15,6 +16,7 @@ import com.akashiic.vitagenesis.VitaGenesis;
 
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
+import cpw.mods.fml.relauncher.ReflectionHelper;
 
 /** Gives the advancements of Et Futurum for finding a bastion remnant and opening one of its chests. */
 public final class BastionVisits {
@@ -59,6 +61,9 @@ public final class BastionVisits {
         if (!(event.entityPlayer instanceof EntityPlayerMP)
             || !(event.entityPlayer.openContainer instanceof ContainerChest)) return;
         IInventory inventory = ((ContainerChest) event.entityPlayer.openContainer).getLowerChestInventory();
+        // both halves are in the bastion
+        if (inventory instanceof InventoryLargeChest) inventory = ReflectionHelper
+            .getPrivateValue(InventoryLargeChest.class, (InventoryLargeChest) inventory, "upperChest", "field_70477_b");
         if (!(inventory instanceof TileEntityChest)) return;
         TileEntityChest chest = (TileEntityChest) inventory;
         if (Structures.inside(chest.getWorldObj(), StructureKind.BASTION, chest.xCoord, chest.yCoord, chest.zCoord))

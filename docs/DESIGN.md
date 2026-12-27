@@ -148,8 +148,9 @@ colunas, menos de 0,02 ms o clima e o bedrock.
 
 ### 3.2 Terreno e biomas do Nether (porte da 26.4.1)
 
-Desligado por padrão (`nether.enabled`) até a integração com o modpack ser testada. Ligado, o Et Futurum Chrono (`NetherAPI`, por
-reflexão) entrega a dimensão ao VitaGenesis, e o gerador da 1.7.10 não faz mais nada nela.
+Ligado por padrão (`nether.enabled`). O Et Futurum Chrono (`NetherAPI`, por reflexão) entrega a dimensão ao VitaGenesis, e
+o gerador da 1.7.10 não faz mais nada nela. Se faltar o Chrono, um dos biomas ou um dos blocos, o Nether fica como era e o
+log diz por quê; é o que acontece também enquanto o Netherlicious estiver instalado.
 
 | peça | o que é |
 |---|---|
@@ -205,6 +206,8 @@ fungos gigantes, vinhas, plantas, cogumelos, pilares, colunas, deltas e manchas 
 - **Luz.** A luz do chunk inteiro (o mar de lava também) é espalhada uma vez, depois das features. Por isso o gerador
   não chama mais `resetRelightChecks`, que faria o mesmo aos poucos perto dos jogadores. A borda do que está carregado
   fica sem a luz da lava até ganhar as features.
+- **Striders.** Depois das features o Chrono põe os striders do chunk (`NetherAPI.spawnInNewChunk`, versão 2 da API), com a
+  semente de decoração dele. É o `spawnOriginalMobs` do Nether: nos cinco biomas só o strider é criatura.
 - **Clientes** que já têm um chunk vizinho recebem de novo só as seções que mudaram.
 - **Eventos.** `NETHER_LAVA`, `FIRE`, `GLOWSTONE`, `SHROOM` e `QUARTZ` negados por outro mod valem para as features
   equivalentes daquele chunk.
@@ -477,8 +480,10 @@ baú que um jogador põe dentro de um bastião também conta para a conquista de
 
 `tools/parity/StructureReference.java` monta as quatro estruturas com as classes do servidor oficial, sobre um terreno
 inventado, e o teste `NetherStructuresParityTest` compara: 225 chunks de cada uma em 3 sementes, 4 800 lugares por
-grade e a densidade dos fósseis num chunk, tudo igual. Da fortaleza e do bastião compara as caixas das peças; do portal
-e do fóssil, os blocos. O que depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
+grade e a densidade dos fósseis num chunk, tudo igual: os blocos de todas (nas propriedades que a 1.7.10 tem) e as caixas
+das peças da fortaleza e do bastião. As peças de fortaleza são as da 1.7.10, rodando num mundo só de blocos
+(`BlockWorld`), com o que `Fortresses.finish` corrige: a cerca que faltava num canto e o lado para onde os baús olham. O que
+depende dos arquivos do jogo só roda depois de `tools/parity/parity.sh`.
 A fase `nether-structures` do self-test acha as quatro no terreno novo e confere blocos, baús, spawners, mobs, conquistas
 e `/locate`.
 
@@ -591,6 +596,25 @@ estruturas, sem a decoração:
 | cascatas por 100 chunks | 11,8 | 27,8 | 0 |
 | 200 mobs, por tick | 4,4 | 4,5 | 5,4 (192 mobs) |
 | tick com 10 jogadores voando | 125 (681) | 167 (1 532) | 115 (254) |
+
+**Versão final do Nether** (2026-12-27, com decoração e estruturas; mesma máquina e método, 1 semente). Os números só
+valem entre si, dentro de cada par:
+
+| média (p99), ms | 1.7.10 | novo | TEOF 7.9 | TEOF com o novo |
+|---|---|---|---|---|
+| terreno, por chunk | 2,01 (2,74) | 1,34 (3,03) | 2,88 (5,59) | 1,67 (3,13) |
+| população, por chunk | 1,38 (26,3) | 1,49 (4,66) | 12,19 (117) | 1,85 (5,25) |
+| geradores dos outros mods | – | – | 7,17 (43,1) | 7,62 (58,3) |
+| espera por chunk pedido | 3,47 | 2,73 | 18,05 | 9,89 |
+| cascatas por 100 chunks | 10 | 0 | 23 | 10 (dos outros mods) |
+| 200 mobs, Nether, por tick | 4,4 | 6,4 | 8,3 | 10,6 |
+| tick com 10 jogadores voando | 114 (601) | 70 (306) | 283 (3 845) | 147 (1 722) |
+
+O TEOF 7.9 tem o Netherlicious 3.2.8; "com o novo" está sem ele. As metas de terreno e população (≤ 4 ms, p99 ≤ 15 ms,
+nenhum chunk carregado pelas nossas escritas) se cumprem. A de 200 mobs em 3 ms não, nem na 1.7.10 (4,4): o Nether
+vazio já custa 1,2 ms e um mob simples ~16 µs, então 3 ms deixariam 9 µs por mob. Na mistura da 26.4, 108 dos 200 são
+piglins e hoglins; as tarefas de IA deles são ~17% do tempo dos mobs, e o resto é movimento, colisão e física da
+1.7.10. Repetições da mesma medição deram de 5,3 a 6,4 ms.
 
 Os números só valem entre si: quem medir outra versão roda a linha de base de novo na mesma máquina.
 

@@ -327,7 +327,16 @@ final class BlockWriter {
         if (EntityList.stringToClassMapping.containsKey(modern)) return modern;
         if (plain.equals("armor_stand")) return entityName("wooden_armorstand");
         if (plain.equals("zombie_villager")) return entityName("villager_zombie");
-        String old = plain.equals("iron_golem") ? "villagergolem" : plain.replace("_", "");
+        String old = switch (plain) {
+            case "iron_golem" -> "villagergolem";
+            case "snow_golem" -> "snowman";
+            case "magma_cube" -> "lavaslime";
+            case "zombified_piglin" -> "pigzombie";
+            case "mooshroom" -> "mushroomcow";
+            case "ocelot" -> "ozelot";
+            case "horse" -> "entityhorse";
+            default -> plain.replace("_", "");
+        };
         for (Object name : EntityList.stringToClassMapping.keySet()) if (((String) name).toLowerCase(Locale.ROOT)
             .equals(old)) return (String) name;
         return null;

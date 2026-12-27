@@ -12,9 +12,11 @@ import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraftforge.common.ForgeModContainer;
 
 import com.akashiic.vitagenesis.GenStats;
+import com.akashiic.vitagenesis.nether.NetherGeneration;
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
 import com.akashiic.vitagenesis.nether.feature.FeatureArea;
 import com.akashiic.vitagenesis.nether.feature.NetherFeatures;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
 
 /**
@@ -38,6 +40,7 @@ public final class NetherDecoration {
     private final FeatureArea area = new FeatureArea();
     private final LoadedChunks chunks;
     private final BlockLight light;
+    private final FeatureRandom animals = new FeatureRandom();
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
 
     public NetherDecoration(World world, NetherBiomes biomes) {
@@ -123,6 +126,10 @@ public final class NetherDecoration {
             this.chunks.forEachChanged(this::changed);
         } finally {
             this.chunks.release();
+        }
+        if (this.world instanceof WorldServer server) {
+            this.animals.setDecorationSeed(server.getSeed(), chunkX << 4, chunkZ << 4);
+            NetherGeneration.spawnAnimals(server, chunkX, chunkZ, this.animals);
         }
         GenStats.add(GenStats.NETHER_DECORATION, System.nanoTime() - start);
     }
