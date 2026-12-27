@@ -1,5 +1,8 @@
 package com.akashiic.vitagenesis.nether.noise;
 
+import com.akashiic.vitagenesis.noise.BlendedNoise;
+import com.akashiic.vitagenesis.noise.FloatPerlin;
+
 /**
  * Every noise and positional random of the Nether of 26.4 for one world seed ({@code RandomState}), with the numbers of
  * {@code worldgen/noise/*.json}. The values are those of the game bit by bit ({@code tools/parity}). Creating it takes
@@ -32,7 +35,8 @@ public final class NetherNoises {
     private final ColumnNoise humidity;
 
     public NetherNoises(long seed) {
-        this.base = new BlendedNoise(new LegacyRandom(seed));
+        LegacyRandom terrain = new LegacyRandom(seed);
+        this.base = new BlendedNoise(() -> new FloatPerlin(terrain), 0.25D, 0.375D, 80.0D, 60.0D, 8.0D);
         this.temperature = ColumnNoise.createClimate(new LegacyRandom(seed), -7, 0.9494731054427981D, 2);
         this.humidity = ColumnNoise.createClimate(new LegacyRandom(seed + 1L), -7, 0.9494731054427981D, 2);
 

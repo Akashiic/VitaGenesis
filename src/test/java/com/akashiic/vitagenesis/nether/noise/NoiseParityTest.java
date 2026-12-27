@@ -10,6 +10,8 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 import com.akashiic.vitagenesis.nether.Parity;
+import com.akashiic.vitagenesis.noise.BlendedNoise;
+import com.akashiic.vitagenesis.noise.SampleGrid;
 
 /** The noise of the Nether against hashes of what the classes of 26.4.1 give (see tools/parity/parity.sh). */
 class NoiseParityTest {

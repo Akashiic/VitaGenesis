@@ -110,7 +110,10 @@ public final class Reference {
         }
         Reference reference = new Reference(args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null);
         HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
-        for (long seed : SEEDS) reference.run(registries, seed);
+        for (long seed : SEEDS) {
+            reference.run(registries, seed);
+            new OverworldReference(reference, registries, seed).run(CORNERS);
+        }
         Path dir = Files.createDirectories(Path.of(args[0]));
         for (Map.Entry<String, List<String>> file : reference.files.entrySet()) {
             List<String> lines = new ArrayList<>();
@@ -297,7 +300,7 @@ public final class Reference {
     }
 
     /** The game samples whole volumes in the generator and single points elsewhere: both must agree. */
-    private void density(String file, String kind, long seed, DensityVolume v, DensitySampler sampler) throws IOException {
+    void density(String file, String kind, long seed, DensityVolume v, DensitySampler sampler) throws IOException {
         DensityBuffer buffer = DensityBuffer.createUnpooled(v.size());
         sampler.sampleVolume(SamplerContext.EMPTY_UNCACHED, buffer, v);
         int[] next = { 0 };
@@ -311,7 +314,7 @@ public final class Reference {
         });
     }
 
-    private void each(String file, String kind, long seed, DensityVolume v, IntAt function) throws IOException {
+    void each(String file, String kind, long seed, DensityVolume v, IntAt function) throws IOException {
         long hash = 0xcbf29ce484222325L;
         String box = v.minBlockX() + " " + v.minBlockY() + " " + v.minBlockZ() + " " + v.sizeX() + " " + v.sizeY() + " "
             + v.sizeZ() + " " + v.stepBlockX() + " " + v.stepBlockY() + " " + v.stepBlockZ();
@@ -364,7 +367,7 @@ public final class Reference {
         }
     }
 
-    private interface IntAt {
+    interface IntAt {
 
         int at(int x, int y, int z);
     }

@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import com.akashiic.vitagenesis.nether.Parity;
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
-import com.akashiic.vitagenesis.nether.noise.SampleGrid;
+import com.akashiic.vitagenesis.noise.SampleGrid;
 
 /** The biomes and the terrain of the Nether against what 26.4.1 generates (see tools/parity/parity.sh). */
 class TerrainParityTest {

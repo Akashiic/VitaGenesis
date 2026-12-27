@@ -8,7 +8,7 @@ import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 import com.akashiic.vitagenesis.nether.Parity;
-import com.akashiic.vitagenesis.nether.noise.SampleGrid;
+import com.akashiic.vitagenesis.noise.SampleGrid;
 import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
 import com.akashiic.vitagenesis.nether.terrain.NetherTerrainGenerator;
 

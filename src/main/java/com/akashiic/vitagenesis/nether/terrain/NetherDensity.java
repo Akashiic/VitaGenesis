@@ -1,7 +1,7 @@
 package com.akashiic.vitagenesis.nether.terrain;
 
-import com.akashiic.vitagenesis.nether.noise.BlendedNoise;
-import com.akashiic.vitagenesis.nether.noise.SampleGrid;
+import com.akashiic.vitagenesis.noise.BlendedNoise;
+import com.akashiic.vitagenesis.noise.SampleGrid;
 
 /**
  * The {@code final_density} of {@code noise_settings/nether}: the noise with the floor and the roof blended in, taken

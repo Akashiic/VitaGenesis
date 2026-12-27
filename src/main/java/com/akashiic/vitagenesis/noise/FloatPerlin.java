@@ -1,15 +1,15 @@
-package com.akashiic.vitagenesis.nether.noise;
+package com.akashiic.vitagenesis.noise;
 
 import java.util.Random;
-
-import com.akashiic.vitagenesis.noise.Mth;
+import java.util.function.DoubleSupplier;
+import java.util.function.IntUnaryOperator;
 
 /**
  * 26.4 {@code PerlinNoise}: positions are doubles and everything else is a float, unlike the 1.18 noise of the deep
- * layer ({@link com.akashiic.vitagenesis.noise.ImprovedNoise}). The order of the operations is that of the game: any
+ * layer ({@link ImprovedNoise}). The order of the operations is that of the game: any
  * other rounds differently.
  */
-final class FloatPerlin {
+public final class FloatPerlin {
 
     private static final float[] GRADIENT_X = { 1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0, 1, 0, -1, 0 };
     private static final float[] GRADIENT_Y = { 1, 1, -1, -1, 0, 0, 0, 0, 1, -1, 1, -1, 1, -1, 1, -1 };
@@ -21,18 +21,26 @@ final class FloatPerlin {
     private final double offsetX;
     private final double offsetY;
     private final double offsetZ;
-    // y = 0, the only height most noises of the Nether are sampled at
+    // y = 0, the only height the noises of columns are sampled at
     private final int zeroFloorY;
     private final float zeroY;
     private final float zeroAlphaY;
 
-    FloatPerlin(Random random) {
-        this.offsetX = random.nextDouble() * 256.0D;
-        this.offsetY = random.nextDouble() * 256.0D;
-        this.offsetZ = random.nextDouble() * 256.0D;
+    public FloatPerlin(Random random) {
+        this(random::nextDouble, random::nextInt);
+    }
+
+    public FloatPerlin(XoroshiroRandom random) {
+        this(random::nextDouble, random::nextInt);
+    }
+
+    private FloatPerlin(DoubleSupplier nextDouble, IntUnaryOperator nextInt) {
+        this.offsetX = nextDouble.getAsDouble() * 256.0D;
+        this.offsetY = nextDouble.getAsDouble() * 256.0D;
+        this.offsetZ = nextDouble.getAsDouble() * 256.0D;
         for (int i = 0; i < 256; i++) this.permutation[i] = (byte) i;
         for (int i = 0; i < 256; i++) {
-            int j = i + random.nextInt(256 - i);
+            int j = i + nextInt.applyAsInt(256 - i);
             byte swapped = this.permutation[i];
             this.permutation[i] = this.permutation[j];
             this.permutation[j] = swapped;
@@ -43,23 +51,33 @@ final class FloatPerlin {
     }
 
     /** The noise at y = 0. */
-    float get(double x, double z) {
+    public float get(double x, double z) {
+        return this.get(x, this.zeroFloorY, this.zeroY, this.zeroAlphaY, z);
+    }
+
+    public float get(double x, double y, double z) {
+        double dy = wrap(y) + this.offsetY;
+        int floorY = Mth.floor(dy);
+        float fy = (float) (dy - floorY);
+        return this.get(x, floorY, fy, smoothstep(fy), z);
+    }
+
+    private float get(double x, int floorY, float fy, float alphaY, double z) {
         double dx = wrap(x) + this.offsetX;
         double dz = wrap(z) + this.offsetZ;
         int floorX = Mth.floor(dx);
         int floorZ = Mth.floor(dz);
         float fx = (float) (dx - floorX);
-        float fy = this.zeroY;
         float fz = (float) (dz - floorZ);
-        int x0 = this.permute(floorX) + this.zeroFloorY;
-        int x1 = this.permute(floorX + 1) + this.zeroFloorY;
+        int x0 = this.permute(floorX) + floorY;
+        int x1 = this.permute(floorX + 1) + floorY;
         int p00 = this.permute(x0) + floorZ;
         int p01 = this.permute(x0 + 1) + floorZ;
         int p10 = this.permute(x1) + floorZ;
         int p11 = this.permute(x1 + 1) + floorZ;
         return lerp3(
             smoothstep(fx),
-            this.zeroAlphaY,
+            alphaY,
             smoothstep(fz),
             this.gradient(p00, fx, fy, fz),
             this.gradient(p10, fx - 1.0F, fy, fz),
@@ -186,7 +204,7 @@ final class FloatPerlin {
         return t * t * t * (t * (t * 6.0F - 15.0F) + 10.0F);
     }
 
-    static float lerp(float t, float a, float b) {
+    public static float lerp(float t, float a, float b) {
         return a + t * (b - a);
     }
 

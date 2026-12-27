@@ -1,4 +1,4 @@
-package com.akashiic.vitagenesis.nether.noise;
+package com.akashiic.vitagenesis.noise;
 
 /** 26.4 {@code DensityVolume}: the block positions a noise is sampled at, ordered by x, then z, then y. */
 public final class SampleGrid {
