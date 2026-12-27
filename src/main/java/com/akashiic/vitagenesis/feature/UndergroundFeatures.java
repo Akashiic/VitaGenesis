@@ -56,6 +56,7 @@ final class UndergroundFeatures {
     private static final long DRIPSTONE = OverworldBiomes.mask(DRIPSTONE_CAVES);
     private static final long SULFUR = OverworldBiomes.mask(SULFUR_CAVES);
     private static final long ICE = OverworldBiomes.mask(ICE_CAVES);
+    private static final long FOSSILS = OverworldBiomes.mask(DESERT, SWAMP, MANGROVE_SWAMP);
     private static final long FROZEN = OverworldBiomes.mask(GROVE, SNOWY_SLOPES, FROZEN_PEAKS, JAGGED_PEAKS);
 
     /** Everything of a feature in a chunk, with the random that the game gives it there. */
@@ -237,9 +238,13 @@ final class UndergroundFeatures {
         anywhere(lv, r, min, max, (x, y, z) -> { if (isIn(lv, x, y, z, biomes)) at.place(x, y, z); });
     }
 
-    /** From heights in the air to the first solid block above or below, and back by one. */
     private static void beside(Level lv, Random r, int count, int dy, Placement.Test wall, long biomes, At at) {
-        anywhere(lv, r, count, count, (x, y, z) -> {
+        beside(lv, r, count, count, dy, wall, biomes, at);
+    }
+
+    /** From heights in the air to the first solid block above or below, and back by one. */
+    private static void beside(Level lv, Random r, int min, int max, int dy, Placement.Test wall, long biomes, At at) {
+        anywhere(lv, r, min, max, (x, y, z) -> {
             int hit = Placement.scan(lv, x, y, z, dy, wall, lv::air, 12);
             if (hit != NONE && isIn(lv, x, hit - dy, z, biomes)) at.place(x, hit - dy, z);
         });
@@ -265,6 +270,13 @@ final class UndergroundFeatures {
                 if (surface > lv.minY && isIn(lv, x, surface, z, ~DARK)) lava.place(lv, r, x, surface, z);
             });
         });
+        this.add(
+            "rooted_sulfur_spring",
+            LAKES,
+            2,
+            SULFUR,
+            () -> hasSulfur() && FeatureConfig.caveMarkers && Structures.isOpen(),
+            (lv, r) -> beside(lv, r, 1, 2, 1, lv::solid, SULFUR, (x, y, z) -> RootSystem.SULFUR.place(lv, r, x, y, z)));
         this.add("sulfur_pool", LAKES, 3, SULFUR, UndergroundFeatures::hasSulfur, (lv, r) -> {
             anywhere(lv, r, 256, 256, (x, y, z) -> {
                 if (!lv.solid(x, y, z)) return;
@@ -314,6 +326,19 @@ final class UndergroundFeatures {
         this.add("large_dripstone", LOCAL_MODIFICATIONS, 4, DRIPSTONE, UndergroundFeatures::hasDripstone, (lv, r) -> {
             Speleothem dripstone = Speleothem.newDripstone();
             anywhere(lv, r, 10, 48, DRIPSTONE, (x, y, z) -> dripstone.large(lv, r, x, y, z));
+        });
+        BooleanSupplier fossils = () -> FeatureConfig.fossils && CaveBlocks.bone != null && Structures.isOpen();
+        this.add("fossil_upper", UNDERGROUND_STRUCTURES, 0, FOSSILS, fossils, (lv, r) -> {
+            if (r.nextFloat() >= 1.0F / 64.0F) return;
+            inSquare(lv, r, 1, () -> Placement.uniform(r, 0, TOP), (x, y, z) -> {
+                if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Blocks.coal_ore);
+            });
+        });
+        this.add("fossil_lower", UNDERGROUND_STRUCTURES, 1, FOSSILS, fossils, (lv, r) -> {
+            if (r.nextFloat() >= 1.0F / 64.0F) return;
+            inSquare(lv, r, 1, () -> Placement.uniform(r, lv.minY, -8), (x, y, z) -> {
+                if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Fossil.diamondOre());
+            });
         });
         BooleanSupplier rooms = () -> FeatureConfig.monsterRooms && OverworldEvents.mayHaveMonsterRooms();
         this.add(
@@ -550,6 +575,13 @@ final class UndergroundFeatures {
             (lv, r) -> {
                 beside(lv, r, 125, -1, lv::solid, LUSH, (x, y, z) -> LushCaves.floorVegetation(lv, r, x, y, z));
             });
+        this.add(
+            "rooted_azalea_tree",
+            VEGETAL_DECORATION,
+            34,
+            LUSH,
+            () -> hasLush() && FeatureConfig.caveMarkers && RootSystem.hasAzaleas(),
+            (lv, r) -> beside(lv, r, 1, 2, 1, lv::solid, LUSH, (x, y, z) -> RootSystem.AZALEA.place(lv, r, x, y, z)));
         this.add(
             "spore_blossom",
             VEGETAL_DECORATION,

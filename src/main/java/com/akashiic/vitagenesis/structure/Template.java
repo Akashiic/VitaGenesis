@@ -1,7 +1,9 @@
 package com.akashiic.vitagenesis.structure;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -118,6 +120,8 @@ final class Template {
     private final ModernState[] palette;
     /** x, y, z and palette index of each block. */
     private final int[] blocks;
+    /** The indices of the blocks by y, x and z, once somebody asked for it. */
+    private Integer[] order;
     /** Data of the block entities, by index of the block. */
     private final Map<Integer, Map<String, Object>> data = new HashMap<>();
     /** What the jigsaws turn into, by index of the block. */
@@ -244,6 +248,36 @@ final class Template {
             double y = py + e.y;
             if (level.contains((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)))
                 level.entity(x, y, z, s.rotation, s.mirror, e.nbt);
+        }
+    }
+
+    interface Placer {
+
+        void place(int x, int y, int z, ModernState state);
+    }
+
+    /** Every block of the file with its place around the origin, in the order in which the game goes through them. */
+    void forEach(Rotation rotation, Placer placer) {
+        if (this.order == null) {
+            Integer[] sorted = new Integer[this.blocks.length / 4];
+            for (int i = 0; i < sorted.length; i++) sorted[i] = i;
+            Arrays.sort(
+                sorted,
+                Comparator.comparingInt((Integer i) -> this.blocks[i * 4 + 1])
+                    .thenComparingInt(i -> this.blocks[i * 4])
+                    .thenComparingInt(i -> this.blocks[i * 4 + 2]));
+            this.order = sorted;
+        }
+        Settings s = new Settings();
+        s.rotation = rotation;
+        for (int i : this.order) {
+            int x = this.blocks[i * 4];
+            int z = this.blocks[i * 4 + 2];
+            placer.place(
+                rotation.x(x, z, 0, 0),
+                this.blocks[i * 4 + 1],
+                rotation.z(x, z, 0, 0),
+                this.turn(this.palette[this.blocks[i * 4 + 3]], s));
         }
     }
 

@@ -21,6 +21,7 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
+import com.akashiic.vitagenesis.structure.GameFiles;
 
 /**
  * The features under the ground against those of 26.4.1 (see tools/parity/parity.sh), each alone in the ground of the
@@ -34,6 +35,7 @@ class UndergroundParityTest {
         Map<String, int[]> results = new TreeMap<>();
         Set<String> wrong = new TreeSet<>();
         TestGround ground = null;
+        boolean hasFiles = GameFiles.open();
         try (BufferedReader in = new BufferedReader(
             new InputStreamReader(
                 UndergroundParityTest.class.getResourceAsStream("/parity/caves.txt"),
@@ -41,6 +43,7 @@ class UndergroundParityTest {
             for (String line; (line = in.readLine()) != null;) {
                 if (line.startsWith("#")) continue;
                 String[] f = line.split(" ");
+                if (!hasFiles && (f[0].startsWith("fossil") || f[0].equals("rooted_sulfur_spring"))) continue;
                 long seed = Long.parseLong(f[3]);
                 int chunkX = Integer.parseInt(f[4]);
                 int chunkZ = Integer.parseInt(f[5]);

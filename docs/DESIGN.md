@@ -492,7 +492,7 @@ e `/locate`.
 
 ### 8.7 Superfície da 26.4 (porte da 26.4.1)
 
-Pacote `overworld`, desligado por padrão (`overworld.enabled`). Vale para a dimensão 0, em mundo do tipo padrão, com o
+Pacote `overworld`, ligado por padrão desde 2026-12-27, depois dos testes no TEOF com Crucible (`overworld.enabled`). Vale para a dimensão 0, em mundo do tipo padrão, com o
 gerador e o `WorldChunkManager` originais, e só para chunks novos. Um chunk novo é gerado inteiro de uma vez, do piso ao
 Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
 
@@ -514,9 +514,22 @@ ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superf
 Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não estão na lista do Forge (o jogo os soma em
 `GenLayerBiome`), então o peso deles entra à parte.
 
+As Luminous Cliffs, a margem delas e o Rainbow Stream (ChromatiCraft) não estão nas listas: o DragonAPI os põe nas camadas
+de bioma da 1.7.10. `DragonBiomes` pergunta a ele por reflexão, uma vez, e os coloca do mesmo jeito: o rio dentro da
+Rainbow Forest, a margem na beira das Luminous Cliffs, e a mudança de relevo do próprio mod aplicada às colunas prontas.
+
 **Testes no servidor** (2026-12-27; self-test `overworld*`, Java 21, piso −128): rocha e fluidos no lugar que o porte
 manda, o mesmo depois de reiniciar, nenhum bloco mudado em chunks da 1.7.10 cercados por novos. O terreno custa 6 a 8 ms
 por chunk dentro do jogo; no TEOF 7.9, o chunk inteiro, com todos os mods, 19 a 28 ms.
+
+**No TEOF 7.9 com Crucible** (2026-12-27, mundo zerado, piso −128, todos os mods, as mesmas quatro áreas de 15 × 15 chunks):
+25 ms por chunk com o relevo novo e 34 ms com o da 1.7.10; do relevo novo, 10 ms são o terreno e 2,4 ms as árvores e
+plantas. As fases `overworld-light` e `overworld-light-old` do self-test fazem essa comparação, também da luz: sobra luz errada nos dois,
+deixada por outros mods, e mais no relevo antigo (3 892 lugares claros demais contra 223). Por isso as fases `overworld` e
+`overworld-plants` reprovam no pack em "blocks that shine", "plants that cannot stay" e "no light without a source".
+
+**Crucible.** Ele embrulha o gerador (`NormalChunkGenerator`), e `OverworldGeneration` olha dentro do embrulho. Também nunca
+grava os lugares das minas, então `StartPlans` aceita a falta desse arquivo.
 
 **O que ainda é da 1.7.10:** os blocos de algumas estruturas. O subterrâneo é o do §8.9, as estruturas são as do §8.10 e as
 árvores e plantas, as do §8.11.
@@ -595,7 +608,11 @@ fontes sem luz, nada muda ao reiniciar, e a decoração custa 3,4 ms por chunk e
 (p99 de 31 ms). Logo abaixo de Y 0 há alguns minérios em pedra comum: são veios dentro dos blobs de granito, diorito e
 andesito que passam de 0, como no jogo.
 
-**Fora:** fósseis (modelos do jogo), a azaleia enraizada e a nascente de enxofre enraizada.
+**Fósseis, azaleia enraizada e nascente de enxofre enraizada** (`Fossil`, `RootSystem`). Usam os modelos do jogo, lidos do
+arquivo que as estruturas já baixam (§8.5); sem ele, ou sem os blocos do Chrono, não nascem. A azaleia nasce no chão acima
+de uma caverna verdejante e marca o lugar dela, com terra enraizada e raízes pendentes até o teto; a nascente faz o mesmo
+sobre as cavernas de enxofre. `features.fossils` e `features.caveMarkers` desligam. Conferidos bloco a bloco com a
+26.4.1: 23 fósseis, 7 azaleias e 2 nascentes.
 
 ### 8.10 Estruturas no relevo novo (porte da 26.4.1)
 

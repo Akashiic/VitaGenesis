@@ -15,8 +15,8 @@ public class OverworldConfig {
         "caves settings do not change what the ground of these chunks is. Biomes that 1.7.10 does not have need Et",
         "Futurum Chrono; without it, the most similar old biome takes their place. What is under the ground is of",
         "26.4 too, with the switches of the features settings, and so are the trees and plants, except where a block is",
-        "missing." })
-    @Config.DefaultBoolean(false)
+        "missing. Decide before the world is made: turned on later, only its new chunks have it." })
+    @Config.DefaultBoolean(true)
     @Config.RequiresMcRestart
     public static boolean enabled;
 

@@ -54,6 +54,15 @@ public final class CaveBlocks {
     /** Meta: the ForgeDirection it points to. */
     public static Block iceCrystal;
 
+    /** Meta 0 azalea leaves, 1 flowering ones. */
+    public static Block azaleaLeaves;
+    public static Block rootedDirt;
+    public static Block hangingRoots;
+    public static Block bone;
+    public static Block powderSnow;
+    public static Block mud;
+    public static Block coarseDirt;
+
     public static Block mossBlock;
     public static Block mossCarpet;
     /** Meta 0 azalea, 1 flowering azalea. */
@@ -120,6 +129,13 @@ public final class CaveBlocks {
         icicle = efr("icicle");
         brittleIce = efr("brittle_ice");
         iceCrystal = efr("ice_crystal");
+        azaleaLeaves = efr("azalea_leaves");
+        rootedDirt = efr("rooted_dirt");
+        hangingRoots = efr("hanging_roots");
+        bone = efr("bone");
+        powderSnow = efr("powder_snow");
+        mud = efr("mud");
+        coarseDirt = efr("coarse_dirt");
         mossBlock = efr("moss_block");
         mossCarpet = efr("moss_carpet");
         azalea = efr("azalea");

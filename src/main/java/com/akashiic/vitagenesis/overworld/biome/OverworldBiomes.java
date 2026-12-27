@@ -25,6 +25,10 @@ public final class OverworldBiomes {
     private static final int TOP_CELL_Y = TOP - 1 >> 2;
     private static final int SIZE_Y = TOP_CELL_Y + 2 - MIN_CELL_Y;
 
+    /** Continents just behind the coast, and ridges just above the valleys. */
+    private static final float NEAR_INLAND = -0.04F;
+    private static final float LOW_GROUND = 0.1F;
+
     private final OverworldNoises noises;
     private final BiomeZoom zoom;
 
@@ -43,6 +47,25 @@ public final class OverworldBiomes {
         BiomeTable.Column biomes = new BiomeTable.Column();
         float offset = this.find(columns, cellX, cellZ, biomes);
         return OverworldBiome.of(biomes.at(depth(cellY, offset), last == null ? -1 : (byte) last.ordinal()));
+    }
+
+    /**
+     * The biome at the surface of a cell if there was no river or beach: that of the ground next to it, with the same
+     * climate.
+     */
+    public OverworldBiome land(ColumnCache columns, int cellX, int cellZ, OverworldBiome instead) {
+        int x = cellX << 2;
+        int z = cellZ << 2;
+        ColumnCache.Column column = columns.at(x, z);
+        BiomeTable.Column biomes = new BiomeTable.Column();
+        BiomeTable.find(
+            BiomeTable.quantize(this.noises.temperature(x, z, column.shiftX, column.shiftZ)),
+            BiomeTable.quantize(this.noises.vegetation(x, z, column.shiftX, column.shiftZ)),
+            BiomeTable.quantize(instead == OverworldBiome.RIVER ? column.continents : NEAR_INLAND),
+            BiomeTable.quantize(column.erosion),
+            BiomeTable.quantize(column.ridges < 0.0F ? -LOW_GROUND : LOW_GROUND),
+            biomes);
+        return OverworldBiome.of(biomes.at(0));
     }
 
     /** What the biomes of the old terrain are here. */

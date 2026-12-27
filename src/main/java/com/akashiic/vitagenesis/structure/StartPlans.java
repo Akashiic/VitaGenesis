@@ -118,13 +118,15 @@ final class StartPlans {
     }
 
     /**
-     * Builds what the structures have in an area, and saves what their pieces remember.
+     * Builds what the structures have in an area, and saves what their pieces remember, unless the server keeps nothing
+     * of them: Spigot, and so Crucible, never does of mineshafts.
      *
      * @param name of the saved data
      * @return whether there was anything
      */
     boolean build(Iterable<StructureStart> starts, String name, StructureBoundingBox area, Random random) {
         MapGenStructureData data = null;
+        boolean built = false;
         for (StructureStart start : starts) {
             if (!start.getBoundingBox()
                 .intersectsWith(area)) continue;
@@ -134,13 +136,15 @@ final class StartPlans {
                 if (piece.getBoundingBox()
                     .intersectsWith(area)) piece.addComponentParts(this.world, random, area);
             }
-            if (data == null)
+            if (!built)
                 data = (MapGenStructureData) this.world.perWorldStorage.loadData(MapGenStructureData.class, name);
+            built = true;
+            if (data == null) continue;
             int x = start.func_143019_e();
             int z = start.func_143018_f();
             data.func_143043_a(start.func_143021_a(x, z), x, z);
             data.markDirty();
         }
-        return data != null;
+        return built;
     }
 }

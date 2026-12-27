@@ -20,7 +20,7 @@ import java.util.List;
 /** Compares structures with the hashes that the classes of the official server gave ({@code tools/parity}). */
 final class StructureCases {
 
-    private static final File GAME = new File("build/parity/server/META-INF/versions/26.4.1/server-26.4.1.jar");
+    static final File GAME = new File("build/parity/server/META-INF/versions/26.4.1/server-26.4.1.jar");
     private static final Path VALUES = Paths.get("build/parity/values");
 
     private StructureCases() {}

@@ -95,7 +95,7 @@ public final class OverworldGeneration {
 
     private void replace(World loaded) {
         if (!(loaded instanceof WorldServer world) || world.provider.dimensionId != 0 || isActive(world)) return;
-        IChunkProvider provider = world.theChunkProviderServer.currentChunkProvider;
+        IChunkProvider provider = unwrap(world.theChunkProviderServer.currentChunkProvider);
         WorldType type = world.getWorldInfo()
             .getTerrainType();
         if (type != WorldType.DEFAULT) {
@@ -121,6 +121,23 @@ public final class OverworldGeneration {
                 announce(world);
                 VitaGenesis.LOG.info("New chunks of the overworld have the ground and the biomes of 26.4");
             }
+    }
+
+    /**
+     * Crucible (and the other servers that come from Cauldron) puts the generator of a world of the game into one of
+     * Bukkit, which only passes everything on. The one of a plugin has nothing in it and stays.
+     */
+    private static IChunkProvider unwrap(IChunkProvider provider) {
+        if (provider == null) return null;
+        try {
+            return (IChunkProvider) provider.getClass()
+                .getMethod("getForgeChunkProvider")
+                .invoke(provider);
+        } catch (NoSuchMethodException e) {
+            return provider;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Et Futurum Chrono has generators for the old ground: deepslate, stones, geodes, dripstone and others. */

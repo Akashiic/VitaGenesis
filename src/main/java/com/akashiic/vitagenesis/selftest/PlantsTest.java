@@ -13,7 +13,6 @@ import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraft.world.EnumSkyBlock;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
@@ -39,20 +38,19 @@ final class PlantsTest {
     private static final Pattern UNDERGROUND = Pattern.compile(
         "etfuturum:(glow_lichen|cave_vine.*|.*amethyst.*|calcite|smooth_basalt|pointed_dripstone)|rail|torch|web");
     private static final List<String> WITH_DATA = Arrays.asList("etfuturum:bee_nest", "etfuturum:creaking_heart");
-    private static final int[][] SIDES = { { -1, 0, 0 }, { 1, 0, 0 }, { 0, -1, 0 }, { 0, 1, 0 }, { 0, 0, -1 },
-        { 0, 0, 1 } };
 
     private final StructureTest.Report report;
     private final WorldServer world;
     private final int minY;
     private final Map<String, Integer> falling = new TreeMap<>();
     private final Map<String, Integer> all = new TreeMap<>();
-    private final int[] light = new int[5];
+    private final LightCheck light;
 
     PlantsTest(StructureTest.Report report, WorldServer world) {
         this.report = report;
         this.world = world;
         this.minY = BellowAPI.getMinY(world);
+        this.light = new LightCheck(world);
     }
 
     void run() {
@@ -87,16 +85,8 @@ final class PlantsTest {
         this.report.check(undecorated == 0, "chunks without their plants: " + undecorated);
         this.report.line("all: " + this.all);
         this.report.check(this.falling.isEmpty(), "plants that cannot stay: " + this.falling);
-        this.report.line(
-            String.format(
-                "light of the sky: %d too bright, %d too dark; of blocks: %d, %d; of %d places",
-                this.light[0],
-                this.light[1],
-                this.light[2],
-                this.light[3],
-                this.light[4]));
-        // the game itself leaves some behind, where it changes a block next to the trees later
-        this.report.check(this.light[0] <= this.light[4] / 100000 && this.light[2] == 0, "no light without a source");
+        this.report.line(this.light.toString());
+        this.report.check(this.light.isGood(), "no light without a source");
         this.report.line(GenStats.report());
     }
 
@@ -133,7 +123,7 @@ final class PlantsTest {
                     int worldX = chunk.xPosition << 4 | x;
                     int worldZ = chunk.zPosition << 4 | z;
                     Block block = chunk.getBlock(x, y, z);
-                    this.light(worldX, y, worldZ, block);
+                    this.light.look(worldX, y, worldZ, block);
                     byte code = codes[OverworldChunk.index(this.minY, x, y, z)];
                     if (block == Blocks.air || code > OverworldChunk.LAVA) continue;
                     if (block instanceof BlockLiquid) continue;
@@ -160,30 +150,5 @@ final class PlantsTest {
                 }
             }
         }
-    }
-
-    private void light(int x, int y, int z, Block block) {
-        if (block.isOpaqueCube()) return;
-        this.light[4]++;
-        int opacity = Math.max(1, block.getLightOpacity());
-        int sky = 0;
-        int blocks = 0;
-        for (int[] side : SIDES) {
-            if (y + side[1] > 255) continue;
-            sky = Math.max(
-                sky,
-                this.world.getSavedLightValue(EnumSkyBlock.Sky, x + side[0], y + side[1], z + side[2]) - opacity);
-            blocks = Math.max(
-                blocks,
-                this.world.getSavedLightValue(EnumSkyBlock.Block, x + side[0], y + side[1], z + side[2]) - opacity);
-        }
-        if (this.world.canBlockSeeTheSky(x, y, z)) sky = 15;
-        blocks = Math.max(blocks, block.getLightValue(this.world, x, y, z));
-        int isSky = this.world.getSavedLightValue(EnumSkyBlock.Sky, x, y, z);
-        int isBlocks = this.world.getSavedLightValue(EnumSkyBlock.Block, x, y, z);
-        if (isSky > sky) this.light[0]++;
-        if (isSky < sky) this.light[1]++;
-        if (isBlocks > blocks) this.light[2]++;
-        if (isBlocks < blocks) this.light[3]++;
     }
 }

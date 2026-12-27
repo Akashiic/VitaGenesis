@@ -1,4 +1,5 @@
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
@@ -31,11 +32,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.dedicated.DedicatedServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.MultiPackResourceManager;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.tags.TagLoader;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.WorldGenLevel;
@@ -61,6 +67,11 @@ import net.minecraft.world.level.levelgen.XoroshiroRandomSource;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.placement.FeaturePlacer;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.storage.LevelStorageSource;
+
+import sun.misc.Unsafe;
 
 /**
  * What each feature under the ground of the overworld of 26.4.1 changes when it is the only one: its blocks in and around
@@ -76,17 +87,25 @@ public final class CaveReference {
     /** The biomes with features of their own, or with ground of its own. */
     private static final List<String> PLACES = List.of("lush_caves", "dripstone_caves", "deep_dark", "sulfur_caves",
         "ice_caves", "desert", "swamp", "badlands", "windswept_hills", "meadow", "snowy_slopes", "ocean", "plains");
+    private static final Set<String> FOSSILS = Set.of("desert", "swamp", "mangrove_swamp");
     private static final int[] HEIGHTS = { -50, -30, -10, 20, 45, 80 };
     /** Features with a chance per chunk below 1 in 10, and that chance: they get chunks of their own. */
     private static final Map<String, Integer> RARE = new LinkedHashMap<>();
     /** How many chunks with changes of one feature are kept per seed. */
     private static final int KEPT = 4;
+    /** How many chunks are looked at for each feature with roots. */
+    private static final int ROOTED = 40;
 
     static {
         RARE.put("lake_lava_surface", 200);
         RARE.put("lake_lava_underground", 9);
         RARE.put("amethyst_geode", 24);
+        RARE.put("fossil_upper", 64);
+        RARE.put("fossil_lower", 64);
     }
+
+    /** A level whose server has the structure files, and nothing else. */
+    private static ServerLevel files;
 
     private record Entry(String name, PlacedFeature feature, int step, int index) {}
 
@@ -154,12 +173,13 @@ public final class CaveReference {
         SharedConstants.tryDetectVersion();
         java.io.PrintStream out = System.out;
         Bootstrap.bootStrap();
-        try (MultiPackResourceManager data = new MultiPackResourceManager(
+        // stays open for the structure files
+        MultiPackResourceManager data = new MultiPackResourceManager(
             PackType.SERVER_DATA,
-            List.of(ServerPacksSource.createVanillaPackSource().fullResources()))) {
-            TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
-                .forEach(Registry.PendingTags::apply);
-        }
+            List.of(ServerPacksSource.createVanillaPackSource().fullResources()));
+        TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+            .forEach(Registry.PendingTags::apply);
+        files = withFiles(data);
         HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
         Path values = args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null;
         List<String> lines = java.util.Arrays.stream(SEEDS)
@@ -175,6 +195,35 @@ public final class CaveReference {
             .resolve("caves.txt"), all);
         out.println(lines.size() + " cases");
         System.exit(0);
+    }
+
+    private static ServerLevel withFiles(ResourceManager data) throws IOException {
+        Path saves = Files.createTempDirectory("parity");
+        StructureTemplateManager templates = new StructureTemplateManager(
+            data,
+            LevelStorageSource.createDefault(saves)
+                .createAccess("none"),
+            DataFixers.getDataFixer(),
+            BuiltInRegistries.BLOCK);
+        try {
+            Field field = Unsafe.class.getDeclaredField("theUnsafe");
+            field.setAccessible(true);
+            Unsafe unsafe = (Unsafe) field.get(null);
+            Object server = unsafe.allocateInstance(DedicatedServer.class);
+            set(unsafe, server, MinecraftServer.class, StructureTemplateManager.class, templates);
+            ServerLevel level = (ServerLevel) unsafe.allocateInstance(ServerLevel.class);
+            set(unsafe, level, ServerLevel.class, MinecraftServer.class, server);
+            return level;
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static void set(Unsafe unsafe, Object object, Class<?> owner, Class<?> type, Object value) {
+        for (Field field : owner.getDeclaredFields()) {
+            if (field.getType() == type) unsafe.putObject(object, unsafe.objectFieldOffset(field), value);
+        }
     }
 
     private List<Entry> features() {
@@ -204,12 +253,11 @@ public final class CaveReference {
     }
 
     private static boolean isUnderground(int step, String name) {
-        // fossils are templates: only a server has them
-        if (name.startsWith("fossil") || name.startsWith("iceberg") || name.startsWith("disk") || name.equals("forest_rock")) return false;
-        // snow does not lie on packed ice in 1.7.10, and rooted trees are not there
-        if (name.equals("snow_layers") || name.startsWith("rooted")) return false;
+        if (name.startsWith("iceberg") || name.startsWith("disk") || name.equals("forest_rock")) return false;
+        // snow does not lie on packed ice in 1.7.10
+        if (name.equals("snow_layers")) return false;
         if (step == 9) {
-            return name.equals("glow_lichen") || name.contains("cave") || name.equals("spore_blossom") || name.equals("rooted_azalea_tree");
+            return name.equals("glow_lichen") || name.contains("cave") || name.equals("spore_blossom") || name.startsWith("rooted");
         }
         return step == 1 || step == 2 || step == 3 || step == 6 || step == 7 || step == 8;
     }
@@ -221,13 +269,23 @@ public final class CaveReference {
         Map<String, Integer> kept = new HashMap<>();
         List<String> lines = new ArrayList<>();
         if (values != null) for (Entry e : features) System.err.println(e.step + " " + e.index + " " + e.name);
-        for (long centre : this.centres()) {
+        Map<Long, String> only = new HashMap<>();
+        Set<Long> centres = this.centres();
+        for (Entry e : features) {
+            if (!e.name.startsWith("rooted")) continue;
+            for (long centre : this.rooted(e, e.name.equals("rooted_azalea_tree") ? "lush_caves" : "sulfur_caves")) {
+                if (centres.add(centre)) only.put(centre, e.name);
+            }
+        }
+        for (long centre : centres) {
+            String single = only.get(centre);
+            if (single != null && kept.getOrDefault(single, 0) >= KEPT) continue;
             this.centreX = ChunkPos.getX(centre);
             this.centreZ = ChunkPos.getZ(centre);
             this.chunks.clear();
             this.sections.clear();
             for (Entry entry : features) {
-                Integer chance = RARE.get(entry.name);
+                if (single != null && !single.equals(entry.name)) continue;
                 if (kept.getOrDefault(entry.name, 0) >= KEPT) continue;
                 this.changes.clear();
                 this.entities.clear();
@@ -242,6 +300,10 @@ public final class CaveReference {
                 random.setFeatureSeed(decoration, entry.index, entry.step);
                 new FeaturePlacer(level, this.generator)
                     .placeWithBiomeCheck(entry.feature, random, new BlockPos(this.centreX << 4, MIN_Y, this.centreZ << 4));
+                // what stands in water there is not here, and a later one of the same chunk can meet it
+                if (entry.name.equals("pointed_dripstone") && this.changes.values()
+                    .stream()
+                    .anyMatch(block -> block.is(Blocks.POINTED_DRIPSTONE) && name(block).equals("water"))) continue;
                 Map<String, String> text = new TreeMap<>();
                 this.changes.forEach((at, block) -> {
                     if (at.getY() >= TOP) return;
@@ -311,6 +373,8 @@ public final class CaveReference {
                 int z = i / 100 * 7 + 300;
                 random.setFeatureSeed(random.setDecorationSeed(this.seed, x << 4, z << 4), entry.index, entry.step);
                 if (random.nextFloat() >= 1.0F / rare.getValue()) continue;
+                if (rare.getKey()
+                    .startsWith("fossil") && !FOSSILS.contains(this.biome(x, 64, z))) continue;
                 found.add(ChunkPos.pack(x, z));
                 count++;
             }
@@ -322,22 +386,43 @@ public final class CaveReference {
             int z = (i / 200 - 100) * 11;
             seen.clear();
             for (int y : HEIGHTS) {
-                seen.add(this.source.getNoiseBiome(this.climate.sample((x << 2) + 2, y >> 2, (z << 2) + 2))
-                    .unwrapKey()
-                    .orElseThrow()
-                    .identifier()
-                    .getPath());
+                seen.add(this.biome(x, y, z));
             }
             for (String place : seen) {
                 if (!PLACES.contains(place) || places.getOrDefault(place, 0) >= 3) continue;
                 places.merge(place, 1, Integer::sum);
                 found.add(ChunkPos.pack(x, z));
             }
-            if (places.size() == PLACES.size() && places.values()
-                .stream()
-                .allMatch(n -> n >= 3)) break;
+            if (PLACES.stream()
+                .allMatch(place -> places.getOrDefault(place, 0) >= 3)) break;
         }
         return found;
+    }
+
+    /** Chunks where the first draw of a feature with roots is in its biome: few of them reach a place to stand. */
+    private Set<Long> rooted(Entry entry, String place) {
+        Set<Long> found = new LinkedHashSet<>();
+        WorldgenRandom random = new WorldgenRandom(new XoroshiroRandomSource(0L));
+        for (int i = 0; i < 200000 && found.size() < ROOTED; i++) {
+            int x = i % 400 - 200;
+            int z = i / 400 * 5 - 1000;
+            random.setFeatureSeed(random.setDecorationSeed(this.seed, x << 4, z << 4), entry.index, entry.step);
+            random.nextInt(2);
+            random.nextInt(16);
+            random.nextInt(16);
+            int y = random.nextInt(321) + MIN_Y;
+            if (y < 60 && this.biome(x, y, z)
+                .equals(place)) found.add(ChunkPos.pack(x, z));
+        }
+        return found;
+    }
+
+    private String biome(int chunkX, int y, int chunkZ) {
+        return this.source.getNoiseBiome(this.climate.sample((chunkX << 2) + 2, y >> 2, (chunkZ << 2) + 2))
+            .unwrapKey()
+            .orElseThrow()
+            .identifier()
+            .getPath();
     }
 
     /** The block before the feature. */
@@ -406,6 +491,8 @@ public final class CaveReference {
         public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             CaveReference self = CaveReference.this;
             switch (method.getName()) {
+                case "getLevel":
+                    return files;
                 case "getSeed":
                     return self.seed;
                 // not lit yet
@@ -419,6 +506,7 @@ public final class CaveReference {
                     return MIN_Y;
                 case "getHeight":
                     if (args == null) return 384;
+                    if (args[1] instanceof BlockPos pos) return this.height((Heightmap.Types) args[0], pos.getX(), pos.getZ());
                     return this.height((Heightmap.Types) args[0], (Integer) args[1], (Integer) args[2]);
                 case "anyHeightMatches":
                     for (int x = (Integer) args[1]; x <= (Integer) args[3]; x++) {
@@ -445,6 +533,11 @@ public final class CaveReference {
                     @SuppressWarnings("unchecked")
                     java.util.function.Predicate<BlockState> predicate = (java.util.function.Predicate<BlockState>) args[1];
                     return predicate.test(this.state((BlockPos) args[0]));
+                case "isFluidAtPosition":
+                    @SuppressWarnings("unchecked")
+                    java.util.function.Predicate<FluidState> fluid = (java.util.function.Predicate<FluidState>) args[1];
+                    return fluid.test(this.state((BlockPos) args[0])
+                        .getFluidState());
                 case "ensureCanWrite":
                     return this.near((BlockPos) args[0]);
                 case "setBlock":
