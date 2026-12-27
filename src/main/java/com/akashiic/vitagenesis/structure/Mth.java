@@ -19,4 +19,11 @@ final class Mth {
     static float clampedLerp(float t, float from, float to) {
         return t < 0.0F ? from : t > 1.0F ? to : from + t * (to - from);
     }
+
+    /** Only nearly 1 / sqrt(x). */
+    static double fastInvSqrt(double x) {
+        double half = 0.5D * x;
+        double r = Double.longBitsToDouble(6910469410427058090L - (Double.doubleToRawLongBits(x) >> 1));
+        return r * (1.5D - half * r * r);
+    }
 }

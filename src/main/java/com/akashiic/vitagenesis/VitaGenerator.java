@@ -47,26 +47,9 @@ final class VitaGenerator implements IDeepGenerator {
         return this.features.computeIfAbsent(seed, CaveFeatures::new);
     }
 
-    /** What the structures below 0 do to the ground of a chunk, or null. */
+    /** What the structures do to the ground of a chunk, or null. */
     OverworldTerrainGenerator.Shaper shaper(WorldServer world, int chunkX, int chunkZ) {
-        DeepStructures structures = Structures.deep(world, this.features(world.getSeed()));
-        if (structures == null) return null;
-        int ceiling = CaveConfig.settings()
-            .ceiling();
-        DeepCaves.Shaper shaper = structures.shaper(chunkX, chunkZ, ceiling);
-        if (!shaper.shapes()) return null;
-        return new OverworldTerrainGenerator.Shaper() {
-
-            @Override
-            public int top() {
-                return ceiling;
-            }
-
-            @Override
-            public double density(int x, int y, int z) {
-                return shaper.density(x, y, z);
-            }
-        };
+        return Structures.shaper(world, this.features(world.getSeed()), chunkX, chunkZ);
     }
 
     /** Drops the per-seed caches (server stopped: the next world may have another seed, Mystcraft ages add more). */
@@ -149,6 +132,7 @@ final class VitaGenerator implements IDeepGenerator {
     @Override
     public void decorate(IDeepRegion region) {
         long t = System.nanoTime();
+        Structures.below(region.world(), region.centerChunkX(), region.centerChunkZ());
         CaveFeatures features = this.features(region.seed());
         if (features.decorateNew(region)) {
             this.markDecorated(region);

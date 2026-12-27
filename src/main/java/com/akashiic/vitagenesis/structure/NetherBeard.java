@@ -46,14 +46,7 @@ public final class NetherBeard {
         if (kx >= KERNEL || ky < 0 || ky >= KERNEL || kz >= KERNEL) return 0.0F;
         float up = dy + 0.5F;
         float distance = (float) dx * dx + up * up + (float) dz * dz;
-        float value = -up * (float) inverseRoot(distance / 2.0F) / 2.0F;
+        float value = -up * (float) Mth.fastInvSqrt(distance / 2.0F) / 2.0F;
         return value * WEIGHTS[(kz * KERNEL + kx) * KERNEL + ky];
-    }
-
-    /** {@code Mth.fastInvSqrt}: only nearly 1 / sqrt(x). */
-    private static double inverseRoot(double x) {
-        double half = 0.5D * x;
-        double r = Double.longBitsToDouble(6910469410427058090L - (Double.doubleToRawLongBits(x) >> 1));
-        return r * (1.5D - half * r * r);
     }
 }

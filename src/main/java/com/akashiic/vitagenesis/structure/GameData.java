@@ -44,9 +44,9 @@ final class GameData implements Closeable {
     /** What is kept of the file of the game. */
     private static final String[] KEPT = { "structure/", "worldgen/template_pool/", "worldgen/processor_list/",
         "worldgen/structure/", "worldgen/structure_set/", "loot_table/", "trial_spawner/", "tags/block/", "tags/item/",
-        "tags/enchantment/" };
-    /** Entry of the kept file that says it is complete. */
-    private static final String COMPLETE = "vitagenesis-" + VERSION;
+        "tags/enchantment/", "tags/worldgen/biome/" };
+    /** Entry of the kept file that says it is complete. Its number goes up when more is kept. */
+    private static final String COMPLETE = "vitagenesis-" + VERSION + "-2";
 
     private final ZipFile zip;
     private final Map<String, Template> templates = new HashMap<>();
@@ -66,7 +66,7 @@ final class GameData implements Closeable {
     static GameData open(File folder, boolean download) throws IOException {
         File kept = new File(folder, "minecraft-" + VERSION + ".zip");
         if (kept.isFile() && !complete(kept)) {
-            VitaGenesis.LOG.warn("{} is damaged, making it again", kept);
+            VitaGenesis.LOG.warn("{} is not complete, making it again", kept);
             Files.delete(kept.toPath());
         }
         if (!kept.isFile()) {

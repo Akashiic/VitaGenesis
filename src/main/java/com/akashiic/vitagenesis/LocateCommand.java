@@ -44,6 +44,7 @@ public final class LocateCommand extends CommandBase {
     private static String[] names() {
         List<String> names = new ArrayList<>();
         for (StructureKind kind : StructureKind.values()) names.add(kind.id);
+        names.addAll(Structures.oldIds());
         return names.toArray(new String[0]);
     }
 
@@ -58,6 +59,7 @@ public final class LocateCommand extends CommandBase {
         StructureKind kind = null;
         if (args.length == 2 && args[0].equals("locate"))
             for (StructureKind k : StructureKind.values()) if (k.id.equals(args[1])) kind = k;
+        if (kind == null && args.length == 2 && args[0].equals("locate") && this.locateOld(sender, args[1])) return;
         if (kind == null) throw new WrongUsageException(this.getCommandUsage(sender));
         this.locate(sender, kind);
     }
@@ -73,7 +75,21 @@ public final class LocateCommand extends CommandBase {
         for (StructureKind kind : StructureKind.values()) if (kind.id.equals(id) && Structures.enabled(kind)) {
             event.setCanceled(true);
             this.locate(event.sender, kind);
+            return;
         }
+        if (this.locateOld(event.sender, id)) event.setCanceled(true);
+    }
+
+    /** @return whether it is a structure of 1.7.10 in a world where VitaGenesis decides about their places */
+    private boolean locateOld(ICommandSender sender, String id) {
+        World world = sender.getEntityWorld();
+        if (!Structures.oldIds()
+            .contains(id) || !Structures.hasNewPlaces(world)) return false;
+        answer(
+            sender,
+            id,
+            Structures.locateOld(world, id, sender.getPlayerCoordinates().posX, sender.getPlayerCoordinates().posZ));
+        return true;
     }
 
     private void locate(ICommandSender sender, StructureKind kind) {
@@ -85,9 +101,12 @@ public final class LocateCommand extends CommandBase {
             sender.getPlayerCoordinates().posX,
             sender.getPlayerCoordinates().posZ,
             CELLS);
+        answer(sender, kind.id, at);
+    }
+
+    private static void answer(ICommandSender sender, String id, int[] at) {
         sender.addChatMessage(
             new ChatComponentText(
-                at == null ? "No " + kind.id + " found in this dimension"
-                    : kind.id + ": " + at[0] + " " + at[1] + " " + at[2]));
+                at == null ? "No " + id + " found in this dimension" : id + ": " + at[0] + " " + at[1] + " " + at[2]));
     }
 }

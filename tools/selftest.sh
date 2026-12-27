@@ -8,6 +8,7 @@
 #   5. nether:    in another new world, chunks of the Nether of 26.4; nether-reload reads them back (Et Futurum Chrono only);
 #                 nether-structures: its fortress, bastion, portal and fossil, in one more new world
 #   6. overworld:  in another new world, the surface of 26.4; overworld-reload reads it back;
+#                 overworld-structures looks at all structures on it in one more new world, twice for reading them back;
 #                 overworld-old-ores: the same surface with the ores of 1.7.10;
 #                 overworld-old makes chunks of 1.7.10 in one more world and overworld-blend new ones around them
 # Usage: tools/selftest.sh [floor, default -64] [extra gradle args]
@@ -58,6 +59,9 @@ phase nether-structures "$@"
 rm -rf "$RUN/world"
 phase overworld "$@"
 phase overworld-reload "$@"
+rm -rf "$RUN/world"
+phase overworld-structures "$@"
+phase overworld-structures "$@"
 rm -rf "$RUN/world"
 phase overworld-old-ores "$@"
 rm -rf "$RUN/world"

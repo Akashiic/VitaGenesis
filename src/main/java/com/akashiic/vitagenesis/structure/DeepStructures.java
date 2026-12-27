@@ -7,18 +7,20 @@ import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.world.World;
+import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.google.gson.JsonObject;
 
 /**
  * Ancient cities and trial chambers in the deep layer of one world. A function of the seed, the biomes and the
- * settings:
- * every chunk finds the structures around it again, so nothing is saved and the order of the chunks does not matter.
- * Main thread only.
+ * settings: every chunk finds the structures around it again, so nothing is saved and the order of the chunks does not
+ * matter.
+ * Where the ground is that of 26.4 they are too, up to above 0, except next to older chunks. Main thread only.
  */
 public final class DeepStructures {
 
@@ -30,6 +32,7 @@ public final class DeepStructures {
     private static final int CHAMBERS_MAX_Y = -30;
     private static final int CHAMBERS_PADDING = 10;
     private static final int CACHE = 256;
+    private static final StructureKind[] KINDS = { StructureKind.ANCIENT_CITY, StructureKind.TRIAL_CHAMBERS };
 
     private final World world;
     private final long seed;
@@ -37,6 +40,8 @@ public final class DeepStructures {
     private final CaveFeatures features;
     private final GameData data;
     private final BlockWriter writer;
+    /** Null while the ground of the world is not that of 26.4. */
+    private GroundStructures onGround;
     private final Map<Long, Start> starts = new LinkedHashMap<Long, Start>(CACHE, 0.75F, true) {
 
         @Override
@@ -70,9 +75,66 @@ public final class DeepStructures {
     private Start start(StructureKind kind, int chunkX, int chunkZ, int ceiling) {
         long key = (chunkX & 0xFFFFFFFL) << 32 | (chunkZ & 0xFFFFFFFL) << 4 | kind.ordinal();
         if (this.starts.containsKey(key)) return this.starts.get(key);
-        Start start = this.plan(kind, chunkX, chunkZ, ceiling);
+        GroundStructures ground = this.onGround();
+        Start start = ground == null ? this.plan(kind, chunkX, chunkZ, ceiling)
+            : this.planOnGround(ground, kind, chunkX, chunkZ, ceiling);
         this.starts.put(key, start);
         return start;
+    }
+
+    private GroundStructures onGround() {
+        if (this.onGround == null) {
+            OverworldGround ground = OverworldGeneration.ground(this.world);
+            if (ground != null) this.onGround = new GroundStructures(this.seed, this.data, ground);
+        }
+        return this.onGround;
+    }
+
+    /** Next to old chunks the structure that is or will be below them, and else the one of 26.4. */
+    private Start planOnGround(GroundStructures ground, StructureKind kind, int chunkX, int chunkZ, int ceiling) {
+        List<? extends Piece> pieces = ground.plan(kind, chunkX, chunkZ);
+        Start start = pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
+        if (!near(ground.ground, chunkX, chunkZ)) return start;
+        Start old = this.plan(kind, chunkX, chunkZ, ceiling);
+        return touches(ground.ground, start) || touches(ground.ground, old) ? old : start;
+    }
+
+    private static boolean near(OverworldGround ground, int chunkX, int chunkZ) {
+        for (int x = chunkX - StructureKind.REACH; x <= chunkX + StructureKind.REACH; x++)
+            for (int z = chunkZ - StructureKind.REACH; z <= chunkZ + StructureKind.REACH; z++)
+                if (ground.isOld(x, z)) return true;
+        return false;
+    }
+
+    private static boolean touches(OverworldGround ground, Start start) {
+        if (start == null) return false;
+        Box box = start.box.grown(GroundBeard.REACH);
+        for (int x = box.minX >> 4; x <= box.maxX >> 4; x++)
+            for (int z = box.minZ >> 4; z <= box.maxZ >> 4; z++) if (ground.isOld(x, z)) return true;
+        return false;
+    }
+
+    /** Adds what the structures around a chunk do to the ground of 26.4. */
+    void shape(GroundBeard beard, int chunkX, int chunkZ, int ceiling) {
+        for (StructureKind kind : KINDS) for (Start start : this.near(kind, chunkX, chunkZ, GroundBeard.REACH, ceiling))
+            beard.add(start, GroundStructures.adaptation(kind));
+    }
+
+    /** Writes what is above 0 into a chunk with the ground of 26.4 that was made just now. */
+    void placeAbove(Chunk chunk, int ceiling) {
+        GroundStructures ground = this.onGround();
+        if (ground == null || ground.ground.isOld(chunk.xPosition, chunk.zPosition)) return;
+        ChunkLevel level = null;
+        for (StructureKind kind : KINDS)
+            for (Start start : this.near(kind, chunk.xPosition, chunk.zPosition, 0, ceiling)) {
+                if (start.box.maxY < 0) continue;
+                if (level == null) level = new ChunkLevel(this.writer, this.world, chunk);
+                start.place(
+                    level,
+                    level.area,
+                    StructureGrid.random(this.seed ^ start.chunkX, chunk.xPosition, chunk.zPosition));
+            }
+        if (level != null) level.finish();
     }
 
     private Start plan(StructureKind kind, int chunkX, int chunkZ, int ceiling) {
@@ -133,18 +195,20 @@ public final class DeepStructures {
         int cx = region.centerChunkX();
         int cz = region.centerChunkZ();
         RegionLevel level = null;
+        GroundStructures ground = this.onGround();
+        // the rest went into the chunk with its ground
+        int top = ground == null || ground.ground.isOld(cx, cz) ? ceiling : -1;
         for (Start s : this.near(kind, cx, cz, 0, ceiling)) {
-            if (level == null) level = new RegionLevel(this.writer, region, ceiling);
+            if (level == null) level = new RegionLevel(this.writer, region, top);
             s.place(level, level.area, random);
         }
     }
 
     /** The structure a position is in, or null. */
     StructureKind at(int x, int y, int z, int ceiling) {
-        for (StructureKind kind : new StructureKind[] { StructureKind.ANCIENT_CITY, StructureKind.TRIAL_CHAMBERS })
-            for (Start s : this.near(kind, x >> 4, z >> 4, 0, ceiling))
-                // a city keeps monsters out of its whole box, chambers only out of their rooms
-                if (kind == StructureKind.ANCIENT_CITY ? s.box.contains(x, y, z) : s.inside(x, y, z)) return kind;
+        for (StructureKind kind : KINDS) for (Start s : this.near(kind, x >> 4, z >> 4, 0, ceiling))
+            // a city keeps monsters out of its whole box, chambers only out of their rooms
+            if (kind == StructureKind.ANCIENT_CITY ? s.box.contains(x, y, z) : s.inside(x, y, z)) return kind;
         return null;
     }
 

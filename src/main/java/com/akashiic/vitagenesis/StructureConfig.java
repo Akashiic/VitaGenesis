@@ -1,11 +1,14 @@
 package com.akashiic.vitagenesis;
 
+import com.akashiic.vitagenesis.structure.StructureKind;
 import com.gtnewhorizon.gtnhlib.config.Config;
 
 @Config(modid = VitaGenesis.MODID, category = "structures")
 @Config.Comment({ "Structures of Minecraft 26.4, built from its own files with the blocks of Et Futurum Chrono.",
     "Those of the deep layer (Y < 0) come with it, also in explored worlds that get their deep layer now. Those",
     "above only go where no chunk was generated before: a chunk that existed never changes.",
+    "On the ground of 26.4 (overworld.enabled) all are at the places of 26.4 for the same seed, by its biomes; the",
+    "lists of biomes below then only count for the biomes of other mods.",
     "A structure whose blocks are missing is skipped (see the log at startup)." })
 public class StructureConfig {
 
@@ -54,7 +57,15 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean bastions;
 
-    @Config.Comment({ "Villages of 26.4 in new terrain, at the places of the villages of 1.7.10.",
+    @Config.Comment({
+        "Strongholds, mineshafts, desert pyramids, jungle temples and swamp huts at the places and heights of 26.4,",
+        "where the ground is that of 26.4 (overworld.enabled): 128 strongholds, and mineshafts below 0.",
+        "false: at those of 1.7.10. Without effect on a kind that another mod generates." })
+    @Config.DefaultBoolean(true)
+    public static boolean newPlaces;
+
+    @Config.Comment({ "Villages of 26.4 in new terrain, at the places of the villages of 1.7.10,",
+        "or at those of 26.4 on the ground of 26.4.",
         "Without effect where another mod makes the villages of the terrain." })
     @Config.DefaultBoolean(true)
     public static boolean villages;
@@ -152,6 +163,26 @@ public class StructureConfig {
     @Config.Comment("Names of the biomes with Nether fossils.")
     @Config.DefaultStringList({ "Soul Sand Valley" })
     public static String[] netherFossilBiomes;
+
+    /** The names of the biomes with a kind of structure, or null if there is no such list. */
+    public static String[] biomes(StructureKind kind) {
+        switch (kind) {
+            case MANSION:
+                return mansionBiomes;
+            case PILLAGER_OUTPOST:
+                return outpostBiomes;
+            case TRAIL_RUINS:
+                return trailRuinBiomes;
+            case IGLOO:
+                return iglooBiomes;
+            case BURIED_TREASURE:
+                return buriedTreasureBiomes;
+            case NETHER_FOSSIL:
+                return netherFossilBiomes;
+            default:
+                return null;
+        }
+    }
 
     /** What a list of {@code <name of the biome>=<variant>} has for a biome, or null. */
     public static String variant(String[] list, String biome) {
