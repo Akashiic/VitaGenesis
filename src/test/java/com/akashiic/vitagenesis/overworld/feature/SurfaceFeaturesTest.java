@@ -97,7 +97,7 @@ class SurfaceFeaturesTest {
             for (int x = 1; x < CHUNKS - 1; x++) {
                 for (int z = 1; z < CHUNKS - 1; z++) {
                     area.reset(minChunkX + x, minChunkZ + z, this, new LegacyRandom(0L));
-                    SurfaceFeatures.place(area, seed, minChunkX + x, minChunkZ + z, -1L);
+                    SurfaceFeatures.place(area, seed, minChunkX + x, minChunkZ + z, -1L, 0);
                     area.changes((blockX, y, blockZ, state) -> this.states[this.index(blockX, y, blockZ)] = state);
                 }
             }

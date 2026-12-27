@@ -56,6 +56,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code nether} and {@code nether-reload}: {@link NetherTest}, in a world of its own.</li>
  * <li>{@code nether-structures}: the structures of the Nether in its new terrain, in another new world.</li>
  * <li>{@code overworld} and {@code overworld-reload}: {@link OverworldTest}, in a world of its own.</li>
+ * <li>{@code overworld-plants}: {@link PlantsTest}, in one more.</li>
  * <li>{@code overworld-old} and {@code overworld-blend}: chunks of 1.7.10, and then the new surface around them.</li>
  * </ul>
  * The report is {@code vitagenesis-selftest-<phase>.txt} in the server directory.
@@ -162,6 +163,9 @@ public final class SelfTest {
             case "overworld":
             case "overworld-reload":
                 new OverworldTest(this.report(), world).run(phase.equals("overworld-reload"));
+                return;
+            case "overworld-plants":
+                new PlantsTest(this.report(), world).run();
                 return;
             case "overworld-old":
                 new OverworldTest(this.report(), world).old();

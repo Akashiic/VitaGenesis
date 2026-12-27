@@ -8,13 +8,13 @@ import java.util.function.Predicate;
  * The blocks of 1.7.10 and Et Futurum for the block states of the current version of the game. Names and metadata only,
  * so that it can be checked without the game.
  */
-final class LegacyBlocks {
+public final class LegacyBlocks {
 
     /** A block by its registry name, and its metadata. */
-    static final class Legacy {
+    public static final class Legacy {
 
-        final String name;
-        final int meta;
+        public final String name;
+        public final int meta;
 
         Legacy(String name, int meta) {
             this.name = name;
@@ -29,6 +29,7 @@ final class LegacyBlocks {
 
     static final String[] COLORS = { "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
         "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black" };
+    private static final String[] CORALS = { "tube", "brain", "bubble", "fire", "horn" };
     private static final String[] OXIDATION = { "", "exposed_", "weathered_", "oxidized_" };
     private static final String MC = "minecraft:";
     private static final String EF = "etfuturum:";
@@ -294,7 +295,25 @@ final class LegacyBlocks {
             "firefly_bush", "fletching_table", "grindstone", "leaf_litter", "lily_of_the_valley", "loom",
             "pale_hanging_moss", "pale_moss_carpet", "pink_petals", "resin_block", "sea_pickle", "seagrass",
             "short_dry_grass", "smithing_table", "stonecutter", "straw_bed", "sweet_berry_bush", "tall_dry_grass",
-            "wildflowers" }) add(own, EF + own);
+            "wildflowers", "bamboo", "bee_nest", "kelp", "red_shrub", "shelf_mushroom", "tall_seagrass" })
+            add(own, EF + own);
+        add("kelp_plant", EF + "kelp");
+        add("azalea", EF + "azalea");
+        add("flowering_azalea", EF + "azalea@1");
+        add("mangrove_propagule", EF + "sapling");
+        for (int i = 0; i < CORALS.length; i++) {
+            add(CORALS[i] + "_coral", EF + "coral@" + i);
+            add(CORALS[i] + "_coral_block", EF + "coral_block@" + i);
+            add(CORALS[i] + "_coral_fan", EF + CORALS[i] + "_coral_fan");
+            add(CORALS[i] + "_coral_wall_fan", EF + CORALS[i] + "_coral_fan");
+        }
+        add("mycelium", MC + "mycelium");
+        add("rooted_dirt", EF + "rooted_dirt", MC + "dirt");
+        for (String stone : new String[] { "calcite", "cinnabar", "sulfur" }) add(stone, EF + stone, MC + "stone");
+        add("copper_ore", EF + "copper_ore", MC + "stone");
+        add("deepslate_iron_ore", EF + "deepslate_iron_ore", MC + "iron_ore");
+        add("raw_copper_block", EF + "raw_ore_block", MC + "stone");
+        add("raw_iron_block", EF + "raw_ore_block@1", MC + "iron_ore");
     }
 
     private static void deepslate(String name, String full, String slab, String wall) {
@@ -311,8 +330,16 @@ final class LegacyBlocks {
     private final Predicate<String> registered;
 
     /** @param registered tells whether a block of that registry name exists */
-    LegacyBlocks(Predicate<String> registered) {
+    public LegacyBlocks(Predicate<String> registered) {
         this.registered = registered;
+    }
+
+    /**
+     * @param state such as {@code oak_log[axis=x]}
+     * @return null if there is nothing like that block
+     */
+    public Legacy get(String state) {
+        return this.get(ModernState.parse(state));
     }
 
     /** @return null if there is nothing like that block, or if it is a part of the structure file only */
@@ -323,6 +350,10 @@ final class LegacyBlocks {
         if (redstone != null) return redstone;
         // only walls have buttons in 1.7.10
         if (state.id.endsWith("_button") && !"wall".equals(state.get("face", "wall"))) return new Legacy(MC + "air", 0);
+        if (state.is("mangrove_propagule") && state.on("hanging")) {
+            String hanging = EF + "hanging_propagule";
+            return this.registered.test(hanging) ? new Legacy(hanging, state.integer("age", 0)) : null;
+        }
         String[] blocks = BLOCKS.get(state.id);
         if (blocks == null) return null;
         for (String block : blocks) {
@@ -384,6 +415,7 @@ final class LegacyBlocks {
         if (id.endsWith("_leaves")) return meta + (s.on("persistent") ? 4 : 0);
         if (id.endsWith("_button")) return torch(s.facing());
         if (id.endsWith("_wall_banner")) return side(s.facing());
+        if (id.endsWith("_coral_wall_fan")) return north(s.facing()) + 1;
         if (id.endsWith("_glazed_terracotta")) return name.startsWith(MC) ? meta : horizontal(s.facing());
         if (id.endsWith("_copper_bulb") || id.equals("copper_bulb")) return meta + (s.on("lit") ? 4 : 0);
         if (id.endsWith("chain")) return chain(s, name);
@@ -447,6 +479,24 @@ final class LegacyBlocks {
                 return s.on("tip") ? 0 : 1;
             case "creaking_heart":
                 return creakingHeart(s.get("creaking_heart_state", "uprooted")) + axis(s, name);
+            case "bamboo":
+                return s.integer("age", 0) + 2 * bambooLeaves(s.get("leaves", "none")) + 8 * s.integer("stage", 0);
+            case "bee_nest":
+                return side(s.facing()) + (s.integer("honey_level", 0) == 5 ? 6 : 0);
+            case "kelp":
+                // the end of generated kelp has almost stopped growing
+                return 8;
+            case "pale_moss_carpet":
+                return (s.get("north", "none")
+                    .equals("none") ? 0 : 1)
+                    + (s.get("east", "none")
+                        .equals("none") ? 0 : 2)
+                    + (s.get("south", "none")
+                        .equals("none") ? 0 : 4)
+                    + (s.get("west", "none")
+                        .equals("none") ? 0 : 8);
+            case "shelf_mushroom":
+                return north(s.facing()) + 4 * s.integer("age", 0);
             case "composter":
                 return s.integer("level", 0);
             case "cocoa":
@@ -558,6 +608,10 @@ final class LegacyBlocks {
 
     private static int pose(String name) {
         return name.equals("sitting") ? 1 : name.equals("running") ? 2 : name.equals("star") ? 3 : 0;
+    }
+
+    private static int bambooLeaves(String size) {
+        return size.equals("large") ? 2 : size.equals("small") ? 1 : 0;
     }
 
     private static int creakingHeart(String state) {

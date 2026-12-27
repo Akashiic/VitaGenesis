@@ -11,16 +11,20 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.ChunkProviderGenerate;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
 import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
+import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
+import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+import cpw.mods.fml.common.gameevent.TickEvent;
 
 /** Gives the overworld the generator of 26.4 if {@link OverworldConfig} says so. */
 public final class OverworldGeneration {
@@ -46,7 +50,28 @@ public final class OverworldGeneration {
         OldTerrain.register();
         if (!OverworldConfig.enabled) return;
         OverworldBlocks.resolve();
-        MinecraftForge.EVENT_BUS.register(new OverworldGeneration(shapers));
+        SurfaceBlocks.resolve();
+        OverworldGeneration generation = new OverworldGeneration(shapers);
+        MinecraftForge.EVENT_BUS.register(generation);
+        FMLCommonHandler.instance()
+            .bus()
+            .register(generation);
+    }
+
+    /** After the mods and structures that build into the chunk on this event. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onChunkLoad(ChunkEvent.Load event) {
+        OverworldGenerator generator = generator(event.world);
+        if (generator != null) generator.decoration()
+            .loaded(event.getChunk());
+    }
+
+    @SubscribeEvent
+    public void onTick(TickEvent.WorldTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        OverworldGenerator generator = generator(event.world);
+        if (generator != null) generator.decoration()
+            .tick();
     }
 
     /** A new world looks for its spawn before it is loaded, and generates chunks for it. */
@@ -108,10 +133,22 @@ public final class OverworldGeneration {
      */
     public static boolean fillDeep(Chunk chunk, NBTTagCompound data) {
         OverworldGenerator generator = generator(chunk.worldObj);
-        int[] flowing = generator == null ? null : generator.fillDeep(chunk);
+        int[] flowing = generator == null ? null : generator.fillDeep(chunk, data);
         if (flowing == null) return false;
         if (flowing.length > 0) data.setIntArray(FLOWING, flowing);
         return true;
+    }
+
+    /** After everything below the surface of a chunk is placed: its trees and plants may come. */
+    public static void undergroundDone(Chunk chunk) {
+        OverworldGenerator generator = generator(chunk.worldObj);
+        if (generator != null) generator.decoration()
+            .undergroundDone(chunk);
+    }
+
+    /** Whether the plants of a column come from {@link OverworldGenerator}: it is active, in a biome of 26.4. */
+    public static boolean hasPlants(World world, int x, int z) {
+        return isActive(world) && WorldBiomes.official(world.getBiomeGenForCoords(x, z).biomeID) != null;
     }
 
     /** Lets the fluids of a new chunk go, once the chunks around it are there. */

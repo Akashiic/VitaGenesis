@@ -1,12 +1,11 @@
 package com.akashiic.vitagenesis.nether.decor;
 
-import java.util.Arrays;
-
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
+import com.akashiic.vitagenesis.LightQueue;
 import com.akashiic.vitagenesis.nether.feature.FeatureArea;
 import com.akashiic.vitagenesis.nether.feature.FeatureBlocks;
 import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
@@ -27,8 +26,8 @@ final class BlockLight {
 
     private final World world;
     private final LoadedChunks chunks;
-    private final Queue darker = new Queue();
-    private final Queue brighter = new Queue();
+    private final LightQueue darker = new LightQueue();
+    private final LightQueue brighter = new LightQueue();
     private int minX;
     private int minZ;
 
@@ -153,30 +152,5 @@ final class BlockLight {
 
     private int z(int at) {
         return this.minZ + (at >> 8 & 0xFFFF) % WIDTH;
-    }
-
-    /** First in, first out: each block gets its light from the nearest source at once. */
-    private static final class Queue {
-
-        private int[] values = new int[1 << 14];
-        private int head;
-        private int tail;
-
-        void clear() {
-            this.head = this.tail = 0;
-        }
-
-        boolean isEmpty() {
-            return this.head == this.tail;
-        }
-
-        void add(int value) {
-            if (this.tail == this.values.length) this.values = Arrays.copyOf(this.values, this.tail * 2);
-            this.values[this.tail++] = value;
-        }
-
-        int next() {
-            return this.values[this.head++];
-        }
     }
 }

@@ -11,6 +11,40 @@ import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
  */
 public final class SurfaceFeatures {
 
+    /** What other mods know the features as, from the events of the population of 1.7.10. */
+    public enum Group {
+
+        TREES("trees_", "birch_tall", "bamboo", "dark_forest_vegetation", "pale_garden_vegetation"),
+        HUGE_MUSHROOMS("mushroom_island_vegetation"),
+        MUSHROOMS("brown_mushroom_", "red_mushroom_"),
+        FLOWERS("flower_", "forest_flowers", "wildflowers_", "pale_garden_flowers", "patch_sunflower"),
+        GRASS("patch_grass_", "patch_tall_grass", "patch_large_fern", "patch_bush", "patch_dry_grass_",
+            "patch_leaf_litter", "patch_red_shrub", "patch_firefly_bush_", "patch_berry_"),
+        DEAD_BUSHES("patch_dead_bush"),
+        LILY_PADS("patch_waterlily"),
+        SUGAR_CANE("patch_sugar_cane"),
+        PUMPKINS("patch_pumpkin", "patch_melon"),
+        CACTI("patch_cactus_"),
+        SAND("disk_sand"),
+        CLAY("disk_clay"),
+        GRAVEL("disk_gravel"),
+        SNOW_AND_ICE("freeze_top_layer"),
+        /** 1.7.10 has nothing like it. */
+        OTHER("");
+
+        private final String[] names;
+
+        /** @param names what the names of the features start with */
+        Group(String... names) {
+            this.names = names;
+        }
+
+        static Group of(String feature) {
+            for (Group group : values()) for (String name : group.names) if (feature.startsWith(name)) return group;
+            throw new IllegalArgumentException(feature);
+        }
+    }
+
     /** In the order in which the game places them. */
     private static final List<Entry> ALL = new ArrayList<>();
 
@@ -20,13 +54,14 @@ public final class SurfaceFeatures {
      * Places all of them in the middle chunk of {@code area}.
      *
      * @param biomes the ordinals of the biomes in the area, one bit each: the features of others are not even tried
+     * @param denied the ordinals of each {@link Group} to leave out, one bit each
      */
-    public static void place(SurfaceArea area, long seed, int chunkX, int chunkZ, long biomes) {
+    public static void place(SurfaceArea area, long seed, int chunkX, int chunkZ, long biomes, int denied) {
         FeatureRandom random = new FeatureRandom();
         long decoration = random.setDecorationSeed(seed, chunkX << 4, chunkZ << 4);
         Pos origin = new Pos(chunkX << 4, area.minY, chunkZ << 4);
         for (Entry entry : ALL) {
-            if ((entry.biomes & biomes) == 0L) continue;
+            if ((entry.biomes & biomes) == 0L || (denied >> entry.group.ordinal() & 1) != 0) continue;
             random.setFeatureSeed(decoration, entry.index, entry.step);
             entry.feature.place(area, random, origin, entry.biomes);
         }
@@ -47,6 +82,7 @@ public final class SurfaceFeatures {
         final int index;
         final String name;
         final long biomes;
+        final Group group;
         private final Placed feature;
 
         private Entry(int step, int index, String name, long biomes, Placed feature) {
@@ -54,6 +90,7 @@ public final class SurfaceFeatures {
             this.index = index;
             this.name = name;
             this.biomes = biomes;
+            this.group = Group.of(name);
             this.feature = feature;
         }
     }

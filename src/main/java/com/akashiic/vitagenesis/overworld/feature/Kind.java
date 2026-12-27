@@ -14,7 +14,9 @@ public final class Kind {
     /** The names of the properties, sorted. */
     final String[] properties;
     private final Map<List<String>, State> states = new ConcurrentHashMap<>();
-    private final State defaultState;
+    private final String[] defaults;
+    /** Made at its first use: {@link State} needs the table of the kinds. */
+    private State defaultState;
 
     Kind(String name, String properties, BlockRule rule, long traits) {
         this.name = name;
@@ -22,18 +24,18 @@ public final class Kind {
         this.traits = traits;
         String[] pairs = properties.isEmpty() ? new String[0] : properties.split(",");
         this.properties = new String[pairs.length];
-        String[] values = new String[pairs.length];
+        this.defaults = new String[pairs.length];
         for (int i = 0; i < pairs.length; i++) {
             int at = pairs[i].indexOf('=');
             this.properties[i] = pairs[i].substring(0, at);
-            values[i] = pairs[i].substring(at + 1)
+            this.defaults[i] = pairs[i].substring(at + 1)
                 .intern();
         }
-        this.defaultState = this.state(values);
     }
 
     public State state() {
-        return this.defaultState;
+        State state = this.defaultState;
+        return state == null ? this.defaultState = this.state(this.defaults) : state;
     }
 
     State state(String[] values) {

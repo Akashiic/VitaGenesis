@@ -148,6 +148,15 @@ final class VitaGenerator implements IDeepGenerator {
 
     @Override
     public void decorate(IDeepRegion region) {
+        try {
+            this.decorateLayer(region);
+        } finally {
+            OverworldGeneration
+                .undergroundDone(region.chunkAt(region.centerChunkX() << 4, region.centerChunkZ() << 4));
+        }
+    }
+
+    private void decorateLayer(IDeepRegion region) {
         long t = System.nanoTime();
         if (!CaveConfig.enabled) {
             this.features.computeIfAbsent(region.seed(), CaveFeatures::new)

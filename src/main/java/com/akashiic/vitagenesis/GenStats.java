@@ -4,7 +4,7 @@ package com.akashiic.vitagenesis;
 public final class GenStats {
 
     public static final String[] STAGES = { "terrain", "decoration", "fluids", "oceans", "nether terrain",
-        "nether decoration", "overworld terrain" };
+        "nether decoration", "overworld terrain", "overworld decoration" };
 
     public static final int TERRAIN = 0;
     public static final int DECORATION = 1;
@@ -16,6 +16,8 @@ public final class GenStats {
     public static final int NETHER_DECORATION = 5;
     /** From the floor to the sky. */
     public static final int OVERWORLD = 6;
+    /** Trees and plants, with their light. */
+    public static final int OVERWORLD_DECORATION = 7;
 
     /** Buckets per doubling of the time: a percentile is at most 1/8 above the real one. */
     private static final int STEPS = 8;

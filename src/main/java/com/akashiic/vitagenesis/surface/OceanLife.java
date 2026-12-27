@@ -121,6 +121,17 @@ public final class OceanLife implements IWorldGenerator {
         }
     }
 
+    /** Puts water into a block that is not water itself, where a mod allows that. */
+    public static void fillWater(World world, int x, int y, int z) {
+        if (fillWater == null) return;
+        try {
+            fillWater.invokeExact(world, x, y, z);
+        } catch (Throwable t) {
+            fillWater = null;
+            VitaGenesis.LOG.error("Et Futurum could not fill a block with water; not tried again", t);
+        }
+    }
+
     /** The blocks of the oceans that the installed Et Futurum has. */
     public static List<Block> blocks() {
         return blocks;
@@ -244,13 +255,7 @@ public final class OceanLife implements IWorldGenerator {
 
         /** Sets a block that is not water itself, and fills it with water where a mod allows that. */
         private void setInWater(int x, int y, int z, Block block, int meta) {
-            if (!this.set(x, y, z, block, meta) || fillWater == null) return;
-            try {
-                fillWater.invokeExact(this.world, x, y, z);
-            } catch (Throwable t) {
-                fillWater = null;
-                VitaGenesis.LOG.error("Et Futurum could not fill a block with water; not tried again", t);
-            }
+            if (this.set(x, y, z, block, meta)) fillWater(this.world, x, y, z);
         }
 
         // --------------------------------------------------------------------------------------------------- floor
