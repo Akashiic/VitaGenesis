@@ -29,8 +29,10 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 
 /**
- * The light of what was put into a new chunk, such as the end rods of a city or a gateway. Most of it was written to the
- * storage of the chunk while it was alone. The world lights a block only when all chunks at 17 blocks from it are loaded, so the chunk waits for the
+ * The light of what was put into a new chunk, such as the end rods of a city or a gateway. Most of it was written to
+ * the
+ * storage of the chunk while it was alone. The world lights a block only when all chunks at 17 blocks from it are
+ * loaded, so the chunk waits for the
  * 5 x 5 around it, also in its save, and for their features: what comes later could stand in the light.
  */
 public final class EndLight {

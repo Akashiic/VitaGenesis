@@ -14,7 +14,6 @@ import java.util.zip.CRC32;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.EnumCreatureType;
-import net.minecraft.init.Blocks;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.biome.BiomeGenBase;
@@ -32,7 +31,8 @@ import com.akashiic.vitagenesis.end.feature.EndArea;
 import com.akashiic.vitagenesis.end.terrain.EndTerrainGenerator;
 
 /**
- * The End in the game: its chunks have the blocks, features and biomes that the unit tests compare with 26.4.1; it loads
+ * The End in the game: its chunks have the blocks, features and biomes that the unit tests compare with 26.4.1; it
+ * loads
  * no chunk by accident, and a second server reads the same.
  */
 final class EndTerrainTest {
@@ -80,20 +80,22 @@ final class EndTerrainTest {
         EndDecorationTest features = new EndDecorationTest(this.report, world, reference);
         if (!this.reload) this.cascade(world);
         CRC32 sum = new CRC32();
-        int[] highlands = null;
+        int[][] centres = new int[EndBiomes.COUNT][];
+        double[] millis = new double[EndBiomes.COUNT];
+        // all first: mods put ores into the last chunks of one place once the next is there
         for (byte biome = 0; biome < EndBiomes.COUNT; biome++) {
-            int[] centre = biome == EndBiomes.THE_END ? new int[2] : find(reference.biomes(), biome);
+            centres[biome] = biome == EndBiomes.THE_END ? new int[2] : find(reference.biomes(), biome);
             long start = System.nanoTime();
-            SelfTest.load(world, centre, RADIUS);
-            double millis = (System.nanoTime() - start) / 1e6 / (SIZE * SIZE);
-            this.area(world, reference, features, centre, biome, millis, sum);
-            if (biome == EndBiomes.THE_END) features.mainIsland();
-            if (biome == EndBiomes.END_HIGHLANDS) {
-                features.plants(centre, RADIUS);
-                highlands = centre;
-            }
-            if (biome != EndBiomes.THE_END) this.asOthersSeeIt(world, shell, centre, biome);
+            SelfTest.load(world, centres[biome], RADIUS);
+            millis[biome] = (System.nanoTime() - start) / 1e6 / (SIZE * SIZE);
         }
+        for (byte biome = 0; biome < EndBiomes.COUNT; biome++) {
+            this.area(world, reference, features, centres[biome], biome, millis[biome], sum);
+            if (biome != EndBiomes.THE_END) this.asOthersSeeIt(world, shell, centres[biome], biome);
+        }
+        int[] highlands = centres[EndBiomes.END_HIGHLANDS];
+        features.mainIsland();
+        features.plants(highlands, RADIUS);
         this.manager(world, reference);
         features.platform();
         features.returnGateway();
@@ -125,7 +127,8 @@ final class EndTerrainTest {
     }
 
     /**
-     * A chunk of a biome that has the same one on all sides, which the narrow barrens never have. Each biome is searched
+     * A chunk of a biome that has the same one on all sides, which the narrow barrens never have. Each biome is
+     * searched
      * farther out, so that the areas have no chunks in common.
      */
     private static int[] find(EndBiomes biomes, byte biome) {

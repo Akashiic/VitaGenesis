@@ -64,7 +64,6 @@ class EndFeaturesParityTest {
 
     private EndGrid decorated(long seed, int minChunkX, int minChunkZ) {
         EndTerrainGenerator generator = this.generator(seed);
-        return new EndGrid(generator, minChunkX, minChunkZ, CHUNKS)
-            .decorate(new EndFeatures(seed, generator.biomes()));
+        return new EndGrid(generator, minChunkX, minChunkZ, CHUNKS).decorate(new EndFeatures(seed, generator.biomes()));
     }
 }

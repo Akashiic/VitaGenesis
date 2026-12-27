@@ -174,8 +174,7 @@ final class LoadedEnd implements EndArea {
      */
     private void addWaystone(int x, int z) {
         new WorldGenSpikes(Blocks.air).generate(this.world, this.world.rand, x, WORLD_HEIGHT, z);
-        AxisAlignedBB above = AxisAlignedBB
-            .getBoundingBox(x - 1, WORLD_HEIGHT, z - 1, x + 2, WORLD_HEIGHT + 64, z + 2);
+        AxisAlignedBB above = AxisAlignedBB.getBoundingBox(x - 1, WORLD_HEIGHT, z - 1, x + 2, WORLD_HEIGHT + 64, z + 2);
         for (Object crystal : this.world.getEntitiesWithinAABB(EntityEnderCrystal.class, above)) {
             ((EntityEnderCrystal) crystal).setDead();
         }

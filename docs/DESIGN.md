@@ -805,7 +805,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
 - estruturas do relevo novo: os mesmos lugares e peças, e o mesmo chão em volta (§8.10);
-- terreno e biomas do End: os mesmos blocos (§3.4);
+- terreno, biomas e decoração do End: os mesmos blocos (§3.4);
 - cidades do End: os mesmos lugares, peças, blocos e conteúdo (§8.12);
 - árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.11);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
@@ -838,8 +838,9 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
    nenhum chunk carregado sem pedido, nada mudado num chunk que já existia, as criaturas das fortalezas e, numa JVM
    nova, tudo igual, com o chunk que esperava por um vizinho ganhando as features.
 6. `end` e `end-reload` (com o Et Futurum Chrono e `endDimensionProvider`): liga `end.enabled`, gera em volta de cada um dos
-   cinco biomas e exige os blocos e biomas do §3.4, nenhum chunk carregado sem pedido, os mobs da ilha central nas externas e,
-   numa JVM nova, tudo igual. `end-structures` confere as cidades nesse terreno, com a luz das varas do End, e outra vez
+   cinco biomas e exige os blocos, features e biomas do §3.4, os pilares com seus cristais, um portal de volta com destino e
+   luz, nenhum chunk carregado sem pedido, um chunk antigo sem mudança, os mobs da ilha central nas externas e, numa JVM
+   nova, tudo igual, com as features dos chunks que esperavam no disco. Também cresce uma flor do coro até ela morrer. `end-structures` confere as cidades nesse terreno, com a luz das varas do End, e outra vez
    depois de reiniciar.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |

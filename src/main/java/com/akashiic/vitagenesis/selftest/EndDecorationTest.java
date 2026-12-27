@@ -116,7 +116,8 @@ final class EndDecorationTest {
             // other mods have some in their own buildings, far away
             if (Math.abs(entity.posX) > ISLAND || Math.abs(entity.posZ) > ISLAND) continue;
             boolean placed = Arrays.stream(PILLARS)
-                .anyMatch(p -> entity.posX == p[0] + 0.5D && entity.posZ == p[1] + 0.5D && Math.abs(entity.posY - p[3]) < 2);
+                .anyMatch(
+                    p -> entity.posX == p[0] + 0.5D && entity.posZ == p[1] + 0.5D && Math.abs(entity.posY - p[3]) < 2);
             if (placed) crystals++;
             else others.add((int) entity.posX + " " + (int) entity.posY + " " + (int) entity.posZ);
         }
@@ -214,8 +215,7 @@ final class EndDecorationTest {
         int count = 0;
         for (int x = centre[0] - radius; x <= centre[0] + radius; x++) {
             for (int z = centre[1] - radius; z <= centre[1] + radius; z++) {
-                List<?> ticks = this.world
-                    .getPendingBlockUpdates(this.world.getChunkFromChunkCoords(x, z), false);
+                List<?> ticks = this.world.getPendingBlockUpdates(this.world.getChunkFromChunkCoords(x, z), false);
                 if (ticks == null) continue;
                 for (Object tick : ticks) {
                     Block block = ((NextTickListEntry) tick).func_151351_a();
@@ -256,10 +256,8 @@ final class EndDecorationTest {
             for (int z = 0; z < 40; z++) {
                 long decoration = random.setDecorationSeed(this.world.getSeed(), x << 4, z << 4);
                 random.setFeatureSeed(decoration, 0, 4);
-                if (random.nextFloat() >= 1.0F / 700
-                    || this.reference.biomes()
-                        .ofChunk(x, z) != EndBiomes.END_HIGHLANDS)
-                    continue;
+                if (random.nextFloat() >= 1.0F / 700 || this.reference.biomes()
+                    .ofChunk(x, z) != EndBiomes.END_HIGHLANDS) continue;
                 EndGrid grid = this.expected(new int[] { x, z }, 2);
                 for (int i = 0; i < 256 * EndTerrainGenerator.HEIGHT; i++) {
                     int blockX = x << 4 | i & 15;
