@@ -93,7 +93,7 @@ public final class Reference {
     private final Path values;
     private int written;
 
-    private Reference(Path values) {
+    Reference(Path values) {
         this.values = values;
     }
 
@@ -101,29 +101,37 @@ public final class Reference {
         SharedConstants.tryDetectVersion();
         PrintStream out = System.out;
         Bootstrap.bootStrap();
-        // caves do not open the blocks of a tag (the bedrock), and tags are data that only a world loads
-        try (MultiPackResourceManager data = new MultiPackResourceManager(
-            PackType.SERVER_DATA,
-            List.of(ServerPacksSource.createVanillaPackSource().fullResources()))) {
-            TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
-                .forEach(Registry.PendingTags::apply);
-        }
+        loadTags();
         Reference reference = new Reference(args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null);
         HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
         for (long seed : SEEDS) {
             reference.run(registries, seed);
             new OverworldReference(reference, registries, seed).run(CORNERS);
         }
-        Path dir = Files.createDirectories(Path.of(args[0]));
-        for (Map.Entry<String, List<String>> file : reference.files.entrySet()) {
+        reference.write(Path.of(args[0]));
+        out.println(reference.written + " cases");
+        System.exit(0);
+    }
+
+    /** Caves do not open the blocks of a tag (the bedrock), and tags are data that only a world loads. */
+    static void loadTags() {
+        try (MultiPackResourceManager data = new MultiPackResourceManager(
+            PackType.SERVER_DATA,
+            List.of(ServerPacksSource.createVanillaPackSource().fullResources()))) {
+            TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+                .forEach(Registry.PendingTags::apply);
+        }
+    }
+
+    void write(Path directory) throws IOException {
+        Path dir = Files.createDirectories(directory);
+        for (Map.Entry<String, List<String>> file : this.files.entrySet()) {
             List<String> lines = new ArrayList<>();
             lines.add("# Minecraft 26.4.1, written by tools/parity/parity.sh. Do not edit.");
             lines.add("# kind seed minX minY minZ sizeX sizeY sizeZ stepX stepY stepZ hash");
             lines.addAll(file.getValue());
             Files.write(dir.resolve(file.getKey()), lines);
         }
-        out.println(reference.written + " cases");
-        System.exit(0);
     }
 
     private void run(HolderLookup.Provider registries, long seed) throws IOException {

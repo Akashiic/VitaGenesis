@@ -44,15 +44,15 @@ final class OverworldReference {
     private static final int TERRAIN_CHUNKS = 24;
 
     /** The constants of {@code OverworldBiome}. */
-    private static final List<String> BIOMES = List.of("mushroom_fields", "deep_frozen_ocean", "deep_cold_ocean", "deep_ocean", "deep_lukewarm_ocean", "frozen_ocean", "cold_ocean", "ocean", "lukewarm_ocean", "warm_ocean", "stony_shore", "beach", "snowy_beach", "river", "frozen_river", "swamp", "mangrove_swamp", "plains", "sunflower_plains", "snowy_plains", "ice_spikes", "desert", "forest", "flower_forest", "birch_forest", "old_growth_birch_forest", "dark_forest", "pale_garden", "dappled_forest", "taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga", "savanna", "savanna_plateau", "windswept_savanna", "jungle", "sparse_jungle", "bamboo_jungle", "badlands", "eroded_badlands", "wooded_badlands", "meadow", "cherry_grove", "grove", "snowy_slopes", "frozen_peaks", "jagged_peaks", "stony_peaks", "windswept_hills", "windswept_gravelly_hills", "windswept_forest", "dripstone_caves", "lush_caves", "sulfur_caves", "ice_caves", "deep_dark");
+    static final List<String> BIOMES = List.of("mushroom_fields", "deep_frozen_ocean", "deep_cold_ocean", "deep_ocean", "deep_lukewarm_ocean", "frozen_ocean", "cold_ocean", "ocean", "lukewarm_ocean", "warm_ocean", "stony_shore", "beach", "snowy_beach", "river", "frozen_river", "swamp", "mangrove_swamp", "plains", "sunflower_plains", "snowy_plains", "ice_spikes", "desert", "forest", "flower_forest", "birch_forest", "old_growth_birch_forest", "dark_forest", "pale_garden", "dappled_forest", "taiga", "snowy_taiga", "old_growth_pine_taiga", "old_growth_spruce_taiga", "savanna", "savanna_plateau", "windswept_savanna", "jungle", "sparse_jungle", "bamboo_jungle", "badlands", "eroded_badlands", "wooded_badlands", "meadow", "cherry_grove", "grove", "snowy_slopes", "frozen_peaks", "jagged_peaks", "stony_peaks", "windswept_hills", "windswept_gravelly_hills", "windswept_forest", "dripstone_caves", "lush_caves", "sulfur_caves", "ice_caves", "deep_dark");
 
-    private static final int FIRST_CAVE = BIOMES.indexOf("dripstone_caves");
+    static final int FIRST_CAVE = BIOMES.indexOf("dripstone_caves");
 
-    private final Reference reference;
-    private final HolderLookup.Provider registries;
-    private final long seed;
+    final Reference reference;
+    final HolderLookup.Provider registries;
+    final long seed;
     private final NoiseGeneratorSettings settings;
-    private final RandomState state;
+    final RandomState state;
 
     OverworldReference(Reference reference, HolderLookup.Provider registries, long seed) {
         this.reference = reference;
@@ -142,7 +142,7 @@ final class OverworldReference {
      * The game keeps the biome it found last where two are equally near, so there the result depends on what was asked
      * before. Here it is the first of them in {@link #BIOMES}: the surface before the caves.
      */
-    private NoiseBiomeResolver biomes() {
+    NoiseBiomeResolver biomes() {
         MultiNoiseBiomeSource source = this.source();
         Climate.Sampler climate = this.state.createClimateSampler(SamplerContext.EMPTY_UNCACHED);
         return (x, y, z) -> {
@@ -162,13 +162,13 @@ final class OverworldReference {
         };
     }
 
-    private NoiseBasedChunkGenerator generator() {
+    NoiseBasedChunkGenerator generator() {
         return new NoiseBasedChunkGenerator(this.source(),
             this.registries.lookupOrThrow(Registries.NOISE_SETTINGS)
                 .getOrThrow(NoiseGeneratorSettings.OVERWORLD));
     }
 
-    private static int index(Holder<Biome> biome) {
+    static int index(Holder<Biome> biome) {
         int index = BIOMES.indexOf(
             biome.unwrapKey()
                 .orElseThrow()

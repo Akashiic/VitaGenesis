@@ -111,7 +111,7 @@ final class FeatureReference {
         WorldGenLevel level = (WorldGenLevel) Proxy.newProxyInstance(
             FeatureReference.class.getClassLoader(),
             new Class<?>[] { WorldGenLevel.class },
-            new LevelHandler(this.fakeLevel()));
+            new LevelHandler(fakeLevel(this.generator)));
         for (int x = 1; x < SIZE - 1; x++) {
             for (int z = 1; z < SIZE - 1; z++) {
                 this.generator.applyBiomeDecoration(level, this.chunks[x * SIZE + z], noStructures);
@@ -139,13 +139,13 @@ final class FeatureReference {
     }
 
     /** A predicate goes to the generator by the server level: one without its constructor is enough. */
-    private ServerLevel fakeLevel() {
+    static ServerLevel fakeLevel(ChunkGenerator generator) {
         try {
             java.lang.reflect.Field field = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
             field.setAccessible(true);
             sun.misc.Unsafe unsafe = (sun.misc.Unsafe) field.get(null);
             FakeSource source = (FakeSource) unsafe.allocateInstance(FakeSource.class);
-            source.theGenerator = this.generator;
+            source.theGenerator = generator;
             FakeLevel level = (FakeLevel) unsafe.allocateInstance(FakeLevel.class);
             level.source = source;
             return level;

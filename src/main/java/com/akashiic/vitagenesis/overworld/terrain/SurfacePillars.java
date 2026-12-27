@@ -87,7 +87,7 @@ final class SurfacePillars {
     }
 
     /** {@code TemperatureModifier.FROZEN}: where the temperature of a frozen ocean is 0.2 and not 0. */
-    private static boolean isLessCold(int x, int z) {
+    static boolean isLessCold(int x, int z) {
         float large = 0.0F;
         float amplitude = 0.14285715F;
         double frequency = 1.0D;
