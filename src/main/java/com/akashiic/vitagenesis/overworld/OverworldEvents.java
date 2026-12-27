@@ -1,0 +1,115 @@
+package com.akashiic.vitagenesis.overworld;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import net.minecraft.world.World;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.terraingen.DecorateBiomeEvent;
+import net.minecraftforge.event.terraingen.OreGenEvent;
+import net.minecraftforge.event.terraingen.PopulateChunkEvent;
+
+import com.akashiic.vitagenesis.CaveConfig;
+import com.akashiic.vitagenesis.FeatureConfig;
+import com.akashiic.vitagenesis.OverworldConfig;
+import com.akashiic.vitagenesis.VitaGenesis;
+
+import cpw.mods.fml.common.eventhandler.Event;
+import cpw.mods.fml.common.eventhandler.EventPriority;
+import cpw.mods.fml.common.eventhandler.SubscribeEvent;
+
+/**
+ * Keeps the lakes, the dungeons and the ores of 1.7.10 out of the ground of 26.4, which has its own. What another mod
+ * has turned down before stays away in its new form as well: that mod has its own ores or lakes, or wants none.
+ */
+public final class OverworldEvents {
+
+    private static final String LAKES = "LAVA";
+    private static final String DUNGEONS = "DUNGEON";
+    private static final String SPRINGS = "SPRINGS";
+
+    /** What other mods turned down. Asked for by every chunk, so it is known from the first one populated on. */
+    private static final Set<String> DENIED = new HashSet<>();
+
+    private OverworldEvents() {}
+
+    static void register() {
+        OverworldEvents events = new OverworldEvents();
+        MinecraftForge.TERRAIN_GEN_BUS.register(events);
+        MinecraftForge.ORE_GEN_BUS.register(events);
+    }
+
+    public static boolean mayHaveLavaLakes() {
+        return !DENIED.contains(LAKES);
+    }
+
+    public static boolean mayHaveMonsterRooms() {
+        return !DENIED.contains(DUNGEONS);
+    }
+
+    public static boolean mayHaveSprings() {
+        return !DENIED.contains(SPRINGS);
+    }
+
+    /** @param ore a name of {@link OreGenEvent.GenerateMinable.EventType}, or of an ore that 1.7.10 does not have */
+    public static boolean mayHave(String ore) {
+        return !DENIED.contains(ore);
+    }
+
+    private static void deny(Event event, String what) {
+        if (event.getResult() == Event.Result.DENY && DENIED.add(what)) {
+            VitaGenesis.LOG.info("Another mod turns down {}: the ground of 26.4 does without it too", what);
+        }
+        event.setResult(Event.Result.DENY);
+    }
+
+    private static boolean isNew(World world, int chunkX, int chunkZ) {
+        OverworldGenerator generator = OverworldGeneration.generator(world);
+        return generator != null && !generator.isOld(chunkX, chunkZ);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onPopulate(PopulateChunkEvent.Populate event) {
+        if (!CaveConfig.enabled || !isNew(event.world, event.chunkX, event.chunkZ)) return;
+        switch (event.type) {
+            case LAKE:
+                // there are none any more
+                event.setResult(Event.Result.DENY);
+                break;
+            case LAVA:
+                deny(event, LAKES);
+                break;
+            case DUNGEON:
+                if (FeatureConfig.monsterRooms) deny(event, DUNGEONS);
+                break;
+            default:
+        }
+    }
+
+    /** The springs, which 1.7.10 calls lakes here. This event has the position of a block. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onDecorate(DecorateBiomeEvent.Decorate event) {
+        if (event.type != DecorateBiomeEvent.Decorate.EventType.LAKE || !CaveConfig.enabled
+            || !FeatureConfig.springs
+            || !isNew(event.world, event.chunkX >> 4, event.chunkZ >> 4)) return;
+        deny(event, SPRINGS);
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onOre(OreGenEvent.GenerateMinable event) {
+        if (OverworldConfig.oldOres || !isNew(event.world, event.worldX >> 4, event.worldZ >> 4)) return;
+        switch (event.type) {
+            case COAL:
+            case DIAMOND:
+            case DIRT:
+            case GOLD:
+            case GRAVEL:
+            case IRON:
+            case LAPIS:
+            case REDSTONE:
+                deny(event, event.type.name());
+                break;
+            default:
+        }
+    }
+}

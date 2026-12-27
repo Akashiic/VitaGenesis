@@ -10,7 +10,7 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 
-import com.akashiic.vitagenesis.ChunkUpdates;
+import com.akashiic.vitagenesis.ChunkResend;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.nether.NetherGeneration;
 import com.akashiic.vitagenesis.nether.biome.NetherBiomes;
@@ -123,7 +123,7 @@ public final class NetherDecoration {
             this.area.changes(this.chunks::set);
             this.area.springs(this::flow);
             this.light.light(chunkX, chunkZ, this.area);
-            this.chunks.forEachChanged((changed, sections) -> ChunkUpdates.changed(this.world, changed, sections));
+            this.chunks.forEachChanged((changed, sections) -> ChunkResend.sections(this.world, changed, sections));
         } finally {
             this.chunks.release();
         }

@@ -17,9 +17,11 @@ final class UnderwaterMagma {
             .scan(x, y, z, 5, (a, b, c) -> lv.water(a, b, c), (a, b, c) -> !lv.water(a, b, c));
         if (col == null || !col.hasFloor()) return;
         int floor = col.floor;
-        for (int px = x - 1; px <= x + 1; px++) {
+        for (int i = -1; i <= 1; i++) {
             for (int py = floor - 1; py <= floor + 1; py++) {
-                for (int pz = z - 1; pz <= z + 1; pz++) {
+                for (int k = -1; k <= 1; k++) {
+                    int px = x + (lv.exact() ? k : i);
+                    int pz = z + (lv.exact() ? i : k);
                     if (r.nextFloat() < 0.5F && valid(lv, px, py, pz)) lv.set(px, py, pz, CaveBlocks.magma, 0);
                 }
             }

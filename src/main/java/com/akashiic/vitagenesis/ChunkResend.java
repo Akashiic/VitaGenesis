@@ -5,21 +5,23 @@ import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.ForgeModContainer;
 
-/** For what is written to the sections of a chunk directly. */
-public final class ChunkUpdates {
+/** Tells the game about blocks that were written to the storage of a chunk, and not through the world. */
+public final class ChunkResend {
 
-    private ChunkUpdates() {}
+    private ChunkResend() {}
 
     /**
-     * Saves the chunk, and gives clients that have it already the sections anew: marked enough blocks, the game sends
-     * them whole.
+     * The chunk gets saved, and clients that have it already get the sections anew: marked enough blocks, the game
+     * sends them whole.
      *
-     * @param sections one bit for each that changed, at least one
+     * @param sections a bit for each section from 0 up
      */
-    public static void changed(World world, Chunk chunk, int sections) {
+    public static void sections(World world, Chunk chunk, int sections) {
         chunk.setChunkModified();
-        if (!(world instanceof WorldServer server) || !server.getPlayerManager()
-            .func_152621_a(chunk.xPosition, chunk.zPosition)) return;
+        if (sections == 0 || !(world instanceof WorldServer server)
+            || !server.getPlayerManager()
+                .func_152621_a(chunk.xPosition, chunk.zPosition))
+            return;
         int blocks = Math.max(ForgeModContainer.clumpingThreshold, Integer.bitCount(sections));
         int section = 0;
         for (int i = 0; i < blocks; i++) {

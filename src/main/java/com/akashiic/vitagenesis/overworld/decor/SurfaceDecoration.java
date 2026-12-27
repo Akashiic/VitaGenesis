@@ -17,7 +17,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 
 import com.akashiic.bellow.api.BellowAPI;
-import com.akashiic.vitagenesis.ChunkUpdates;
+import com.akashiic.vitagenesis.ChunkResend;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
@@ -165,7 +165,7 @@ public final class SurfaceDecoration {
             this.light.light(chunkX, chunkZ);
             for (int[] at : this.chunks.withTiles) this.fillTile(at[0], at[1], at[2]);
             for (int[] at : this.chunks.inWater) OceanLife.fillWater(this.world, at[0], at[1], at[2]);
-            this.chunks.forEachChanged((changed, sections) -> ChunkUpdates.changed(this.world, changed, sections));
+            this.chunks.forEachChanged((changed, sections) -> ChunkResend.sections(this.world, changed, sections));
         } finally {
             this.chunks.release();
         }

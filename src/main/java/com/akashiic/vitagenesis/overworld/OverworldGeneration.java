@@ -1,5 +1,7 @@
 package com.akashiic.vitagenesis.overworld;
 
+import java.util.Arrays;
+
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
@@ -56,6 +58,7 @@ public final class OverworldGeneration {
         FMLCommonHandler.instance()
             .bus()
             .register(generation);
+        OverworldEvents.register();
     }
 
     /** After the mods and structures that build into the chunk on this event. */
@@ -106,8 +109,22 @@ public final class OverworldGeneration {
                     world,
                     manager,
                     this.shapers);
+                announce(world);
                 VitaGenesis.LOG.info("New chunks of the overworld have the ground and the biomes of 26.4");
             }
+    }
+
+    /** Et Futurum Chrono has generators for the old ground: deepslate, stones, geodes, dripstone and others. */
+    private static void announce(World world) {
+        try {
+            Class.forName("ganymedes01.etfuturum.api.OverworldAPI")
+                .getMethod("setGenerated", World.class, boolean.class)
+                .invoke(null, world, !OverworldConfig.oldOres);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            VitaGenesis.LOG.warn(
+                "This Et Futurum does not know about the ground of 26.4 (or there is none): what it generates itself, "
+                    + "like deepslate and stones above 0, comes on top. Et Futurum Chrono with OverworldAPI 2 does not");
+        }
     }
 
     private static void off(String reason) {
@@ -119,7 +136,8 @@ public final class OverworldGeneration {
         return generator(world) != null;
     }
 
-    private static OverworldGenerator generator(World world) {
+    /** The generator of a world, or null if its new chunks are not of 26.4. */
+    public static OverworldGenerator generator(World world) {
         return world instanceof WorldServer server && server.theChunkProviderServer != null
             && server.theChunkProviderServer.currentChunkProvider instanceof OverworldGenerator generator ? generator
                 : null;
@@ -149,6 +167,14 @@ public final class OverworldGeneration {
     /** Whether the plants of a column come from {@link OverworldGenerator}: it is active, in a biome of 26.4. */
     public static boolean hasPlants(World world, int x, int z) {
         return isActive(world) && WorldBiomes.official(world.getBiomeGenForCoords(x, z).biomeID) != null;
+    }
+
+    /** Adds a fluid above 0 to those that {@link #startFluids} lets go. */
+    public static void addFluid(NBTTagCompound data, int x, int y, int z) {
+        int[] flowing = data.getIntArray(FLOWING);
+        flowing = Arrays.copyOf(flowing, flowing.length + 1);
+        flowing[flowing.length - 1] = OverworldGenerator.position(x & 15, y, z & 15);
+        data.setIntArray(FLOWING, flowing);
     }
 
     /** Lets the fluids of a new chunk go, once the chunks around it are there. */

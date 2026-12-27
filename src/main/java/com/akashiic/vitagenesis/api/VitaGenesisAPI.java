@@ -14,11 +14,11 @@ public final class VitaGenesisAPI {
     /**
      * Version of this API, raised when something is added or removed. 1: features ({@link #registerFeature}). 2: the
      * cave biomes {@link IDeepContext#CAVE_ICE} and {@link IDeepContext#CAVE_SULFUR}. 3:
-     * {@link IDeepContext#CAVE_DEEP_DARK}.
+     * {@link IDeepContext#CAVE_DEEP_DARK}. 4: {@link IDeepContext#caveBiome(int, int, int)}.
      * Read at runtime.
      */
     public static int apiVersion() {
-        return 3;
+        return 4;
     }
 
     /**

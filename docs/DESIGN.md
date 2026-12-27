@@ -383,7 +383,7 @@ estágio de terreno grava uma marca (`N`, nos dados do VitaGenesis no Below Core
 toda escrita confere a marca do chunk de destino. Sem marca, nada muda. O `Random` é próprio, então os geradores
 seguintes sorteiam o mesmo que antes.
 
-Num chunk do relevo novo (§8.9), as plantas são as da 26.4.1 e o `SurfacePlants` não escreve nada.
+Num chunk do relevo novo (§8.10), as plantas são as da 26.4.1 e o `SurfacePlants` não escreve nada.
 
 As pale oaks e poplars são achadas pelo tronco na área que acabou de ser decorada. Um disco de areia do chunk seguinte
 pode trocar o chão embaixo de uma planta, como faz com as flores do próprio jogo; ela cai na próxima atualização.
@@ -409,7 +409,7 @@ um chunk em volta; o chunk ganha a marca `P`, e o `onLit` espalha a luz depois.
 
 O clima da terra continua o da 1.7.10, então um recife pode ficar perto de uma costa fria. Icebergs, ruínas,
 naufrágios e peixes não são gerados. Num chunk do relevo novo o `OceanLife` não escreve nada: alga, erva-marinha, corais e
-pepinos-do-mar vêm do §8.9.
+pepinos-do-mar vêm do §8.10.
 
 ### 8.4 Deep Dark
 
@@ -518,8 +518,7 @@ Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não est�
 manda, o mesmo depois de reiniciar, nenhum bloco mudado em chunks da 1.7.10 cercados por novos. O terreno custa 6 a 8 ms
 por chunk dentro do jogo; no TEOF 7.9, o chunk inteiro, com todos os mods, 19 a 28 ms.
 
-**O que ainda é da 1.7.10:** minérios acima de 0, lagos, masmorras e estruturas. Árvores e plantas estão no §8.9. A faixa de deepslate do
-Et Futurum até Y 22 e os blobs de granito e afins também continuam por cima do relevo novo.
+**O que ainda é da 1.7.10:** estruturas. O subterrâneo é o do §8.9; árvores e plantas, o do §8.10.
 
 **Limites conhecidos.** Para um chunk que ainda não existe, o `OverworldChunkManager` só sabe a altura aproximada do chão;
 na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
@@ -558,7 +557,46 @@ Conferido em 336 casos bit a bit (`tools/parity/BlendReference.java`): borda ret
 Num servidor de teste (Java 21, 1.600 chunks antigos), achar e misturar custa de 0,1 a 0,4 ms por chunk novo; ler um chunk
 da região, 0,25 ms.
 
-### 8.9 Árvores e plantas da superfície (porte da 26.4.1)
+### 8.9 Subterrâneo do relevo novo (porte da 26.4.1)
+
+Nos chunks do §8.7, tudo o que a 26.4 põe debaixo da terra, do piso ao topo: minérios e blobs, geodos, salas de monstros,
+lagos de lava, nascentes, líquen, magma submerso, sculk e as cavernas de gotejamento, verdejantes, de enxofre e de gelo.
+
+| peça (`feature`) | o que é |
+|---|---|
+| `UndergroundFeatures` | a lista das features na ordem do jogo, cada uma com o passo e o índice que semeiam o seu `Random`, onde tenta e em quais biomas |
+| `OverworldOres`, `OreVein` | a tabela dos minérios e blobs, e o `OreFeature` sem limite de altura |
+| `OverworldRegion` | 3 × 3 chunks do piso ao céu: abaixo de 0 escreve pelo Below Core; acima, direto nas seções, e só em chunks novos |
+| `FaceGrowth`, `Lake`, `Speleothem`, `SculkSpread`... | as features, sorteio por sorteio; a camada profunda antiga usa as mesmas classes onde dá |
+| `overworld/OverworldEvents` | nega na 1.7.10 o que passa a vir daqui |
+
+- **Quando.** No `decorate` do Below Core, com os oito vizinhos já com terreno. Acima de 0 só mudam chunks com a marca de
+  terreno novo: junto do mundo antigo, a parte de um veio que cairia num chunk antigo não é escrita.
+- **Bioma por bloco.** As features perguntam o bioma do bloco, não da coluna (`IDeepContext.caveBiome(x, y, z)`).
+- **Sem gerar em dobro.** Os eventos do Forge da 1.7.10 (lagos, masmorras, nascentes e minérios vanilla) são negados com a
+  prioridade mais baixa. O que outro mod já tinha negado também não vem daqui. O Et Futurum Chrono é avisado por
+  `OverworldAPI.setGenerated` (versão 2) e deixa de gerar faixa de deepslate, tufo, geodos, dripstone, líquen, fósseis, cobre
+  e blobs nesse mundo; com o Et Futurum Requiem esse aviso não existe e a faixa de deepslate dele continua por cima.
+- **Minérios de outros mods** continuam vindo deles, e os de `layer.ores` abaixo de 0 continuam vindo daqui.
+- **`overworld.oldOres`.** Os minérios e blobs da 1.7.10 e do Et Futurum ficam de Y 0 para cima, e abaixo ficam os da
+  camada profunda. O resto do subterrâneo é igual.
+- **Outros pisos.** Os sorteios da 26.4 abaixo de 0 só valem com piso −64, sem multiplicador de minérios. Nos outros casos
+  a lista de `layer` cuida do que é abaixo de 0 e esta tabela só escreve de Y 0 para cima.
+- **Luz.** As fontes acima de 0 ficam anotadas nos dados do chunk e são acesas no `onLit` (§9).
+
+**Paridade.** `UndergroundParityTest` roda cada uma das 72 features sozinha, em até 12 chunks de 3 sementes, sobre o terreno
+do porte, e exige os mesmos blocos da 26.4.1 (`tools/parity/CaveReference.java`). Ficam de fora da comparação, por não
+existirem igual na 1.7.10: plantas em água (as dripleafs das poças nascem na margem seca, e uma estalagmite não sai de dentro da
+poça), a camada de neve sobre gelo compactado, e a idade de cipós.
+
+**Medido** no servidor de teste, com o Et Futurum Chrono e piso −64: em 150 chunks, diamante no máximo em Y 13, nenhuma das 857
+fontes sem luz, nada muda ao reiniciar, e a decoração custa 3,4 ms por chunk em média (p99 de 19 ms). Com piso −128 são 5,2 ms
+(p99 de 31 ms). Logo abaixo de Y 0 há alguns minérios em pedra comum: são veios dentro dos blobs de granito, diorito e
+andesito que passam de 0, como no jogo.
+
+**Fora:** fósseis (modelos do jogo), a azaleia enraizada e a nascente de enxofre enraizada.
+
+### 8.10 Árvores e plantas da superfície (porte da 26.4.1)
 
 Pacotes `overworld/feature` (o porte, sem classes do jogo) e `overworld/decor` (o mundo). São as 109 features de vegetação,
 discos, `ice_spike`, rochas da floresta, corais, neve e gelo que os 52 biomas da superfície usam, com a mesma
@@ -629,7 +667,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - seno por tabela;
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
-- árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.9);
+- árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.10);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
 - continuidade nas bordas, determinismo e custo;
 - regressão do dimensionamento da grade do aquífero (reprova sem a correção: `ArrayIndexOutOfBounds`).

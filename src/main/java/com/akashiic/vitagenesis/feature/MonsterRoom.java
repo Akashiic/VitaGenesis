@@ -17,6 +17,9 @@ import net.minecraftforge.common.DungeonHooks;
  */
 final class MonsterRoom {
 
+    /** How many entries the game draws the mob of. */
+    private static final int MOBS = 4;
+
     private MonsterRoom() {}
 
     private static boolean solid(Level lv, int x, int y, int z) {
@@ -100,11 +103,13 @@ final class MonsterRoom {
                 }
                 if (walls != 1) continue;
                 if (lv.set(x, oy, z, Blocks.chest, facing)) {
+                    // the game only draws the seed of the loot here
+                    Random loot = lv.exact() ? new Random(r.nextLong()) : r;
                     TileEntity te = lv.tile(x, oy, z);
                     if (te instanceof IInventory) {
                         ChestGenHooks info = ChestGenHooks.getInfo(ChestGenHooks.DUNGEON_CHEST);
                         WeightedRandomChestContent
-                            .generateChestContents(r, info.getItems(r), (IInventory) te, info.getCount(r));
+                            .generateChestContents(loot, info.getItems(loot), (IInventory) te, info.getCount(loot));
                     }
                 }
                 break;
@@ -112,10 +117,11 @@ final class MonsterRoom {
         }
 
         if (lv.set(ox, oy, oz, Blocks.mob_spawner, 0)) {
+            Random mob = lv.exact() ? new Random(r.nextInt(MOBS)) : r;
             TileEntity te = lv.tile(ox, oy, oz);
             if (te instanceof TileEntityMobSpawner) {
                 ((TileEntityMobSpawner) te).func_145881_a()
-                    .setEntityName(DungeonHooks.getRandomDungeonMob(r));
+                    .setEntityName(DungeonHooks.getRandomDungeonMob(mob));
             }
         }
     }

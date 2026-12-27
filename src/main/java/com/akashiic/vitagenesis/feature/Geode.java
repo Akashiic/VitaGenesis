@@ -8,7 +8,6 @@ import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 
 import com.akashiic.vitagenesis.CaveBlocks;
-import com.akashiic.vitagenesis.noise.NormalNoise;
 
 /**
  * 1.18 {@code GeodeFeature} with the {@code amethyst_geode} configuration: smooth basalt, calcite and amethyst shells
@@ -42,9 +41,15 @@ final class Geode {
      */
     static final int TOP_REACH = MAX_GEN;
 
+    /** What makes the shell uneven. */
+    interface Noise {
+
+        double at(int x, int y, int z);
+    }
+
     private Geode() {}
 
-    static void place(Level lv, Random r, int ox, int oy, int oz, NormalNoise noise) {
+    static void place(Level lv, Random r, int ox, int oy, int oz, Noise noise) {
         int distCount = Placement.uniform(r, 3, 4);
         double d0 = distCount / (double) WALL_MAX;
         double fill = 1.0D / Math.sqrt(FILLING);
@@ -76,16 +81,24 @@ final class Geode {
         }
 
         List<int[]> potential = new ArrayList<>();
-        for (int x = ox + MIN_GEN; x <= ox + MAX_GEN; x++) {
-            for (int y = oy + MIN_GEN; y <= oy + MAX_GEN; y++) {
-                for (int z = oz + MIN_GEN; z <= oz + MAX_GEN; z++) {
-                    double n = noise.getValue(x, y, z) * NOISE_MULTIPLIER;
+        int width = MAX_GEN - MIN_GEN + 1;
+        for (int i = 0; i < width; i++) {
+            for (int j = 0; j < width; j++) {
+                for (int k = 0; k < width; k++) {
+                    // the game starts with x, and the layer below 0 was always made the other way round
+                    int x = ox + MIN_GEN + (lv.exact() ? k : i);
+                    int y = oy + MIN_GEN + j;
+                    int z = oz + MIN_GEN + (lv.exact() ? i : k);
+                    double n = noise.at(x, y, z) * NOISE_MULTIPLIER;
                     double s = 0.0D;
                     double c = 0.0D;
-                    for (int[] p : points) s += fastInvSqrt(distSqr(x, y, z, p) + p[3]) + n;
-                    for (int[] p : cracks) c += fastInvSqrt(distSqr(x, y, z, p) + CRACK_OFFSET) + n;
+                    for (int[] p : points) s += invSqrt(lv, distSqr(x, y, z, p) + p[3]) + n;
+                    for (int[] p : cracks) c += invSqrt(lv, distSqr(x, y, z, p) + CRACK_OFFSET) + n;
                     if (s < outer) continue;
-                    if (cracked && c >= crack && s < fill) {
+                    if (lv.exact() && cracked && c >= crack && s < fill) {
+                        setSafe(lv, x, y, z, Blocks.air);
+                        for (int d = 0; d < 6; d++) lv.ground.flow(x + DX[d], y + DY[d], z + DZ[d]);
+                    } else if (cracked && c >= crack && s < fill) {
                         if (!lv.block(x, y, z)
                             .getMaterial()
                             .isLiquid()) setSafe(lv, x, y, z, Blocks.air);
@@ -119,6 +132,8 @@ final class Geode {
                     lv.set(qx, qy, qz, block, side + (stage % 2) * 6);
                     break;
                 }
+                // in 26.4 it would grow in the water
+                if (lv.exact() && lv.water(qx, qy, qz)) break;
             }
         }
     }
@@ -144,6 +159,11 @@ final class Geode {
         double dy = y - p[1];
         double dz = z - p[2];
         return dx * dx + dy * dy + dz * dz;
+    }
+
+    /** 26.4 does not take the short cut. */
+    private static double invSqrt(Level lv, double x) {
+        return lv.exact() ? 1.0D / Math.sqrt(x) : fastInvSqrt(x);
     }
 
     /** {@code Mth.fastInvSqrt}: the shells of 1.18 geodes are shaped by this approximation. */

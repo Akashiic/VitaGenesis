@@ -167,7 +167,8 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
 | `nether.enabled` | true | terreno, biomas, plantas, minérios e tudo o mais que a 26.4 gera no Nether, em chunks novos (Et Futurum Chrono com os blocos carmesim e distorcidos ligados; sem isso o Nether fica como era) |
 | `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
-| `overworld.enabled` | false | relevo, biomas, água, cavernas, veios, árvores e plantas da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); os minérios ainda são os da 1.7.10. Os chunks que já existem não mudam, e o relevo novo se emenda neles |
+| `overworld.enabled` | false | relevo, biomas, água, cavernas, veios, árvores e plantas da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); o subterrâneo também é o da 26.4 (minérios, geodos, masmorras, lagos de lava, cavernas de cada bioma). Os chunks que já existem não mudam, e o relevo novo se emenda neles |
+| `overworld.oldOres` | false | no relevo novo, manter os minérios da 1.7.10 de Y 0 para cima (com terra, cascalho e as pedras do Et Futurum) e os da camada profunda abaixo; os minérios de outros mods são os mesmos nos dois casos |
 | `overworld.modBiomes` / `modBiomeShare` | true / 1,25 | biomas de outros mods no relevo novo, e quanto do terreno do clima deles ocupam (1,25 dá mais ou menos a área que tinham) |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |
 | `structures.surfaceDimensions` / `netherDimensions` | 0 / −1 | dimensões das estruturas da superfície e das do Nether |
@@ -205,7 +206,8 @@ VitaGenesisAPI.registerFeature("meumod:meu_minerio", "1", Step.UNDERGROUND_ORES,
 - As features de um passo rodam depois das do próprio VitaGenesis nesse passo, entre si pela ordem do id.
 - Cada uma tem o seu `Random`, derivado da seed, do chunk e de um hash do id: incluir ou tirar uma feature não muda as
   outras.
-- `IDeepContext` dá o teto da camada (o selo abaixo de Y 0) e o bioma de caverna da coluna.
+- `IDeepContext` dá o teto da camada (o selo abaixo de Y 0) e o bioma de caverna da coluna
+  (`caveBiome(x, z)`) ou do bloco (`caveBiome(x, y, z)`, API 4: no relevo novo ele muda com a altura).
 - Só rodam nas dimensões de `layer.dimensions` (e o `appliesTo` da feature filtra mais). Uma exceção numa feature é
   registrada no log e não interrompe a decoração.
 - Os ids e versões entram na versão do gerador: o Below Core avisa quando o conjunto muda num mundo. O relatório do
