@@ -1,6 +1,5 @@
 package com.akashiic.vitagenesis.overworld.feature;
 
-
 /** Where a block of 26.4 can stand ({@code canSurvive}) and what its neighbours do to it ({@code updateShape}). */
 enum BlockRule {
 
