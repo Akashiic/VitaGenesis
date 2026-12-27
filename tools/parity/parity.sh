@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reference values of the Nether, the Overworld with its caves and plants, and the structures, computed by the classes of the official 26.4.1 server (nothing is started: no
+# Reference values of the Nether, the End, the Overworld with its caves and plants, and the structures, computed by the classes of the official 26.4.1 server (nothing is started: no
 # world, no EULA). The unit tests compare the backport with the hashes in src/test/resources/parity, bit by bit.
 # Usage: tools/parity/parity.sh            compares the committed hashes with the game
 #        tools/parity/parity.sh --update   writes them

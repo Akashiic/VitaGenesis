@@ -173,13 +173,14 @@ escavados depois: podem ter construções de jogadores. Por isso os dois entram 
 | `features.deepDark` | true | Deep Dark (Et Futurum Chrono) |
 | `features.deepDarkErosion` | −0.225 | erosão abaixo da qual há Deep Dark; maior = mais comum |
 | `nether.enabled` | true | terreno, biomas, plantas, minérios e tudo o mais que a 26.4 gera no Nether, em chunks novos (Et Futurum Chrono com os blocos carmesim e distorcidos ligados; sem isso o Nether fica como era) |
+| `end.enabled` | false | terreno e biomas da 26.4 no End, em chunks novos (Et Futurum Chrono com `endDimensionProvider` ligado; sem isso o End fica como era). **Ainda não terminado**: faltam os corais, as ilhas pequenas e os portais de volta. Use com um End vazio (sem a pasta `DIM1`), porque os chunks antigos não se emendam nos novos |
 | `structures.enabled` / `download` | true | estruturas; baixar os arquivos do jogo da Mojang se faltarem |
 | `overworld.enabled` | true | relevo, biomas, água, cavernas, veios, árvores e plantas da 26.4 na superfície, em chunks novos da dimensão 0 (mundo do tipo padrão); o subterrâneo também é o da 26.4 (minérios, geodos, masmorras, lagos de lava, cavernas de cada bioma). Os chunks que já existem não mudam, e o relevo novo se emenda neles |
 | `overworld.oldOres` | false | no relevo novo, manter os minérios da 1.7.10 de Y 0 para cima (com terra, cascalho e as pedras do Et Futurum) e os da camada profunda abaixo; os minérios de outros mods são os mesmos nos dois casos |
 | `overworld.modBiomes` / `modBiomeShare` | true / 1,25 | biomas de outros mods no relevo novo, e quanto do terreno do clima deles ocupam (1,25 dá mais ou menos a área que tinham) |
 | `structures.ancientCities` / `trialChambers` / `mansions` / `pillagerOutposts` / `bastions` / `fortresses` / `netherRuinedPortals` / `netherFossils` | true | cada estrutura; sem `fortresses`, as fortalezas ficam nos lugares da 1.7.10 |
 | `structures.newPlaces` | true | no relevo novo, fortalezas, minas, pirâmides, templos e cabanas nos lugares da 26.4; `false` = nos da 1.7.10 |
-| `structures.endCities` | true | cidades do End; precisam das ilhas externas (as do Et Futurum Chrono, `endDimensionProvider`, ou de outro mod) e dos blocos de purpur |
+| `structures.endCities` | true | cidades do End; precisam das ilhas externas (as de `end.enabled`, as do Et Futurum Chrono, `endDimensionProvider`, ou de outro mod) e dos blocos de purpur |
 | `structures.surfaceDimensions` / `netherDimensions` / `endDimensions` | 0 / −1 / 1 | dimensões das estruturas da superfície, das do Nether e das do End |
 | `structures.mansionBiomes` / `outpostBiomes` / `noBastionBiomes` | listas | biomas, pelo nome |
 | `structures.spawns` | true | mobs da 26.4 no lugar certo (Deep Dark, estruturas, cavernas de enxofre) |

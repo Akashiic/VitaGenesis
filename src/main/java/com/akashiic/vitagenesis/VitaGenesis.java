@@ -6,6 +6,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.vitagenesis.end.EndGeneration;
 import com.akashiic.vitagenesis.feature.ExternalFeatures;
 import com.akashiic.vitagenesis.layer.DeepLayer;
 import com.akashiic.vitagenesis.layer.LayerConfig;
@@ -62,6 +63,7 @@ public class VitaGenesis {
             ConfigurationManager.registerConfig(StructureConfig.class);
             ConfigurationManager.registerConfig(NetherConfig.class);
             ConfigurationManager.registerConfig(OverworldConfig.class);
+            ConfigurationManager.registerConfig(EndConfig.class);
         } catch (ConfigException e) {
             throw new IllegalStateException(e);
         }
@@ -104,6 +106,7 @@ public class VitaGenesis {
         WorldEvents.register(this.generator::features);
         NetherGeneration.register();
         OverworldGeneration.register(this.generator::shaper);
+        EndGeneration.register();
         MinecraftForge.EVENT_BUS.register(this.locate);
     }
 
