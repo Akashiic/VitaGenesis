@@ -25,9 +25,11 @@ final class SurfacePillars {
     }
 
     private final OverworldNoises noises;
+    private final int minY;
 
-    SurfacePillars(OverworldNoises noises) {
+    SurfacePillars(OverworldNoises noises, int minY) {
         this.noises = noises;
+        this.minY = minY;
     }
 
     /**
@@ -43,7 +45,7 @@ final class SurfacePillars {
         if (pillar <= 0.0D) return;
         double roof = Math.abs(n.badlandsPillarRoof.get(x * 0.75D, 0.0D, z * 0.75D) * 1.5D);
         double pillarTop = 64.0D + Math.min(pillar * pillar * 2.5D, Math.ceil(roof * 50.0D) + 24.0D);
-        int first = Math.min(Mth.floor(pillarTop) - OverworldChunk.MIN_Y, OverworldChunk.HEIGHT - 1);
+        int first = Math.min(Mth.floor(pillarTop), OverworldChunk.TOP - 1) - this.minY;
         if (top >= first) return;
         for (int y = first; y >= 0 && out[start + y] != STONE; y--) if (out[start + y] == WATER) return;
         for (int y = first; y >= 0 && out[start + y] == AIR; y--) out[start + y] = STONE;
@@ -72,9 +74,9 @@ final class SurfacePillars {
         int maxSnow = 2 + random.nextInt(4);
         int minSnowY = SEA_LEVEL + 18 + random.nextInt(10);
         int snow = 0;
-        for (int y = Math.max(height, (int) top + 1); y >= Math.max(minSurface, OverworldChunk.MIN_Y); y--) {
-            int at = start + y - OverworldChunk.MIN_Y;
-            byte block = y < OverworldChunk.MIN_Y + OverworldChunk.HEIGHT ? out[at] : AIR;
+        for (int y = Math.max(height, (int) top + 1); y >= Math.max(minSurface, this.minY); y--) {
+            int at = start + y - this.minY;
+            byte block = y < OverworldChunk.TOP ? out[at] : AIR;
             boolean ice = block == AIR && y < (int) top && random.nextDouble() > 0.01D
                 || block == WATER && y > bottom && y < SEA_LEVEL && random.nextDouble() > 0.15D;
             if (!ice) continue;

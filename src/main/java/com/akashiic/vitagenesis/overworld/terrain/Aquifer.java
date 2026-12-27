@@ -19,11 +19,8 @@ import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
 final class Aquifer {
 
     private static final int GRID_XZ = 3;
-    private static final int MIN_GRID_Y = Math.floorDiv(OverworldChunk.MIN_Y + 1, 12) - 1;
-    private static final int GRID_Y = Math.floorDiv(OverworldChunk.MIN_Y + OverworldChunk.HEIGHT, 12) + 2 - MIN_GRID_Y;
-    private static final int CELLS = GRID_XZ * GRID_XZ * GRID_Y;
-
-    private static final int LAVA_LEVEL = -54;
+    /** How far above the floor everything open is full of lava. */
+    private static final int LAVA_HEIGHT = 10;
     /** The level of a fluid that is nowhere. */
     private static final int NO_FLUID = Short.MIN_VALUE;
     private static final int UNKNOWN = Integer.MIN_VALUE;
@@ -38,11 +35,14 @@ final class Aquifer {
     private final ColumnCache columns;
     private final XoroshiroRandom.Positional random;
 
-    private final int[] centreX = new int[CELLS];
-    private final int[] centreY = new int[CELLS];
-    private final int[] centreZ = new int[CELLS];
-    private final int[] levels = new int[CELLS];
-    private final byte[] fluids = new byte[CELLS];
+    private final int lavaLevel;
+    private final int minGridY;
+    private final int gridY;
+    private final int[] centreX;
+    private final int[] centreY;
+    private final int[] centreZ;
+    private final int[] levels;
+    private final byte[] fluids;
     private int minGridX;
     private int minGridZ;
     private int highest;
@@ -50,11 +50,20 @@ final class Aquifer {
     private double barrier;
     private boolean flowing;
 
-    Aquifer(OverworldNoises noises, ColumnCache columns) {
+    Aquifer(OverworldNoises noises, ColumnCache columns, int minY) {
         this.noises = noises;
         this.columns = columns;
         this.random = noises.random.fromHashOf("minecraft:aquifer")
             .forkPositional();
+        this.lavaLevel = minY + LAVA_HEIGHT;
+        this.minGridY = Math.floorDiv(minY + 1, 12) - 1;
+        this.gridY = Math.floorDiv(OverworldChunk.TOP, 12) + 2 - this.minGridY;
+        int cells = GRID_XZ * GRID_XZ * this.gridY;
+        this.centreX = new int[cells];
+        this.centreY = new int[cells];
+        this.centreZ = new int[cells];
+        this.levels = new int[cells];
+        this.fluids = new byte[cells];
     }
 
     void start(int chunkX, int chunkZ) {
@@ -84,20 +93,20 @@ final class Aquifer {
     }
 
     /** What there is outside of the ground, without aquifers. */
-    static byte sea(int y) {
-        return y < LAVA_LEVEL ? LAVA : y < OverworldChunk.SEA_LEVEL ? WATER : AIR;
+    private byte sea(int y) {
+        return y < this.lavaLevel ? LAVA : y < OverworldChunk.SEA_LEVEL ? WATER : AIR;
     }
 
-    private static int seaLevel(int y) {
-        return y < LAVA_LEVEL ? LAVA_LEVEL : OverworldChunk.SEA_LEVEL;
+    private int seaLevel(int y) {
+        return y < this.lavaLevel ? this.lavaLevel : OverworldChunk.SEA_LEVEL;
     }
 
     /** {@code computeSubstance}: air, water, lava or, for the ground and the walls, stone. */
     byte at(int x, int y, int z, float density) {
         this.flowing = false;
         if (density > 0.0F) return STONE;
-        if (y > this.highest) return sea(y);
-        if (y < LAVA_LEVEL) return LAVA;
+        if (y > this.highest) return this.sea(y);
+        if (y < this.lavaLevel) return LAVA;
 
         int gridX = x - 5 >> 4;
         int gridY = Math.floorDiv(y + 1, 12);
@@ -154,7 +163,7 @@ final class Aquifer {
             this.flowing = similarity12 >= FLOWING && this.differ(first, second);
             return fluid;
         }
-        if (fluid == WATER && sea(y - 1) == LAVA) {
+        if (fluid == WATER && this.sea(y - 1) == LAVA) {
             this.flowing = true;
             return fluid;
         }
@@ -180,7 +189,7 @@ final class Aquifer {
 
     /** The index of a cell, whose centre is known from then on. */
     private int cell(int gridX, int gridY, int gridZ) {
-        int cell = ((gridX - this.minGridX) * GRID_XZ + gridZ - this.minGridZ) * GRID_Y + gridY - MIN_GRID_Y;
+        int cell = ((gridX - this.minGridX) * GRID_XZ + gridZ - this.minGridZ) * this.gridY + gridY - this.minGridY;
         if (this.centreX[cell] == UNKNOWN) {
             XoroshiroRandom random = this.random.at(gridX, gridY, gridZ);
             this.centreX[cell] = (gridX << 4) + random.nextInt(10);
@@ -229,8 +238,8 @@ final class Aquifer {
         int x = this.centreX[cell];
         int y = this.centreY[cell];
         int z = this.centreZ[cell];
-        this.fluids[cell] = y < LAVA_LEVEL ? LAVA : WATER;
-        this.levels[cell] = seaLevel(y);
+        this.fluids[cell] = y < this.lavaLevel ? LAVA : WATER;
+        this.levels[cell] = this.seaLevel(y);
         int lowest = Integer.MAX_VALUE;
         boolean underSea = false;
         for (int i = 0; i < SURFACES.length; i++) {
@@ -238,11 +247,11 @@ final class Aquifer {
             int ground = surface + 8;
             if (i == 0 && y - 12 > ground) return;
             boolean reachesSurface = y + 12 > ground;
-            if ((reachesSurface || i == 0) && sea(ground) != AIR) {
+            if ((reachesSurface || i == 0) && this.sea(ground) != AIR) {
                 if (i == 0) underSea = true;
                 if (reachesSurface) {
-                    this.fluids[cell] = sea(ground);
-                    this.levels[cell] = seaLevel(ground);
+                    this.fluids[cell] = this.sea(ground);
+                    this.levels[cell] = this.seaLevel(ground);
                     return;
                 }
             }
@@ -261,7 +270,7 @@ final class Aquifer {
         double nearSurface = underSea ? Mth.clampedMap(lowestSurface + 8 - y, 0.0D, 64.0D, 1.0D, 0.0D) : 0.0D;
         double noise = this.noises.aquiferFloodedness.get(x, y * 0.67D, z);
         noise = Math.max(-1.0D, Math.min(noise, 1.0D));
-        if (noise - Mth.map(nearSurface, 1.0D, 0.0D, -0.3D, 0.8D) > 0.0D) return seaLevel(y);
+        if (noise - Mth.map(nearSurface, 1.0D, 0.0D, -0.3D, 0.8D) > 0.0D) return this.seaLevel(y);
         if (noise - Mth.map(nearSurface, 1.0D, 0.0D, -0.8D, 0.4D) <= 0.0D) return NO_FLUID;
         int cellY = Math.floorDiv(y, 40);
         double spread = this.noises.aquiferSpread.get(x >> 4, cellY * 0.7142857142857143D, z >> 4) * 10.0F;

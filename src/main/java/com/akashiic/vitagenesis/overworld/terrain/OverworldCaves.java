@@ -16,14 +16,17 @@ final class OverworldCaves {
 
     private static final int RANGE = 8;
     private static final int MAX_LENGTH = 112;
-    private static final int MIN_Y = OverworldChunk.MIN_Y + 1;
-    private static final int MAX_Y = OverworldChunk.MIN_Y + OverworldChunk.HEIGHT - 1 - 7;
-    private static final int WORDS = OverworldChunk.HEIGHT / 64;
+    private static final int MAX_Y = OverworldChunk.TOP - 1 - 7;
+    /** The lowest height at which a cave of 26.4 starts. */
+    private static final int MIN_START = OverworldChunk.MIN_Y + 8;
 
+    private final int minY;
+    private final int words;
     /** One bit per block, ordered by x, then z, then y. */
-    private final long[] mask = new long[16 * 16 * WORDS];
+    private final long[] mask;
     private final LegacyRandom random = new LegacyRandom(0L);
-    private final float[] widths = new float[OverworldChunk.HEIGHT];
+    /** As many as in 26.4, whose random numbers go on after them. */
+    private final float[] widths = new float[OverworldChunk.TOP - OverworldChunk.MIN_Y];
     private int minX;
     private int minZ;
     // Of the cave that is being carved
@@ -31,15 +34,27 @@ final class OverworldCaves {
     private double heightFactor;
     private double floorLevel;
 
+    OverworldCaves(int minY) {
+        this.minY = minY;
+        this.words = OverworldChunk.TOP - minY + 63 >> 6;
+        this.mask = new long[16 * 16 * this.words];
+    }
+
     void carve(long seed, int chunkX, int chunkZ) {
         this.minX = chunkX << 4;
         this.minZ = chunkZ << 4;
         Arrays.fill(this.mask, 0L);
+        // Those of 26.4 stay where they are in a deeper world, and as many more are below them
+        int minStart = this.minY + 8;
+        float deeper = 0.15F * (MIN_START - minStart) / (180 - MIN_START + 1);
         for (int x = chunkX - RANGE; x <= chunkX + RANGE; x++) {
             for (int z = chunkZ - RANGE; z <= chunkZ + RANGE; z++) {
-                if (this.starts(seed, x, z, 0.15F)) this.caves(x << 4, z << 4, 180);
-                if (this.starts(seed + 1L, x, z, 0.07F)) this.caves(x << 4, z << 4, 47);
+                if (this.starts(seed, x, z, 0.15F)) this.caves(x << 4, z << 4, MIN_START, 180);
+                if (this.starts(seed + 1L, x, z, 0.07F)) this.caves(x << 4, z << 4, MIN_START, 47);
                 if (this.starts(seed + 2L, x, z, 0.01F)) this.canyon(x << 4, z << 4);
+                if (deeper > 0.0F && this.starts(seed + 3L, x, z, deeper)) {
+                    this.caves(x << 4, z << 4, minStart, MIN_START - 1);
+                }
             }
         }
     }
@@ -50,20 +65,20 @@ final class OverworldCaves {
     }
 
     boolean isCarved(int x, int y, int z) {
-        int bit = y - OverworldChunk.MIN_Y;
-        return (this.mask[(x << 4 | z) * WORDS + (bit >> 6)] >>> (bit & 63) & 1L) != 0L;
+        int bit = y - this.minY;
+        return (this.mask[(x << 4 | z) * this.words + (bit >> 6)] >>> (bit & 63) & 1L) != 0L;
     }
 
     private static float uniform(LegacyRandom random, float min, float max) {
         return random.nextFloat() * (max - min) + min;
     }
 
-    private void caves(int fromX, int fromZ, int maxY) {
+    private void caves(int fromX, int fromZ, int minY, int maxY) {
         LegacyRandom random = this.random;
         int count = random.nextInt(random.nextInt(random.nextInt(15) + 1) + 1);
         for (int i = 0; i < count; i++) {
             double x = fromX + random.nextInt(16);
-            double y = random.nextInt(maxY + 56 + 1) - 56;
+            double y = random.nextInt(maxY - minY + 1) + minY;
             double z = fromZ + random.nextInt(16);
             this.radiusFactor = uniform(random, 0.7F, 1.4F);
             this.heightFactor = uniform(random, 0.8F, 1.3F);
@@ -179,19 +194,20 @@ final class OverworldCaves {
         int x1 = Math.min(Mth.floor(x + radius) - this.minX, 15);
         int z0 = Math.max(Mth.floor(z - radius) - this.minZ - 1, 0);
         int z1 = Math.min(Mth.floor(z + radius) - this.minZ, 15);
-        int y0 = Math.max(Mth.floor(y - height) - 1, MIN_Y);
+        int y0 = Math.max(Mth.floor(y - height) - 1, this.minY + 1);
         int y1 = Math.min(Mth.floor(y + height) + 1, MAX_Y);
         for (int cx = x0; cx <= x1; cx++) {
             double dx = (this.minX + cx + 0.5D - x) / radius;
             for (int cz = z0; cz <= z1; cz++) {
                 double dz = (this.minZ + cz + 0.5D - z) / radius;
                 if (dx * dx + dz * dz >= 1.0D) continue;
-                int column = (cx << 4 | cz) * WORDS;
+                int column = (cx << 4 | cz) * this.words;
                 for (int cy = y1; cy > y0; cy--) {
                     double dy = (cy - 0.5D - y) / height;
-                    int bit = cy - OverworldChunk.MIN_Y;
+                    int bit = cy - this.minY;
                     boolean outside = widths == null ? dy <= this.floorLevel || dx * dx + dy * dy + dz * dz >= 1.0D
-                        : (dx * dx + dz * dz) * widths[bit - 1] + dy * dy / 6.0D >= 1.0D;
+                        : (dx * dx + dz * dz) * widths[Math.max(cy - 1 - OverworldChunk.MIN_Y, 0)] + dy * dy / 6.0D
+                            >= 1.0D;
                     if (!outside) this.mask[column + (bit >> 6)] |= 1L << (bit & 63);
                 }
             }

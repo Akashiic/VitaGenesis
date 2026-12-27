@@ -28,6 +28,7 @@ final class OverworldSurface {
     private final OverworldNoises noises;
     private final ColumnCache columns;
     private final OreVeins veins;
+    private final int minY;
     private final XoroshiroRandom.Positional bedrock;
     private final XoroshiroRandom.Positional deepslate;
     private final byte[] clayBands;
@@ -58,10 +59,11 @@ final class OverworldSurface {
     private int below;
     private int water;
 
-    OverworldSurface(OverworldNoises noises, ColumnCache columns) {
+    OverworldSurface(OverworldNoises noises, ColumnCache columns, int minY) {
         this.noises = noises;
         this.columns = columns;
-        this.veins = new OreVeins(noises);
+        this.veins = new OreVeins(noises, minY);
+        this.minY = minY;
         this.bedrock = noises.random.fromHashOf("minecraft:bedrock_floor")
             .forkPositional();
         this.deepslate = noises.random.fromHashOf("minecraft:deepslate")
@@ -112,7 +114,9 @@ final class OverworldSurface {
      * @param water the first height above the water that is above the ground, or {@link #NO_WATER}
      */
     byte at(int y, int above, int below, int water) {
-        if (y < MIN_Y + 5 && (y <= MIN_Y || this.gradient(this.bedrock, y, MIN_Y, MIN_Y + 5))) return BEDROCK;
+        if (y < this.minY + 5 && (y <= this.minY || this.gradient(this.bedrock, y, this.minY, this.minY + 5))) {
+            return BEDROCK;
+        }
         byte vein = this.veins.at(this.x & 15, y, this.z & 15);
         if (vein != AIR) return vein;
         if (y >= this.minSurface && (above <= this.deepest || this.badlands)) {

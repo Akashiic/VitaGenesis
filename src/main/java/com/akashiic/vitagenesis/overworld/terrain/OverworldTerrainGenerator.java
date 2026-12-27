@@ -4,6 +4,7 @@ import java.util.BitSet;
 
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
+import com.akashiic.vitagenesis.overworld.blend.Blender;
 import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
 
 /**
@@ -13,45 +14,68 @@ import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
  */
 public final class OverworldTerrainGenerator {
 
+    /** What structures do to the ground around them. */
+    public interface Shaper {
+
+        /** Above this height they leave the ground as it is. */
+        int top();
+
+        /** What is added to the density of a block, which is ground above 0. */
+        double density(int x, int y, int z);
+    }
+
     private final long seed;
+    private final int minY;
+    private final int height;
     private final OverworldBiomes biomes;
     private final ColumnCache columns;
     private final OverworldDensity density;
     private final Aquifer aquifer;
-    private final OverworldCaves caves = new OverworldCaves();
+    private final OverworldCaves caves;
     private final OverworldSurface surface;
     private final SurfacePillars pillars;
 
-    private final float[] densities = new float[OverworldChunk.SIZE];
+    private final float[] densities;
     /** One more than the index of the highest block of each column that is not air. */
     private final int[] tops = new int[256];
 
-    public OverworldTerrainGenerator(long seed) {
-        OverworldNoises noises = new OverworldNoises(seed);
+    /**
+     * @param minY the floor, a multiple of 16. Above -64 a deeper floor changes nothing but what closed the caves just
+     *             above it, the lava there and the caves that come up from below.
+     */
+    public OverworldTerrainGenerator(long seed, OverworldNoises noises, OverworldBiomes biomes, int minY) {
         this.seed = seed;
-        this.biomes = new OverworldBiomes(seed, noises);
+        this.minY = minY;
+        this.height = OverworldChunk.TOP - minY;
+        this.densities = new float[OverworldChunk.size(minY)];
+        this.caves = new OverworldCaves(minY);
+        this.biomes = biomes;
         this.columns = new ColumnCache(noises);
-        this.density = new OverworldDensity(noises, this.columns);
-        this.aquifer = new Aquifer(noises, this.columns);
-        this.surface = new OverworldSurface(noises, this.columns);
-        this.pillars = new SurfacePillars(noises);
+        this.density = new OverworldDensity(noises, this.columns, minY);
+        this.aquifer = new Aquifer(noises, this.columns, minY);
+        this.surface = new OverworldSurface(noises, this.columns, minY);
+        this.pillars = new SurfacePillars(noises, minY);
     }
 
-    public OverworldBiomes.Area biomes(int chunkX, int chunkZ) {
-        return this.biomes.chunk(this.columns, chunkX, chunkZ);
+    public OverworldBiomes.Area biomes(int chunkX, int chunkZ, Blender blender, OverworldBiomes.OldBiomes oldBiomes) {
+        return this.biomes.chunk(this.columns, chunkX, chunkZ, blender, oldBiomes);
     }
 
     /**
      * Fills {@code out}, in the order of {@link OverworldChunk#index}, with the constants of {@link OverworldChunk}.
      *
      * @param area    the {@link #biomes} of the chunk
+     * @param shaper  what the structures do, or null
      * @param flowing gets the indices of the fluids that have to move once they are in a world
      */
-    public void generate(int chunkX, int chunkZ, OverworldBiomes.Area area, byte[] out, BitSet flowing) {
+    public void generate(OverworldBiomes.Area area, Shaper shaper, byte[] out, BitSet flowing) {
+        int chunkX = area.chunkX;
+        int chunkZ = area.chunkZ;
         flowing.clear();
+        this.columns.start(area.blender);
         this.caves.carve(this.seed, chunkX, chunkZ);
         this.surface.start(chunkX, chunkZ, area);
-        this.fillGround(chunkX << 4, chunkZ << 4, out, flowing);
+        this.fillGround(area, shaper, out, flowing);
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
                 int gradientX = this.top(Math.min(x + 1, 15), z) - this.top(Math.max(x - 1, 0), z);
@@ -59,16 +83,15 @@ public final class OverworldTerrainGenerator {
                 this.surface.column(x, z, gradientX, gradientZ);
                 int blockX = (chunkX << 4) + x;
                 int blockZ = (chunkZ << 4) + z;
-                int start = OverworldChunk.index(x, OverworldChunk.MIN_Y, z);
-                int height = this.top(x, z) + OverworldChunk.MIN_Y;
-                int highest = OverworldChunk.MIN_Y + OverworldChunk.HEIGHT - 1;
-                OverworldBiome biome = area.at(blockX, Math.min(height, highest), blockZ);
+                int start = (x << 4 | z) * this.height;
+                int height = this.height(x, z);
+                OverworldBiome biome = area.at(blockX, Math.min(height, OverworldChunk.TOP - 1), blockZ);
                 int top = this.top(x, z) - 1;
                 if (biome == OverworldBiome.ERODED_BADLANDS) {
                     this.pillars.raiseBadlands(blockX, blockZ, top, out, start);
-                    while (top < OverworldChunk.HEIGHT - 1 && out[start + top + 1] != OverworldChunk.AIR) top++;
+                    while (top < this.height - 1 && out[start + top + 1] != OverworldChunk.AIR) top++;
                 }
-                this.fillSurface(blockX, blockZ, top, start, out, flowing);
+                this.fillSurface(area.blender, blockX, blockZ, top, start, out, flowing);
                 if (biome == OverworldBiome.FROZEN_OCEAN || biome == OverworldBiome.DEEP_FROZEN_OCEAN) {
                     boolean deep = biome == OverworldBiome.DEEP_FROZEN_OCEAN;
                     int bottom = this.surface.minSurface();
@@ -82,23 +105,40 @@ public final class OverworldTerrainGenerator {
         return this.tops[x << 4 | z];
     }
 
+    /** The first height above the ground and the water of a column of the last chunk, x and z from 0 to 15. */
+    public int height(int x, int z) {
+        return this.top(x, z) + this.minY;
+    }
+
+    /** About where the ground of a column is, for a chunk with this blender. */
+    public int surface(Blender blender, int x, int z) {
+        this.columns.start(blender);
+        return this.columns.smoothSurface(x, z);
+    }
+
     /** Stone, fluids and air, before the caves of the carvers. */
-    private void fillGround(int minX, int minZ, byte[] out, BitSet flowing) {
+    private void fillGround(OverworldBiomes.Area area, Shaper shaper, byte[] out, BitSet flowing) {
+        int minX = area.chunkX << 4;
+        int minZ = area.chunkZ << 4;
         Aquifer aquifer = this.aquifer;
-        aquifer.start(minX >> 4, minZ >> 4);
-        int known = this.density.fill(minX >> 4, minZ >> 4, aquifer.highest(), this.densities);
-        int sea = OverworldChunk.SEA_LEVEL - OverworldChunk.MIN_Y;
+        aquifer.start(area.chunkX, area.chunkZ);
+        int atLeastY = shaper == null ? aquifer.highest() : Math.max(aquifer.highest(), shaper.top());
+        int known = this.density.fill(area.chunkX, area.chunkZ, atLeastY, area.blender, this.densities);
+        int shaped = shaper == null ? 0 : shaper.top() - this.minY + 1;
+        int sea = OverworldChunk.SEA_LEVEL - this.minY;
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
-                int start = OverworldChunk.index(x, OverworldChunk.MIN_Y, z);
+                int start = (x << 4 | z) * this.height;
                 int top = 0;
-                for (int i = 0; i < OverworldChunk.HEIGHT; i++) {
-                    int y = OverworldChunk.MIN_Y + i;
+                for (int i = 0; i < this.height; i++) {
+                    int y = this.minY + i;
                     byte block;
                     if (i >= known) {
                         block = i < sea ? OverworldChunk.WATER : OverworldChunk.AIR;
                     } else {
-                        block = aquifer.at(minX + x, y, minZ + z, this.densities[start + i]);
+                        float density = this.densities[start + i];
+                        if (i < shaped) density += (float) shaper.density(minX + x, y, minZ + z);
+                        block = aquifer.at(minX + x, y, minZ + z, density);
                         if (aquifer.isFlowing() && block != OverworldChunk.AIR) flowing.set(start + i);
                     }
                     out[start + i] = block;
@@ -110,14 +150,14 @@ public final class OverworldTerrainGenerator {
     }
 
     /** {@code ChunkTerrainBuilder.fillColumn}. */
-    private void fillSurface(int x, int z, int top, int start, byte[] out, BitSet flowing) {
+    private void fillSurface(Blender blender, int x, int z, int top, int start, byte[] out, BitSet flowing) {
         int above = 0;
         int water = OverworldSurface.NO_WATER;
         int bottom = Integer.MAX_VALUE;
         boolean opened = false;
         for (int i = top; i >= 0; i--) {
-            int y = OverworldChunk.MIN_Y + i;
-            boolean carved = this.caves.isCarved(x & 15, y, z & 15);
+            int y = this.minY + i;
+            boolean carved = this.caves.isCarved(x & 15, y, z & 15) && !blender.blocksCarver(x & 15, y, z & 15);
             byte ground = out[start + i];
             if (ground != OverworldChunk.STONE) {
                 if (ground == OverworldChunk.AIR) {

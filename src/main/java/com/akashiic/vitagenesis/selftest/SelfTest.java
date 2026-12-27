@@ -55,6 +55,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * "lit" marks.</li>
  * <li>{@code nether} and {@code nether-reload}: {@link NetherTest}, in a world of its own.</li>
  * <li>{@code nether-structures}: the structures of the Nether in its new terrain, in another new world.</li>
+ * <li>{@code overworld} and {@code overworld-reload}: {@link OverworldTest}, in a world of its own.</li>
+ * <li>{@code overworld-old} and {@code overworld-blend}: chunks of 1.7.10, and then the new surface around them.</li>
  * </ul>
  * The report is {@code vitagenesis-selftest-<phase>.txt} in the server directory.
  */
@@ -156,6 +158,16 @@ public final class SelfTest {
             case "nether":
             case "nether-reload":
                 new NetherTest(this.report(), phase.equals("nether-reload")).run();
+                return;
+            case "overworld":
+            case "overworld-reload":
+                new OverworldTest(this.report(), world).run(phase.equals("overworld-reload"));
+                return;
+            case "overworld-old":
+                new OverworldTest(this.report(), world).old();
+                return;
+            case "overworld-blend":
+                new OverworldTest(this.report(), world).blend();
                 return;
             default:
                 this.fail("unknown phase " + phase);
@@ -327,6 +339,7 @@ public final class SelfTest {
     public static void registerFeatures() {
         String phase = System.getProperty("vitagenesis.selftest.phase", "full");
         if (phase.startsWith("nether")) NetherTest.configure(phase.equals("nether-structures"));
+        if (phase.startsWith("overworld")) OverworldTest.configure(!phase.equals("overworld-old"));
         TestFeatures.register();
     }
 

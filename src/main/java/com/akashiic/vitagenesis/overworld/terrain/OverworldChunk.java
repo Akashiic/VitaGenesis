@@ -3,9 +3,10 @@ package com.akashiic.vitagenesis.overworld.terrain;
 /** The blocks {@link OverworldTerrainGenerator} makes, before they are those of a world. */
 public final class OverworldChunk {
 
-    public static final int MIN_Y = OverworldDensity.MIN_Y;
-    public static final int HEIGHT = OverworldDensity.HEIGHT;
-    public static final int SIZE = 16 * 16 * HEIGHT;
+    /** The bottom of the world of 26.4; that of a deeper one is a parameter of the generator. */
+    public static final int MIN_Y = -64;
+    /** The first height above the world. */
+    public static final int TOP = 320;
     public static final int SEA_LEVEL = 63;
 
     public static final byte AIR = 0;
@@ -49,8 +50,13 @@ public final class OverworldChunk {
 
     private OverworldChunk() {}
 
-    /** Where a block is: x and z from 0 to 15, and its height in the world. */
-    public static int index(int x, int y, int z) {
-        return (x << 4 | z) * HEIGHT + y - MIN_Y;
+    /** The number of blocks from a floor to the top of the world. */
+    public static int size(int minY) {
+        return 16 * 16 * (TOP - minY);
+    }
+
+    /** Where a block is above a floor: x and z from 0 to 15, and its height in the world. */
+    public static int index(int minY, int x, int y, int z) {
+        return (x << 4 | z) * (TOP - minY) + y - minY;
     }
 }
