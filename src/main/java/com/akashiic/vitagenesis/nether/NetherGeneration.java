@@ -72,7 +72,7 @@ public final class NetherGeneration {
     }
 
     private static void off(String reason) {
-        VitaGenesis.LOG.error("The Nether stays as it was, although nether.enabled is on: {}", reason);
+        VitaGenesis.LOG.warn("The Nether stays as it was, although nether.enabled is on: {}", reason);
     }
 
     /** Whether the Nether of this server comes from VitaGenesis. */

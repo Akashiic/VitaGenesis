@@ -9,8 +9,10 @@ public class NetherConfig {
 
     @Config.Comment({
         "Terrain, caves, biomes, plants and ores of 26.4, block by block. Everything that makes the Nether of 1.7.10 is",
-        "off then. Not tested with the modpack yet: keep it off outside of tests." })
-    @Config.DefaultBoolean(false)
+        "off then. In a world with an older Nether the new chunks meet the old ones at a hard edge: begin with a Nether",
+        "that has no chunks (without the folder DIM-1). Without Et Futurum Chrono, or if it has the crimson or warped",
+        "blocks off, the Nether stays as it was, and the log tells why." })
+    @Config.DefaultBoolean(true)
     @Config.RequiresMcRestart
     public static boolean enabled;
 }
