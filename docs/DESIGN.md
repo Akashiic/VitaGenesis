@@ -511,6 +511,10 @@ ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superf
 Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não estão na lista do Forge (o jogo os soma em
 `GenLayerBiome`), então o peso deles entra à parte.
 
+**Testes no servidor** (2026-12-27; self-test `overworld*`, Java 21, piso −128): rocha e fluidos no lugar que o porte
+manda, o mesmo depois de reiniciar, nenhum bloco mudado em chunks da 1.7.10 cercados por novos. O terreno custa 6 a 8 ms
+por chunk dentro do jogo; no TEOF 7.9, o chunk inteiro, com todos os mods, 19 a 28 ms.
+
 **O que ainda é da 1.7.10:** árvores, plantas, minérios acima de 0, lagos, masmorras e estruturas. A faixa de deepslate do
 Et Futurum até Y 22 e os blobs de granito e afins também continuam por cima do relevo novo.
 

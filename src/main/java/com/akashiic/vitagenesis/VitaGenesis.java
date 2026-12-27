@@ -73,6 +73,7 @@ public class VitaGenesis {
             .isClient()) {
             String test = System.getProperty("vitagenesis.clienttest", "false");
             if (test.equals("structures")) com.akashiic.vitagenesis.client.StructureShots.register();
+            else if (test.equals("overworld")) com.akashiic.vitagenesis.client.OverworldShots.register();
             else if (test.equals("true")) com.akashiic.vitagenesis.client.ClientSelfTest.register();
         }
         if (Boolean.getBoolean("vitagenesis.selftest")) com.akashiic.vitagenesis.selftest.SelfTest.registerFeatures();

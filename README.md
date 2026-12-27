@@ -218,6 +218,7 @@ tools/selftest.sh -128                                      # idem, piso -128
 tools/selftest.sh -64 -Petfuturum.jar=<etfuturum-...-dev.jar>  # idem, com o Et Futurum Chrono
 tools/clienttest.sh                                         # cliente headless (xvfb-run; EGL/Mesa: libegl1 libegl-mesa0 libgles2)
 tools/crucibletest.sh <cópia do servidor>                   # self-test no servidor real (Crucible + pack), linha de comando de produção
+tools/clienttest.sh overworld               # imagens do relevo novo no cliente
 tools/netherbench.sh <servidor> <cenários> <saída> <cenário>...  # tempo do Nether: 1.7.10, Netherlicious, novo, pack inteiro
 ```
 
