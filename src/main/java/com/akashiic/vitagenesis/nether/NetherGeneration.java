@@ -59,11 +59,9 @@ public final class NetherGeneration {
                 DecorationEvents.register(NetherGenerator::decoration);
                 if (api.getField("VERSION")
                     .getInt(null) >= 2) {
-                    animals = api
-                        .getMethod("spawnInNewChunk", WorldServer.class, int.class, int.class, Random.class);
+                    animals = api.getMethod("spawnInNewChunk", WorldServer.class, int.class, int.class, Random.class);
                 }
-            }
-            else off("Et Futurum Chrono refused it, see above");
+            } else off("Et Futurum Chrono refused it, see above");
         } catch (ClassNotFoundException e) {
             off("it needs Et Futurum Chrono with " + API);
         } catch (InvocationTargetException e) {

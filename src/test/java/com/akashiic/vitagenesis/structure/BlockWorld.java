@@ -97,7 +97,8 @@ final class BlockWorld extends World {
     @Override
     public boolean setBlock(int x, int y, int z, Block block, int meta, int flags) {
         // only the lava of the entrance flows at once, which in 26.4 comes after the structure
-        if (!this.scheduledUpdatesAreImmediate) this.written.put(x + " " + y + " " + z, Block.getIdFromBlock(block) << 4 | meta);
+        if (!this.scheduledUpdatesAreImmediate)
+            this.written.put(x + " " + y + " " + z, Block.getIdFromBlock(block) << 4 | meta);
         return true;
     }
 

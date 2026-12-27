@@ -91,9 +91,8 @@ class NetherStructuresParityTest {
                         (cx << 4) + 15,
                         (cz << 4) + 15);
                     start.generateStructure(world, new Random(0L), area);
-                    for (Object piece : start.getComponents())
-                        if (((StructureComponent) piece).getBoundingBox()
-                            .intersectsWith(area)) Fortresses.finish(world, (StructureComponent) piece, area);
+                    for (Object piece : start.getComponents()) if (((StructureComponent) piece).getBoundingBox()
+                        .intersectsWith(area)) Fortresses.finish(world, (StructureComponent) piece, area);
                 }
             return world.text();
         });

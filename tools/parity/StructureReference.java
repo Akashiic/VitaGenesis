@@ -151,7 +151,11 @@ public final class StructureReference {
             StructureStart bastion = this.start(BuiltinStructures.BASTION_REMNANT, seed, chunk);
             this.pieces("bastion_remnant", bastion, seed, chunk);
             this.chunks("bastion_blocks", bastion, seed, chunk);
-            this.placed("ruined_portal_nether", this.start(BuiltinStructures.RUINED_PORTAL_NETHER, seed, chunk), seed, chunk);
+            this.placed(
+                "ruined_portal_nether",
+                this.start(BuiltinStructures.RUINED_PORTAL_NETHER, seed, chunk),
+                seed,
+                chunk);
             this.placed("nether_fossil", this.start(BuiltinStructures.NETHER_FOSSIL, seed, chunk), seed, chunk);
         }
     }
@@ -254,7 +258,8 @@ public final class StructureReference {
             String value = value(state, property);
             if (name.equals("axis") && !value.equals("y") || name.equals("facing") && !value.equals("north")
                 || name.equals("half") && !value.equals("bottom")
-                || name.equals("type") && value.matches("top|double")) text.append(' ')
+                || name.equals("type") && value.matches("top|double"))
+                text.append(' ')
                     .append(name)
                     .append('=')
                     .append(value);
@@ -278,7 +283,12 @@ public final class StructureReference {
         Beardifier beard = new Beardifier(rigids, List.of(), around.inflatedBy(24));
         List<String> found = new ArrayList<>();
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < HEIGHT; y++) found.add(
-            x + " " + y + " " + z + " " + Integer.toHexString(Float.floatToIntBits(beard.sampleValue(null, x, y, z) + 0.0F)));
+            x + " "
+                + y
+                + " "
+                + z
+                + " "
+                + Integer.toHexString(Float.floatToIntBits(beard.sampleValue(null, x, y, z) + 0.0F)));
         this.write("beard", "0 0 0", found);
     }
 
@@ -286,8 +296,14 @@ public final class StructureReference {
         String all = String.join("\n", found);
         byte[] hash = MessageDigest.getInstance("SHA-1")
             .digest(all.getBytes(StandardCharsets.UTF_8));
-        this.lines.add(kind + " " + of + " " + found.size() + " " + HexFormat.of()
-            .formatHex(hash));
+        this.lines.add(
+            kind + " "
+                + of
+                + " "
+                + found.size()
+                + " "
+                + HexFormat.of()
+                    .formatHex(hash));
         if (this.values != null)
             Files.writeString(this.values.resolve((kind + " " + of).replace(' ', '_') + ".txt"), all);
     }
@@ -423,7 +439,8 @@ public final class StructureReference {
                 case "getBlockEntity":
                     if (args.length > 1) break;
                     BlockState state = this.state((BlockPos) args[0]);
-                    return state.is(Blocks.CHEST) ? new ChestBlockEntity(((BlockPos) args[0]).immutable(), state) : null;
+                    return state.is(Blocks.CHEST) ? new ChestBlockEntity(((BlockPos) args[0]).immutable(), state)
+                        : null;
                 case "getSeed":
                     return this.seed;
                 case "getRandom": // of the level, which the structure does not share

@@ -245,8 +245,7 @@ final class Fortresses extends MapGenNetherBridge {
         if (hasChest(piece)) {
             for (int x = Math.max(box.minX, area.minX); x <= Math.min(box.maxX, area.maxX); x++)
                 for (int z = Math.max(box.minZ, area.minZ); z <= Math.min(box.maxZ, area.maxZ); z++)
-                    if (world.getBlock(x, box.minY + CHEST_Y, z) == Blocks.chest)
-                        turn(world, x, box.minY + CHEST_Y, z);
+                    if (world.getBlock(x, box.minY + CHEST_Y, z) == Blocks.chest) turn(world, x, box.minY + CHEST_Y, z);
         } else if (piece instanceof StructureNetherBridgePieces.Entrance
             || piece instanceof StructureNetherBridgePieces.NetherStalkRoom) {
                 for (int x : new int[] { box.minX, box.maxX }) for (int z : new int[] { box.minZ, box.maxZ })
