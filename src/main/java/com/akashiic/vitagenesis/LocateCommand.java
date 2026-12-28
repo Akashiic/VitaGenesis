@@ -7,9 +7,11 @@ import net.minecraft.command.CommandBase;
 import net.minecraft.command.ICommandSender;
 import net.minecraft.command.WrongUsageException;
 import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.world.World;
 import net.minecraftforge.event.CommandEvent;
 
+import com.akashiic.vitagenesis.structure.ExplorationMaps;
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
 
@@ -24,6 +26,8 @@ public final class LocateCommand extends CommandBase {
 
     /** Cells of the grid of the structure in each direction. */
     private static final int CELLS = 8;
+    /** What {@code /locate} of 26.4 looks at. */
+    private static final int FAR_CELLS = 100;
 
     private final VitaGenerator generator;
 
@@ -78,7 +82,33 @@ public final class LocateCommand extends CommandBase {
                 this.locate(event.sender, kind);
                 return;
             }
-        if (this.locateOld(event.sender, id)) event.setCanceled(true);
+        if (this.locateOld(event.sender, id) || this.locateVariant(event.sender, id)) event.setCanceled(true);
+    }
+
+    /**
+     * The names that 26.4 has for one of the kinds of a structure, as {@code village_plains}.
+     *
+     * @return whether it is one of them that this world can have
+     */
+    private boolean locateVariant(ICommandSender sender, String id) {
+        World world = sender.getEntityWorld();
+        if (!Structures.hasNewPlaces(world)
+            || !ExplorationMaps.has(world, this.generator.features(world.getSeed()), id)) return false;
+        answer(sender, id, this.far(sender, id));
+        return true;
+    }
+
+    /** The first one that 26.4 finds, which is as good as the nearest one; its height is not known. */
+    private int[] far(ICommandSender sender, String id) {
+        World world = sender.getEntityWorld();
+        ChunkCoordinates from = sender.getPlayerCoordinates();
+        return ExplorationMaps.find(
+            world,
+            this.generator.features(world.getSeed()),
+            id,
+            new int[] { from.posX, from.posY, from.posZ },
+            FAR_CELLS,
+            false);
     }
 
     /** @return whether it is a structure of 1.7.10 in a world where VitaGenesis decides about their places */
@@ -102,12 +132,12 @@ public final class LocateCommand extends CommandBase {
             sender.getPlayerCoordinates().posX,
             sender.getPlayerCoordinates().posZ,
             CELLS);
-        answer(sender, kind.id, at);
+        answer(sender, kind.id, at == null && Structures.hasNewPlaces(world) ? this.far(sender, kind.id) : at);
     }
 
     private static void answer(ICommandSender sender, String id, int[] at) {
-        sender.addChatMessage(
-            new ChatComponentText(
-                at == null ? "No " + id + " found in this dimension" : id + ": " + at[0] + " " + at[1] + " " + at[2]));
+        String text = "No " + id + " found in this dimension";
+        if (at != null) text = id + ": " + at[0] + " " + (at.length == 2 ? "~ " + at[1] : at[1] + " " + at[2]);
+        sender.addChatMessage(new ChatComponentText(text));
     }
 }
