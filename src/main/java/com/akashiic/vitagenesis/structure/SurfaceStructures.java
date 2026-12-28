@@ -901,6 +901,12 @@ final class SurfaceStructures {
         return start == null ? null : start.pieces.get(0).box;
     }
 
+    /** The name that 26.4 has for the structure of a kind that starts in a chunk, or null. */
+    String name(StructureKind kind, int chunkX, int chunkZ) {
+        Start start = this.start(kind, chunkX, chunkZ, null);
+        return start == null ? null : start.structure;
+    }
+
     /** The file of a village or a camp in the biome of a chunk, where the ground is not that of 26.4, or null. */
     String file(StructureKind kind, int chunkX, int chunkZ) {
         String variant = this.variant(
