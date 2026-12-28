@@ -9,8 +9,8 @@ import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.ChunkCoordIntPair;
-import net.minecraft.world.SpawnerAnimals;
 import net.minecraft.world.WorldServer;
+import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.IChunkProvider;
 
@@ -19,7 +19,10 @@ import com.akashiic.vitagenesis.ChunkResend;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
+import com.akashiic.vitagenesis.overworld.WorldBiomes;
+import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
+import com.akashiic.vitagenesis.overworld.feature.ChunkAnimals;
 import com.akashiic.vitagenesis.overworld.feature.State;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceArea;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceFeatures;
@@ -46,6 +49,8 @@ public final class SurfaceDecoration {
     /** In the data of a chunk that waits, next to its {@link TerrainHeights}. */
     private static final String DENIED = "X";
     private static final String UNDERGROUND_DONE = "U";
+    /** In the data of a chunk that has its features, but no animals yet. */
+    private static final String ANIMALS = "A";
 
     private static final State WATER = State.of("water");
 
@@ -53,6 +58,7 @@ public final class SurfaceDecoration {
     private final SurfaceArea area;
     private final LoadedArea chunks;
     private final AreaLight light;
+    private final AnimalPlacer animals;
     private final FeatureRandom random = new FeatureRandom();
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
 
@@ -61,6 +67,7 @@ public final class SurfaceDecoration {
         this.area = new SurfaceArea(BellowAPI.getMinY(world), 256);
         this.chunks = new LoadedArea(world, oldTerrain);
         this.light = new AreaLight(world, this.chunks);
+        this.animals = new AnimalPlacer(world);
     }
 
     private static NBTTagCompound data(Chunk chunk) {
@@ -96,7 +103,7 @@ public final class SurfaceDecoration {
     public void loaded(Chunk chunk) {
         for (int x = chunk.xPosition - 1; x <= chunk.xPosition + 1; x++) {
             for (int z = chunk.zPosition - 1; z <= chunk.zPosition + 1; z++) {
-                if (this.isReady(x, z)) this.enqueue(x, z);
+                if (this.isReady(x, z) || this.isReadyForAnimals(x, z)) this.enqueue(x, z);
             }
         }
     }
@@ -115,6 +122,7 @@ public final class SurfaceDecoration {
             int x = (int) next;
             int z = (int) (next >> 32);
             if (this.isReady(x, z)) this.decorate(x, z);
+            else if (this.isReadyForAnimals(x, z)) this.addAnimals(x, z);
         } while (!this.queue.isEmpty() && System.nanoTime() - start < TICK_NANOS);
     }
 
@@ -167,18 +175,49 @@ public final class SurfaceDecoration {
         } finally {
             this.chunks.release();
         }
-        if ((denied & NO_ANIMALS) == 0) {
-            this.random.setDecorationSeed(seed, chunkX << 4, chunkZ << 4);
-            SpawnerAnimals.performWorldGenSpawning(
-                this.world,
-                this.world.getBiomeGenForCoords(chunkX << 4 | 8, chunkZ << 4 | 8),
-                chunkX << 4,
-                chunkZ << 4,
-                16,
-                16,
-                this.random);
+        if ((denied & NO_ANIMALS) == 0) data.setBoolean(ANIMALS, true);
+        for (int x = chunkX - 1; x <= chunkX + 1; x++) {
+            for (int z = chunkZ - 1; z <= chunkZ + 1; z++) if (this.isReadyForAnimals(x, z)) this.addAnimals(x, z);
         }
         GenStats.add(GenStats.OVERWORLD_DECORATION, System.nanoTime() - start);
+    }
+
+    /** Nothing grows into the chunk any more: the features of all of the 3 x 3 are placed. */
+    private boolean isReadyForAnimals(int chunkX, int chunkZ) {
+        Chunk middle = this.loaded(chunkX, chunkZ);
+        if (middle == null || !data(middle).getBoolean(ANIMALS)) return false;
+        for (int x = chunkX - 1; x <= chunkX + 1; x++) {
+            for (int z = chunkZ - 1; z <= chunkZ + 1; z++) {
+                Chunk chunk = this.loaded(x, z);
+                if (chunk == null || TerrainHeights.has(data(chunk))) return false;
+            }
+        }
+        return true;
+    }
+
+    private void addAnimals(int chunkX, int chunkZ) {
+        Chunk chunk = this.loaded(chunkX, chunkZ);
+        data(chunk).removeTag(ANIMALS);
+        chunk.setChunkModified();
+        if (!this.world.getGameRules()
+            .getGameRuleBooleanValue("doMobSpawning")) return;
+        int minX = chunkX << 4;
+        int minZ = chunkZ << 4;
+        BiomeGenBase found = this.world.getBiomeGenForCoords(minX, minZ);
+        OverworldBiome biome = WorldBiomes.official(found.biomeID);
+        long seed = this.world.getSeed();
+        Random random = ChunkAnimals.random(seed, chunkX, chunkZ);
+        if (biome != null && ChunkAnimals.begins(biome, random)) {
+            this.chunks.moveTo(chunkX, chunkZ);
+            try {
+                this.area.reset(chunkX, chunkZ, this.chunks, this.world.rand);
+                ChunkAnimals.place(this.area, biome, random, chunkX, chunkZ, this.animals);
+            } finally {
+                this.chunks.release();
+            }
+        }
+        this.random.setDecorationSeed(seed, minX, minZ);
+        this.animals.addOfOtherMods(found, minX, minZ, this.random);
     }
 
     /**
