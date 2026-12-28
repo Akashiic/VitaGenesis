@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
@@ -12,7 +11,6 @@ import java.util.TreeSet;
 
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentData;
-import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -113,15 +111,15 @@ final class Loot {
         for (JsonElement e : table.getAsJsonArray("pools")) {
             JsonObject pool = e.getAsJsonObject();
             if (!this.conditions(pool, random)) continue;
-            int rolls = Math.round(number(pool.get("rolls"), random));
-            for (int i = 0; i < rolls; i++) this.entry(pool.getAsJsonArray("entries"), random, result);
+            int rolls = integer(pool.get("rolls"), random);
+            for (int i = 0; i < rolls; i++) this.entry(pool, random, result);
         }
     }
 
-    private void entry(JsonArray entries, Random random, List<ItemStack> result) {
+    private void entry(JsonObject pool, Random random, List<ItemStack> result) {
         List<JsonObject> possible = new ArrayList<>();
         int total = 0;
-        for (JsonElement e : entries) {
+        for (JsonElement e : pool.getAsJsonArray("entries")) {
             JsonObject entry = e.getAsJsonObject();
             if (!this.conditions(entry, random)) continue;
             possible.add(entry);
@@ -153,7 +151,11 @@ final class Loot {
                     break;
             }
             for (ItemStack stack : stacks) {
-                ItemStack changed = this.modify(stack, entry, random);
+                String item = type(entry).equals("item") ? ModernState.plain(
+                    entry.get("name")
+                        .getAsString())
+                    : "";
+                ItemStack changed = this.modify(this.modify(stack, item, entry, random), item, pool, random);
                 // stacks that are too large are split
                 while (changed.stackSize > changed.getMaxStackSize())
                     result.add(changed.splitStack(changed.getMaxStackSize()));
@@ -258,7 +260,8 @@ final class Loot {
         return stack;
     }
 
-    private ItemStack modify(ItemStack stack, JsonObject entry, Random random) {
+    /** @param item what 26.4 calls it */
+    private ItemStack modify(ItemStack stack, String item, JsonObject entry, Random random) {
         for (JsonObject modifier : objects(entry.get("modifier"))) {
             if (!this.conditions(modifier, random)) continue;
             switch (type(modifier)) {
@@ -286,12 +289,20 @@ final class Loot {
                     stew(stack, modifier.getAsJsonArray("effects"), random);
                     break;
                 case "enchant_with_levels":
-                    stack = EnchantmentHelper
-                        .addRandomEnchantment(random, stack, Math.max(integer(modifier.get("levels"), random), 1));
+                    for (Enchanting.Pick pick : Enchanting.withLevels(
+                        this.data,
+                        item,
+                        integer(modifier.get("levels"), random),
+                        modifier.get("options"),
+                        name -> enchantment(name) != null,
+                        random)) stack = add(stack, enchantment(pick.name), pick.level);
                     break;
-                case "enchant_randomly":
-                    stack = this.enchant(stack, modifier.get("options"), random);
+                case "enchant_randomly": {
+                    Enchanting.Pick pick = Enchanting
+                        .randomly(this.data, item, modifier.get("options"), name -> enchantment(name) != null, random);
+                    if (pick != null) stack = add(stack, enchantment(pick.name), pick.level);
                     break;
+                }
                 case "set_enchantments":
                     for (Map.Entry<String, JsonElement> e : modifier.getAsJsonObject("enchantments")
                         .entrySet())
@@ -308,23 +319,14 @@ final class Loot {
         return stack;
     }
 
-    private ItemStack enchant(ItemStack stack, JsonElement options, Random random) {
-        List<Enchantment> possible = new ArrayList<>();
-        boolean book = stack.getItem() == Items.book;
-        for (String name : this.data.members("enchantment", options)) {
-            Enchantment enchantment = enchantment(name);
-            if (enchantment != null && (book || enchantment.canApply(stack))) possible.add(enchantment);
-        }
-        if (possible.isEmpty()) return stack;
-        Enchantment enchantment = possible.get(random.nextInt(possible.size()));
-        int min = enchantment.getMinLevel();
-        return add(stack, enchantment, min + random.nextInt(enchantment.getMaxLevel() - min + 1));
-    }
-
     private static ItemStack add(ItemStack stack, Enchantment enchantment, int level) {
         if (enchantment == null) return stack;
-        if (stack.getItem() == Items.book || stack.getItem() == Items.enchanted_book)
-            return Items.enchanted_book.getEnchantedItemStack(new EnchantmentData(enchantment, level));
+        EnchantmentData data = new EnchantmentData(enchantment, level);
+        if (stack.getItem() == Items.book) return Items.enchanted_book.getEnchantedItemStack(data);
+        if (stack.getItem() == Items.enchanted_book) {
+            Items.enchanted_book.addEnchantment(stack, data);
+            return stack;
+        }
         stack.addEnchantment(enchantment, level);
         return stack;
     }
@@ -403,10 +405,11 @@ final class Loot {
             stack.setItemDamage(splash | effect | modifier);
         }
         if (name.equals("strong_slowness")) {
-            // 1.7.10 has no potion of that strength
+            // 1.7.10 has no potion of that strength, and an arrow has an eighth of the time
+            int time = stack.getItem() == Items.potionitem ? 400 : 50;
             NBTTagList effects = new NBTTagList();
             effects.appendTag(
-                new PotionEffect(Potion.moveSlowdown.id, 400, 3).writeCustomPotionEffectToNBT(new NBTTagCompound()));
+                new PotionEffect(Potion.moveSlowdown.id, time, 3).writeCustomPotionEffectToNBT(new NBTTagCompound()));
             stack.setTagInfo("CustomPotionEffects", effects);
         }
     }
@@ -450,14 +453,30 @@ final class Loot {
     private static void stew(ItemStack stack, JsonArray effects, Random random) {
         JsonObject effect = effects.get(random.nextInt(effects.size()))
             .getAsJsonObject();
-        String name = type(effect).toLowerCase(Locale.ROOT);
-        Potion potion = name.equals("night_vision") ? Potion.nightVision
-            : name.equals("blindness") ? Potion.blindness : Potion.field_76443_y;
+        Potion potion = potion(type(effect));
         NBTTagCompound tag = new NBTTagCompound();
         tag.setByte("EffectId", (byte) potion.id);
         tag.setInteger("EffectDuration", 20 * integer(effect.get("duration"), random));
         NBTTagList list = new NBTTagList();
         list.appendTag(tag);
         stack.setTagInfo("Effects", list);
+    }
+
+    /** One of those that the stews of the loot have. */
+    private static Potion potion(String name) {
+        switch (name) {
+            case "night_vision":
+                return Potion.nightVision;
+            case "jump_boost":
+                return Potion.jump;
+            case "weakness":
+                return Potion.weakness;
+            case "blindness":
+                return Potion.blindness;
+            case "poison":
+                return Potion.poison;
+            default:
+                return Potion.field_76443_y; // saturation
+        }
     }
 }

@@ -503,6 +503,12 @@ modo sinistro; na 1.7.10 o cubo de enxofre é do tipo monstro e não aparece no 
 os da 1.7.10; as árvores grandes, as de cerejeira e
 de carvalho pálido e o bambu dos acampamentos não são plantados.
 
+**Loot.** `Loot` sorteia as tabelas da 26.4 como ela: rolagens inteiras com a mesma chance para cada número, modificadores do
+item e do grupo (a poção de respiração do tesouro enterrado). `Enchanting` escolhe os encantamentos com os custos, pesos,
+itens e exclusões da 26.4, sem os da 1.7.10: enxadas também são encantadas, e o loot traz remendo, passos gelados e
+maldições, que nenhuma mesa dá. Encantamentos de outros mods não entram nessas tabelas. Conferido sorteando as 73 tabelas
+20 mil vezes no jogo contra um cálculo à parte com os arquivos oficiais: nenhuma diferença além do acaso.
+
 **Mapas de exploração.** O item, o desenho e as trocas são do Chrono (`ExplorationMapAPI`). `Loot` cria o mapa sem destino, com o
 que a função `exploration_map` pede, e o Chrono pergunta a `ExplorationMaps` quando alguém abre o baú ou o cartógrafo
 passa a vendê-lo, como a 26.4.
