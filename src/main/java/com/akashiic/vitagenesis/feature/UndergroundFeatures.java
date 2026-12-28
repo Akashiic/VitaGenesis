@@ -19,6 +19,7 @@ import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.api.IDeepContext;
 import com.akashiic.vitagenesis.api.Step;
 import com.akashiic.vitagenesis.layer.LayerConfig;
+import com.akashiic.vitagenesis.layer.LavaOres;
 import com.akashiic.vitagenesis.layer.Ores;
 import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.noise.FloatNoise;
@@ -158,6 +159,7 @@ final class UndergroundFeatures {
             Ores.IceCaves ice = (x, y, z) -> isIn(lv, x, y, z, ICE);
             if (isOfficial(lv)) Ores.placeModded(below, salt -> old.random(cx, cz, salt), ice, veins);
             else Ores.place(below, salt -> old.random(cx, cz, salt), ice, veins);
+            LavaOres.place(below, salt -> old.random(cx, cz, salt));
             this.run(UNDERGROUND_ORES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_ORES, below, context, external);
             if (structures != null) structures.place(StructureKind.ANCIENT_CITY, below, ceiling, seed);

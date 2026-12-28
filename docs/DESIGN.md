@@ -655,6 +655,8 @@ lagos de lava, nascentes, líquen, magma submerso, sculk e as cavernas de goteja
   `OverworldAPI.setGenerated` (versão 2) e deixa de gerar faixa de deepslate, tufo, geodos, dripstone, líquen, fósseis, cobre
   e blobs nesse mundo; com o Et Futurum Requiem esse aviso não existe e a faixa de deepslate dele continua por cima.
 - **Minérios de outros mods** continuam vindo deles, e os de `layer.ores` abaixo de 0 continuam vindo daqui.
+- **Rubi do OreSpawn** (`LavaOres`): o mod só o põe debaixo de lava entre Y 6 e 50, e o mar de lava do Y 10 não existe
+  mais. Sem ele aqui, debaixo da lava do fundo, não haveria nenhum no mundo novo.
 - **`overworld.oldOres`.** Os minérios e blobs da 1.7.10 e do Et Futurum ficam de Y 0 para cima, e abaixo ficam os da
   camada profunda. O resto do subterrâneo é igual.
 - **Outros pisos.** Os sorteios da 26.4 abaixo de 0 só valem com piso −64, sem multiplicador de minérios. Nos outros casos
