@@ -44,6 +44,9 @@ public final class DecorBlocks {
         set(FeatureBlocks.RED_MUSHROOM, Blocks.red_mushroom);
         find(NetherChunk.BASALT, "basalt", missing);
         find(NetherChunk.BLACKSTONE, "blackstone", missing);
+        // the walls of bastions are not the ground: no glowstone hangs under them
+        worked(NetherChunk.BASALT, 1, 5, 9);
+        worked(NetherChunk.BLACKSTONE, 1, 2, 3, 4);
         find(NetherChunk.SOUL_SOIL, "soul_soil", missing);
         find(NetherChunk.CRIMSON_NYLIUM, "nylium", missing);
         find(NetherChunk.WARPED_NYLIUM, "nylium", 1, missing);
@@ -92,6 +95,12 @@ public final class DecorBlocks {
         byte[] codes = CODES.get(block);
         if (codes == null) CODES.put(block, codes = filled(code));
         codes[meta] = code;
+    }
+
+    /** Polished blocks and bricks that Et Futurum has as metadata of the raw stone. */
+    private static void worked(byte code, int... metas) {
+        byte[] codes = CODES.get(BLOCKS[code]);
+        if (codes != null) for (int meta : metas) codes[meta] = FeatureBlocks.FOREIGN_SOLID;
     }
 
     private static void set(byte code, Block block) {
