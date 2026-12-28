@@ -589,7 +589,8 @@ profunda, nem plantas, nem estruturas.
 **Biomas de outros mods.** Regiões de uns 400 blocos sorteiam um bioma das listas do `BiomeManager` do clima, pelo peso, e
 ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superfície dele próprio (`genTerrainBlocks`).
 Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não estão na lista do Forge (o jogo os soma em
-`GenLayerBiome`), então o peso deles entra à parte.
+`GenLayerBiome`), então o peso deles entra à parte. Quando dois biomas têm o mesmo número, vale o que o jogo guardou, e só
+se ele também estiver numa das listas: senão um bioma de outra dimensão nasceria no mundo normal (aviso no log).
 
 As Luminous Cliffs, a margem delas e o Rainbow Stream (ChromatiCraft) não estão nas listas: o DragonAPI os põe nas camadas
 de bioma da 1.7.10. `DragonBiomes` pergunta a ele por reflexão, uma vez, e os coloca do mesmo jeito: o rio dentro da
