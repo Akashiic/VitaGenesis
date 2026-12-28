@@ -31,6 +31,11 @@ abstract class WorldLevel implements StructureLevel {
 
     abstract void put(int x, int y, int z, Block block, int meta);
 
+    /** What 26.4 calls the biome of a column, or null for one of another mod. */
+    String biome(int x, int z) {
+        return null;
+    }
+
     /** The tile entity of a block that was put there. */
     abstract TileEntity tile(int x, int y, int z);
 
@@ -68,6 +73,7 @@ abstract class WorldLevel implements StructureLevel {
         if (p == null || !this.contains(x, y, z)) return;
         this.put(x, y, z, p.block, p.meta);
         if (!p.block.hasTileEntity(p.meta)) return;
+        this.writer.loot.enter(this.biome(x, z));
         NBTTagCompound data = this.writer.tile(state, nbt, random(this.seed, x, y, z));
         if (!data.hasNoTags()) TileData.merge(this.tile(x, y, z), data);
     }

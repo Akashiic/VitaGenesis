@@ -173,13 +173,7 @@ public final class CaveReference {
         SharedConstants.tryDetectVersion();
         java.io.PrintStream out = System.out;
         Bootstrap.bootStrap();
-        // stays open for the structure files
-        MultiPackResourceManager data = new MultiPackResourceManager(
-            PackType.SERVER_DATA,
-            List.of(ServerPacksSource.createVanillaPackSource().fullResources()));
-        TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
-            .forEach(Registry.PendingTags::apply);
-        files = withFiles(data);
+        files = withFiles(openData());
         HolderLookup.Provider registries = VanillaRegistries.createWorldLookup();
         Path values = args.length > 1 ? Files.createDirectories(Path.of(args[1])) : null;
         List<String> lines = java.util.Arrays.stream(SEEDS)
@@ -197,26 +191,53 @@ public final class CaveReference {
         System.exit(0);
     }
 
-    private static ServerLevel withFiles(ResourceManager data) throws IOException {
+    /** The files of the game, whose tags it loads. */
+    static ResourceManager openData() {
+        // stays open for the structure files
+        MultiPackResourceManager data = new MultiPackResourceManager(
+            PackType.SERVER_DATA,
+            List.of(ServerPacksSource.createVanillaPackSource().fullResources()));
+        TagLoader.loadTagsForExistingRegistries(data, RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY))
+            .forEach(Registry.PendingTags::apply);
+        return data;
+    }
+
+    static StructureTemplateManager files(ResourceManager data) throws IOException {
         Path saves = Files.createTempDirectory("parity");
-        StructureTemplateManager templates = new StructureTemplateManager(
+        return new StructureTemplateManager(
             data,
             LevelStorageSource.createDefault(saves)
                 .createAccess("none"),
             DataFixers.getDataFixer(),
             BuiltInRegistries.BLOCK);
+    }
+
+    private static ServerLevel withFiles(ResourceManager data) throws IOException {
         try {
-            Field field = Unsafe.class.getDeclaredField("theUnsafe");
-            field.setAccessible(true);
-            Unsafe unsafe = (Unsafe) field.get(null);
-            Object server = unsafe.allocateInstance(DedicatedServer.class);
-            set(unsafe, server, MinecraftServer.class, StructureTemplateManager.class, templates);
-            ServerLevel level = (ServerLevel) unsafe.allocateInstance(ServerLevel.class);
-            set(unsafe, level, ServerLevel.class, MinecraftServer.class, server);
+            ServerLevel level = (ServerLevel) unsafe().allocateInstance(ServerLevel.class);
+            addFiles(level, files(data));
             return level;
         } catch (ReflectiveOperationException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /** Gives a level that was made without its constructor a server that has the structure files, and nothing else. */
+    static void addFiles(ServerLevel level, StructureTemplateManager templates) {
+        try {
+            Unsafe unsafe = unsafe();
+            Object server = unsafe.allocateInstance(DedicatedServer.class);
+            set(unsafe, server, MinecraftServer.class, StructureTemplateManager.class, templates);
+            set(unsafe, level, ServerLevel.class, MinecraftServer.class, server);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private static Unsafe unsafe() throws ReflectiveOperationException {
+        Field field = Unsafe.class.getDeclaredField("theUnsafe");
+        field.setAccessible(true);
+        return (Unsafe) field.get(null);
     }
 
     @SuppressWarnings("deprecation")

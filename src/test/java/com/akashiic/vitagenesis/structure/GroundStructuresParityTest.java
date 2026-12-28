@@ -214,7 +214,7 @@ class GroundStructuresParityTest {
 
     @Test
     void desertPyramids() throws IOException {
-        temples("desert_pyramids", Temples.PYRAMIDS, 500, ComponentScatteredFeaturePieces.DesertPyramid.class);
+        temples("desert_pyramids", Temples.PYRAMIDS, 500, DesertPyramid.class);
     }
 
     @Test

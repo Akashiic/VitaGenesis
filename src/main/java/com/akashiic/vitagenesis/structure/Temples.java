@@ -12,7 +12,10 @@ import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureStart;
 
-/** Desert pyramids, jungle temples and swamp huts of 1.7.10 at the places of 26.4, which has a grid for each. */
+/**
+ * Desert pyramids, jungle temples and swamp huts at the places of 26.4, which has a grid for each. The pyramids there
+ * are also those of 26.4, the others are the ones of 1.7.10.
+ */
 final class Temples extends MapGenScatteredFeature {
 
     static final StructureGrid PYRAMIDS = new StructureGrid(14357617, 32, 8, false);
@@ -58,7 +61,7 @@ final class Temples extends MapGenScatteredFeature {
         Random random = StructureGrid.random(seed, chunkX, chunkZ);
         if (PYRAMIDS.isStart(seed, chunkX, chunkZ) && ground.onGround("desert_pyramid", chunkX, chunkZ)
             && ground.lowest(x, z, PYRAMID, PYRAMID) >= GroundStructures.SEA_LEVEL) {
-            StructureComponent pyramid = new ComponentScatteredFeaturePieces.DesertPyramid(random, x, z);
+            StructureComponent pyramid = new DesertPyramid(random, x, z);
             StructureBoundingBox box = pyramid.getBoundingBox();
             // 1.7.10 has them all at the same height
             box.offset(0, lowest(ground, box) - random.nextInt(SUNK) - box.minY, 0);
