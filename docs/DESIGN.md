@@ -561,7 +561,7 @@ e `/locate`.
 
 ### 8.7 Superfície da 26.4 (porte da 26.4.1)
 
-Pacote `overworld`, ligado por padrão desde 2026-12-27, depois dos testes no TEOF com Crucible (`overworld.enabled`). Vale para a dimensão 0, em mundo do tipo padrão, com o
+Pacote `overworld`, ligado por padrão desde 2026-12-27, depois dos testes no TEOF com Crucible (`overworld.enabled`). Vale para a dimensão 0, em mundo dos tipos padrão, biomas grandes e amplificado, com o
 gerador e o `WorldChunkManager` originais, e só para chunks novos. Um chunk novo é gerado inteiro de uma vez, do piso ao
 Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
 
@@ -577,6 +577,13 @@ Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
 **Fidelidade.** Com o piso em −64, os blocos são os da 26.4.1, um por um (`OverworldParityTest`, 360 chunks em 3
 sementes). Com piso mais baixo, tudo de Y 0 para cima continua igual, o que fica preso ao fundo (lava, piso, veios de
 ferro) acompanha o piso, e carvers a mais preenchem o que passa de −64.
+
+**Tipos de mundo** (`WorldShape`, 2026-12-28). Biomas grandes: clima, continentes e erosão usam os ruídos `_large` da
+26.4, quatro vezes mais largos. Amplificado: as curvas de relevo da 26.4 com os valores mudados (as da costa ficam); lá as
+montanhas somem perto do Y 320, e aqui perto do Y 256, porque um chunk da 1.7.10 não vai além. Nelas o topo do mundo ainda
+é bioma de caverna, por isso o bioma da coluna vem de `Area.surface`. Nas mesmas sementes, o chão é o do servidor da
+26.4.1 (`WorldShapeTest`). Num mundo plano o VitaGenesis não faz nada na dimensão 0 (`LayerConfig.covers`): nem camada
+profunda, nem plantas, nem estruturas.
 
 **Biomas de outros mods.** Regiões de uns 400 blocos sorteiam um bioma das listas do `BiomeManager` do clima, pelo peso, e
 ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superfície dele próprio (`genTerrainBlocks`).

@@ -20,6 +20,7 @@ import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.FluidActivation;
+import com.akashiic.vitagenesis.overworld.noise.WorldShape;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
@@ -118,7 +119,8 @@ public final class OverworldGeneration {
         IChunkProvider provider = unwrap(world.theChunkProviderServer.currentChunkProvider);
         WorldType type = world.getWorldInfo()
             .getTerrainType();
-        if (type != WorldType.DEFAULT) {
+        WorldShape shape = WorldShape.of(type);
+        if (shape == null) {
             off("the type of the world is " + type.getWorldTypeName());
         } else if (provider == null || provider.getClass() != ChunkProviderGenerate.class
             || world.provider.worldChunkMgr.getClass() != WorldChunkManager.class) {
@@ -127,7 +129,7 @@ public final class OverworldGeneration {
                 off("dimension 0 is not in layer.dimensions, or has no deep layer in Below Core");
             } else {
                 WorldBiomes.resolve();
-                OverworldChunkManager manager = new OverworldChunkManager(world.getSeed());
+                OverworldChunkManager manager = new OverworldChunkManager(world.getSeed(), shape);
                 world.provider.worldChunkMgr = manager;
                 building = world;
                 try {

@@ -49,6 +49,13 @@ public final class OverworldBiomes {
         return OverworldBiome.of(biomes.at(depth(cellY, offset), last == null ? -1 : (byte) last.ordinal()));
     }
 
+    /** The biome of the ground of a cell, never one of a cave. */
+    public OverworldBiome surface(ColumnCache columns, int cellX, int cellZ) {
+        BiomeTable.Column biomes = new BiomeTable.Column();
+        this.find(columns, cellX, cellZ, biomes);
+        return OverworldBiome.of(biomes.surface);
+    }
+
     /**
      * The biome at the surface of a cell if there was no river or beach: that of the ground next to it, with the same
      * climate.
@@ -112,6 +119,7 @@ public final class OverworldBiomes {
         private final int cellX;
         private final int cellZ;
         private final byte[] cells = new byte[SIZE * SIZE * SIZE_Y];
+        private final byte[] surfaces = new byte[SIZE * SIZE];
         /** The ids of the biomes that come from old terrain, or -1; null if there are none. */
         private int[] old;
         private long present;
@@ -127,6 +135,7 @@ public final class OverworldBiomes {
                 for (int z = 0; z < SIZE; z++) {
                     float offset = OverworldBiomes.this.find(columns, this.cellX + x, this.cellZ + z, biomes);
                     int at = (x * SIZE + z) * SIZE_Y;
+                    this.surfaces[x * SIZE + z] = biomes.surface;
                     for (int y = 0; y < SIZE_Y; y++) {
                         int cellY = Math.min(Math.max(MIN_CELL_Y + y, BOTTOM_CELL_Y), TOP_CELL_Y);
                         byte biome = biomes.at(depth(cellY, offset));
@@ -149,6 +158,7 @@ public final class OverworldBiomes {
             Arrays.fill(this.old, from, at + SIZE_Y, id);
             if (official == null) return;
             Arrays.fill(this.cells, from, at + SIZE_Y, (byte) official.ordinal());
+            this.surfaces[at / SIZE_Y] = (byte) official.ordinal();
             this.present |= 1L << official.ordinal();
         }
 
@@ -164,6 +174,14 @@ public final class OverworldBiomes {
 
         public OverworldBiome at(int x, int y, int z) {
             return OverworldBiome.of(this.cells[this.cell(x, y, z)]);
+        }
+
+        /**
+         * The biome of the ground of a column, never one of a cave. The high mountains of an amplified world have cave
+         * biomes up to the top of the world.
+         */
+        public OverworldBiome surface(int x, int z) {
+            return OverworldBiome.of(this.surfaces[this.cell(x, TOP - 1, z) / SIZE_Y]);
         }
 
         /** The id of the biome of old terrain that is the one of a block, or -1. */
