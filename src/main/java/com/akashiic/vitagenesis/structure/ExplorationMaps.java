@@ -131,13 +131,15 @@ public final class ExplorationMaps {
 
     /** Whether a world can have a structure with one of the names of 26.4. */
     public static boolean has(World world, CaveFeatures features, String structure) {
-        return Structures.isOpen() && new ExplorationMaps(world, features).search(structure) != null;
+        return Structures.isOpen() && Structures.wantedIn(world)
+            && new ExplorationMaps(world, features).search(structure) != null;
     }
 
     /** As {@link #find(String, int[], int, boolean)}, in a world of the running server. */
     public static int[] find(World world, CaveFeatures features, String destination, int[] from, int radius,
         boolean skipKnown) {
-        return Structures.isOpen() ? new ExplorationMaps(world, features).find(destination, from, radius, skipKnown)
+        return Structures.isOpen() && Structures.wantedIn(world)
+            ? new ExplorationMaps(world, features).find(destination, from, radius, skipKnown)
             : null;
     }
 

@@ -1,7 +1,5 @@
 package com.akashiic.vitagenesis.structure;
 
-import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
-import com.akashiic.bellow.api.IDeepRegion;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -28,9 +26,11 @@ import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 
+import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.TileData;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.surface.OceanLife;
 import com.google.gson.JsonObject;

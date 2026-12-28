@@ -1,7 +1,5 @@
 package com.akashiic.vitagenesis.structure;
 
-import com.akashiic.vitagenesis.layer.LayerConfig;
-import com.akashiic.bellow.api.IDeepRegion;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -21,11 +19,13 @@ import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.bellow.api.IDeepChunk;
+import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 
@@ -485,7 +485,7 @@ public final class Structures {
 
     /** The nearest structure of 1.7.10 of a world for which {@link #hasNewPlaces}: {x, y, z}, or null. */
     public static int[] locateOld(World world, String id, int x, int z) {
-        return old(world).locate(world, id, x, z);
+        return wantedIn(world) ? old(world).locate(world, id, x, z) : null;
     }
 
     /** The nearest structure of a kind within so many cells of its grid: {x, y, z}, or null. */

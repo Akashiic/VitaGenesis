@@ -13,8 +13,8 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
-import com.akashiic.vitagenesis.overworld.WorldBiomes;
 import com.akashiic.vitagenesis.overworld.OverworldGenerator;
+import com.akashiic.vitagenesis.overworld.WorldBiomes;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;

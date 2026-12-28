@@ -1,8 +1,7 @@
 package com.akashiic.vitagenesis.structure;
 
-import net.minecraftforge.common.BiomeDictionary;
-import java.util.Collections;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +9,7 @@ import java.util.Random;
 import java.util.Set;
 
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraftforge.common.BiomeDictionary;
 
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
