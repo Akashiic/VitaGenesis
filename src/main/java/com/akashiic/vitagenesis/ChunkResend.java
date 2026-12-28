@@ -18,7 +18,9 @@ public final class ChunkResend {
      */
     public static void sections(World world, Chunk chunk, int sections) {
         chunk.setChunkModified();
+        // No player manager yet: some mods have chunks made while the world itself is still being made
         if (sections == 0 || !(world instanceof WorldServer server)
+            || server.getPlayerManager() == null
             || !server.getPlayerManager()
                 .func_152621_a(chunk.xPosition, chunk.zPosition))
             return;

@@ -82,22 +82,17 @@ public final class WorldEvents {
         World world = OverworldGeneration.building();
         if (world == null) return;
         Class<?> generator = event.newGen.getClass();
-        switch (event.type) {
-            case STRONGHOLD:
-                if (generator == MapGenStronghold.class) event.newGen = new Strongholds(world);
-                else keep(event);
-                break;
-            case MINESHAFT:
-                if (generator == MapGenMineshaft.class || Mineshafts.isMesa(generator))
-                    event.newGen = new Mineshafts(world, Mineshafts.isMesa(generator));
-                else keep(event);
-                break;
-            case SCATTERED_FEATURE:
-                if (generator == MapGenScatteredFeature.class) event.newGen = new Temples(world);
-                else keep(event);
-                break;
-            default:
-                break;
+        // Not a switch: its table is made once, and would fail on types that other mods add later.
+        if (event.type == InitMapGenEvent.EventType.STRONGHOLD) {
+            if (generator == MapGenStronghold.class) event.newGen = new Strongholds(world);
+            else keep(event);
+        } else if (event.type == InitMapGenEvent.EventType.MINESHAFT) {
+            if (generator == MapGenMineshaft.class || Mineshafts.isMesa(generator))
+                event.newGen = new Mineshafts(world, Mineshafts.isMesa(generator));
+            else keep(event);
+        } else if (event.type == InitMapGenEvent.EventType.SCATTERED_FEATURE) {
+            if (generator == MapGenScatteredFeature.class) event.newGen = new Temples(world);
+            else keep(event);
         }
     }
 
