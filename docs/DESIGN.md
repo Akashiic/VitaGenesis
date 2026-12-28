@@ -535,6 +535,7 @@ gerador do mundo faz e que são descartados.
 | escolha | motivo |
 |---|---|
 | `Fortresses` estende o `MapGenNetherBridge` e usa as peças da 1.7.10 | a planta não mudou desde então: com o sorteio da 26.4 sai a mesma; o `Fortress.dat` e as consultas de outros mods seguem valendo |
+| a fortaleza é construída na decoração, chunk por chunk, entre os deltas e os minérios (`NetherDecoration.Fortresses`) | é a ordem da 26.4; antes, na população, os pilares ficavam prontos antes das colunas de basalto e as atravessavam |
 | as consultas da fortaleza olham só as células da grade perto da posição | são feitas a cada mob que tenta nascer; a 1.7.10 percorre todas as fortalezas já geradas |
 | fortaleza começada antes do VitaGenesis continua, e nada novo nasce por cima | nada de meia estrutura |
 | o portal é montado inteiro de uma vez num nível virtual e cada chunk escreve a sua parte | os sorteios dele dependem dos blocos que encontra |

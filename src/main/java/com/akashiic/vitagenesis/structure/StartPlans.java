@@ -157,7 +157,7 @@ final class StartPlans {
         if (data != null) save(start, data);
     }
 
-    private static void save(StructureStart start, MapGenStructureData data) {
+    static void save(StructureStart start, MapGenStructureData data) {
         int x = start.func_143019_e();
         int z = start.func_143018_f();
         data.func_143043_a(start.func_143021_a(x, z), x, z);
