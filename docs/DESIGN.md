@@ -664,6 +664,8 @@ lagos de lava, nascentes, líquen, magma submerso, sculk e as cavernas de goteja
   `OverworldAPI.setGenerated` (versão 2) e deixa de gerar faixa de deepslate, tufo, geodos, dripstone, líquen, fósseis, cobre
   e blobs nesse mundo; com o Et Futurum Requiem esse aviso não existe e a faixa de deepslate dele continua por cima.
 - **Minérios de outros mods** continuam vindo deles, e os de `layer.ores` abaixo de 0 continuam vindo daqui.
+- **Rubi do OreSpawn** (`LavaOres`): o mod só o põe debaixo de lava entre Y 6 e 50, e o mar de lava do Y 10 não existe
+  mais. Sem ele aqui, debaixo da lava do fundo, não haveria nenhum no mundo novo.
 - **`overworld.oldOres`.** Os minérios e blobs da 1.7.10 e do Et Futurum ficam de Y 0 para cima, e abaixo ficam os da
   camada profunda. O resto do subterrâneo é igual.
 - **Outros pisos.** Os sorteios da 26.4 abaixo de 0 só valem com piso −64, sem multiplicador de minérios. Nos outros casos
@@ -723,7 +725,9 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
 - **Empate de biomas.** Quando dois biomas estão à mesma distância, a busca da 26.4 fica com o último que achou.
   O lugar das fortalezas depende disso (`OverworldGround.biome` com `last`).
 - **Biomas de outros mods** não têm as estruturas do bioma que substituem; valem as listas da configuração. As que ficam
-  no fundo (minas, cidade, câmaras) não olham para eles.
+  no fundo (minas, cidade, câmaras, ruínas de trilha) não olham para eles. Mansões e cabanas de bruxa são raras e só têm
+  um tipo de bioma: ficam se o bioma do outro mod também for floresta ou pântano (`BiomeDictionary`). Sem isso, no TEOF
+  3 de 5 mansões sumiam e os mapas levavam a 9 mil blocos.
 - **Outro mod** que troque o gerador de um tipo fica com ele, também na divisa; o log avisa.
 
 **Paridade.** `GroundStructuresParityTest` compara com o gerador da 26.4.1 (`tools/parity/GroundReference.java`), em 3
