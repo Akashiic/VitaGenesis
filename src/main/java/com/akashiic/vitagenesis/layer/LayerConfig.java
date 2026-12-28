@@ -1,5 +1,8 @@
 package com.akashiic.vitagenesis.layer;
 
+import net.minecraft.world.World;
+import net.minecraft.world.WorldProviderSurface;
+import net.minecraft.world.WorldType;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.gtnewhorizon.gtnhlib.config.Config;
 
@@ -56,4 +59,20 @@ public class LayerConfig {
         "  discardOnAir: chance (0..1) to skip each block touching air (1.18 buried ores use 0.5..1). Default 0." })
     @Config.DefaultStringList({})
     public static String[] extraOres;
+
+    /**
+     * Whether VitaGenesis generates in a dimension: {@link #dimensions}, but not in a flat world, which has nothing but
+     * its layers and villages.
+     */
+    public static boolean covers(World world) {
+        if (dimensions == null || isFlat(world)) return false;
+        for (int d : dimensions) if (d == world.provider.dimensionId) return true;
+        return false;
+    }
+
+    /** The Nether and the End of a flat world are like those of the others. */
+    public static boolean isFlat(World world) {
+        return world.provider instanceof WorldProviderSurface && world.getWorldInfo()
+            .getTerrainType() == WorldType.FLAT;
+    }
 }

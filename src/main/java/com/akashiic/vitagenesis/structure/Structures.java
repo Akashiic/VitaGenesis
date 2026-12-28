@@ -1,5 +1,6 @@
 package com.akashiic.vitagenesis.structure;
 
+import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.bellow.api.IDeepRegion;
 import java.io.File;
 import java.io.IOException;
@@ -211,7 +212,7 @@ public final class Structures {
         int dimension = world.provider.dimensionId;
         if (!SURFACE.containsKey(dimension)) {
             List<StructureKind> kinds = new ArrayList<>();
-            if (contains(StructureConfig.surfaceDimensions, dimension)) {
+            if (contains(StructureConfig.surfaceDimensions, dimension) && !LayerConfig.isFlat(world)) {
                 kinds.add(StructureKind.MANSION);
                 kinds.add(StructureKind.PILLAGER_OUTPOST);
                 kinds.add(StructureKind.VILLAGE);
