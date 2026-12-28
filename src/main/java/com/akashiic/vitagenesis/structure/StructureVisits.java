@@ -18,8 +18,10 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.relauncher.ReflectionHelper;
 
-/** Gives the advancements of Et Futurum for finding a bastion remnant and opening one of its chests. */
-public final class BastionVisits {
+/**
+ * Gives the advancements of Et Futurum for finding a bastion remnant or an end city and opening a chest of a bastion.
+ */
+public final class StructureVisits {
 
     private static final String API = "ganymedes01.etfuturum.api.AdvancementAPI";
     /** The game looks where a player is once a second. */
@@ -27,14 +29,14 @@ public final class BastionVisits {
 
     private Method award;
 
-    private BastionVisits(Method award) {
+    private StructureVisits(Method award) {
         this.award = award;
     }
 
     /** @return null if the installed Et Futurum has no advancements for it */
-    public static BastionVisits create() {
+    public static StructureVisits create() {
         try {
-            return new BastionVisits(
+            return new StructureVisits(
                 Class.forName(API)
                     .getMethod("award", EntityPlayer.class, String.class));
         } catch (ReflectiveOperationException | LinkageError e) {
@@ -47,12 +49,17 @@ public final class BastionVisits {
         EntityPlayer player = event.player;
         if (event.phase != TickEvent.Phase.END || !(player instanceof EntityPlayerMP)
             || player.ticksExisted % INTERVAL != 0) return;
+        this.find(player, StructureKind.BASTION, "find_bastion");
+        this.find(player, StructureKind.END_CITY, "find_end_city");
+    }
+
+    private void find(EntityPlayer player, StructureKind kind, String name) {
         if (Structures.inside(
             player.worldObj,
-            StructureKind.BASTION,
+            kind,
             MathHelper.floor_double(player.posX),
             MathHelper.floor_double(player.posY),
-            MathHelper.floor_double(player.posZ))) this.award(player, "find_bastion");
+            MathHelper.floor_double(player.posZ))) this.award(player, name);
     }
 
     /** Posted every tick for as long as the chest is open. */
@@ -76,7 +83,7 @@ public final class BastionVisits {
             this.award.invoke(null, player, name);
         } catch (IllegalAccessException | InvocationTargetException e) {
             this.award = null;
-            VitaGenesis.LOG.warn("No advancements for bastion remnants", e);
+            VitaGenesis.LOG.warn("No advancements for structures", e);
         }
     }
 }

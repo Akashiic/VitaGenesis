@@ -38,8 +38,8 @@ import net.minecraftforge.event.entity.player.PlayerOpenContainerEvent;
 
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
-import com.akashiic.vitagenesis.structure.BastionVisits;
 import com.akashiic.vitagenesis.structure.StructureKind;
+import com.akashiic.vitagenesis.structure.StructureVisits;
 import com.akashiic.vitagenesis.structure.Structures;
 import com.mojang.authlib.GameProfile;
 
@@ -376,17 +376,18 @@ public final class StructureTest {
         int pots = tiles.getOrDefault("FlowerPot", 0);
         if (kind == StructureKind.MANSION) this.report
             .check(pots > 0 && emptyPots == 0, kind.id + " flower pots: " + pots + ", " + emptyPots + " empty");
-        if (kind == StructureKind.BASTION) this.advancements(world, chest);
+        if (kind == StructureKind.BASTION) this.advancements(world, chest, "find_bastion", "loot_bastion");
+        if (kind == StructureKind.END_CITY) this.advancements(world, chest, "find_end_city");
         if (kind == StructureKind.FORTRESS || kind == StructureKind.BASTION || kind == StructureKind.END_CITY)
             this.command(world, kind, at);
         this.spawns(world, kind, kind == StructureKind.FORTRESS ? spawner : at);
     }
 
-    /** Those for being in a bastion and for opening one of its chests, and none outside. */
-    private void advancements(WorldServer world, int[] chest) {
-        BastionVisits visits = BastionVisits.create();
+    /** Those for being in a structure and for opening one of its chests, and none outside. */
+    private void advancements(WorldServer world, int[] chest, String... expected) {
+        StructureVisits visits = StructureVisits.create();
         if (visits == null) {
-            this.report.line("no advancements: Et Futurum has none for bastions");
+            this.report.line("no advancements: Et Futurum has none");
             return;
         }
         MinecraftServer server = MinecraftServer.getServer();
@@ -400,7 +401,7 @@ public final class StructureTest {
         Object listener = new AchievementListener(player, awarded);
         MinecraftForge.EVENT_BUS.register(listener);
         TickEvent.PlayerTickEvent tick = new TickEvent.PlayerTickEvent(TickEvent.Phase.END, player);
-        player.setPosition(chest[0] + 0.5D, 126, chest[2] + 0.5D);
+        player.setPosition(chest[0] + 0.5D, 250, chest[2] + 0.5D);
         visits.tick(tick);
         String before = awarded.toString();
         player.setPosition(chest[0] + 0.5D, chest[1], chest[2] + 0.5D);
@@ -411,11 +412,12 @@ public final class StructureTest {
         visits.opened(new PlayerOpenContainerEvent(player, player.openContainer));
         MinecraftForge.EVENT_BUS.unregister(listener);
         this.report.check(
-            before.equals("[]") && awarded.toString()
-                .contains("find_bastion")
-                && awarded.toString()
-                    .contains("loot_bastion"),
-            "bastion advancements: " + awarded + ", outside " + before);
+            before.equals("[]") && awarded.size() == expected.length
+                && Arrays.stream(expected)
+                    .allMatch(
+                        name -> awarded.stream()
+                            .anyMatch(id -> id.endsWith(name))),
+            "advancements: " + awarded + ", outside " + before);
     }
 
     public static final class AchievementListener {
