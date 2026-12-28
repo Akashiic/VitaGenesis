@@ -23,6 +23,7 @@ import com.akashiic.vitagenesis.feature.FluidActivation;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
+import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.structure.OverworldGround;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
@@ -142,12 +143,16 @@ public final class OverworldGeneration {
         }
     }
 
-    /** Et Futurum Chrono has generators for the old ground: deepslate, stones, geodes, dripstone and others. */
+    /**
+     * Et Futurum Chrono has generators for the old ground: deepslate, stones, geodes, dripstone and others, and some
+     * structures.
+     */
     private static void announce(World world) {
         try {
-            Class.forName("ganymedes01.etfuturum.api.OverworldAPI")
-                .getMethod("setGenerated", World.class, boolean.class)
+            Class<?> api = Class.forName("ganymedes01.etfuturum.api.OverworldAPI");
+            api.getMethod("setGenerated", World.class, boolean.class)
                 .invoke(null, world, !OverworldConfig.oldOres);
+            Structures.replace(api, world);
         } catch (ReflectiveOperationException | LinkageError e) {
             VitaGenesis.LOG.warn(
                 "This Et Futurum does not know about the ground of 26.4 (or there is none): what it generates itself, "

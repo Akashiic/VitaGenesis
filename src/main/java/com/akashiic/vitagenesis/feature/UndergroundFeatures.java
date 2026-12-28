@@ -156,6 +156,7 @@ final class UndergroundFeatures {
                 old.random(cx, cz, CaveFeatures.SALT_TRIAL_CHAMBERS));
             this.run(UNDERGROUND_STRUCTURES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, below, context, external);
+            Structures.decorate(region, region::flow, seed);
             Ores.Veins veins = OreVein.below(lv);
             Ores.IceCaves ice = (x, y, z) -> isIn(lv, x, y, z, ICE);
             if (isOfficial(lv)) Ores.placeModded(below, salt -> old.random(cx, cz, salt), ice, veins);

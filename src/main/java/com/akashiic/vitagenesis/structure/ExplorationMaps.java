@@ -167,6 +167,8 @@ public final class ExplorationMaps {
         switch (name) {
             case "treasure":
                 return StructureKind.BURIED_TREASURE.id;
+            case "ocean_monument":
+                return StructureKind.MONUMENT.id;
             case "woodland_mansion":
                 return StructureKind.MANSION.id;
             case "buried_trial_chambers":

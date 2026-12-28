@@ -521,6 +521,11 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
         }
 
         @Override
+        public void column(int x, int z, byte[] out) {
+            this.heights.column(x, z, out);
+        }
+
+        @Override
         public boolean isOld(int chunkX, int chunkZ) {
             return OverworldGenerator.this.oldTerrain.isOld(chunkX, chunkZ);
         }

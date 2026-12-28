@@ -188,6 +188,7 @@ public final class LegacyBlocks {
         add("sandstone_slab", MC + "stone_slab@1");
         add("cobblestone_slab", MC + "stone_slab@3");
         add("brick_slab", MC + "stone_slab@4");
+        add("stone_slab", EF + "stone_slab", MC + "stone_slab");
         add("stone_brick_slab", MC + "stone_slab@5");
         add("nether_brick_slab", MC + "stone_slab@6");
         add("quartz_slab", MC + "stone_slab@7");
@@ -202,6 +203,9 @@ public final class LegacyBlocks {
         add("diorite_slab", EF + "stone_slab_2@2", MC + "stone_slab");
         add("mossy_cobblestone_slab", EF + "stone_slab@1", MC + "stone_slab@3");
         add("mossy_stone_brick_slab", EF + "stone_slab@2", MC + "stone_slab@5");
+        add("mossy_stone_brick_stairs", EF + "mossy_stone_brick_stairs", MC + "stone_brick_stairs");
+        add("stone_brick_wall", EF + "stone_wall", MC + "cobblestone_wall");
+        add("mossy_stone_brick_wall", EF + "stone_wall@1", MC + "cobblestone_wall@1");
         add("mossy_cobblestone_stairs", EF + "mossy_cobblestone_stairs", MC + "stone_stairs");
         add("granite", EF + "stone@1", MC + "stone");
         add("polished_granite", EF + "stone@2", MC + "stone");
@@ -281,6 +285,9 @@ public final class LegacyBlocks {
         add("moss_block", EF + "moss_block", MC + "grass");
         add("smooth_stone", EF + "smooth_stone", MC + "double_stone_slab@8");
         add("prismarine", EF + "prismarine_block", MC + "stonebrick@1");
+        add("prismarine_bricks", EF + "prismarine_block@1", MC + "stonebrick");
+        add("dark_prismarine", EF + "prismarine_block@2", MC + "stonebrick@3");
+        add("wet_sponge", EF + "sponge@1", MC + "sponge");
         add("sea_lantern", EF + "sea_lantern", MC + "glowstone");
         add("red_sandstone", EF + "red_sandstone", MC + "sandstone");
         add("blast_furnace", EF + "blast_furnace", MC + "furnace");

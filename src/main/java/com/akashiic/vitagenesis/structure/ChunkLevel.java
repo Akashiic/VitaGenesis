@@ -65,6 +65,11 @@ final class ChunkLevel extends WorldLevel {
     }
 
     @Override
+    Chunk chunk(int x, int z) {
+        return this.chunk;
+    }
+
+    @Override
     Block block(int x, int y, int z) {
         if (y < 0 || y > 255) return Blocks.air;
         ExtendedBlockStorage section = this.chunk.getBlockStorageArray()[y >> 4];

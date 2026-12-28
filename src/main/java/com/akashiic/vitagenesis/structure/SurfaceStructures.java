@@ -1,5 +1,7 @@
 package com.akashiic.vitagenesis.structure;
 
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
+import com.akashiic.bellow.api.IDeepRegion;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -54,6 +56,8 @@ final class SurfaceStructures {
     private static final float TREASURE_PROBABILITY = 0.01F;
     /** Chunks from the middle of the End to its outer islands. */
     private static final long OUTER_ISLANDS = 64;
+    /** {@code surface_structures}. */
+    private static final int STEP = 4;
     private static final int MAX_HEIGHTS = 64;
     private static final int MAX_STARTS = 4096;
 
@@ -94,7 +98,7 @@ final class SurfaceStructures {
 
     boolean has(StructureKind kind) {
         return Arrays.asList(this.kinds)
-            .contains(kind);
+            .contains(kind) && (!kind.isDecoration() || this.onGround() != null);
     }
 
     /** What decides about the structures if the ground of the world is that of 26.4, or null. */
@@ -115,7 +119,7 @@ final class SurfaceStructures {
         ChunkLevel level = null;
         for (StructureKind kind : this.kinds) {
             // the generator of the world builds the fortresses
-            if (!Structures.enabled(kind) || kind == StructureKind.FORTRESS) continue;
+            if (!Structures.enabled(kind) || kind == StructureKind.FORTRESS || kind.isDecoration()) continue;
             if (this.small(kind)) {
                 level = this.small(kind, chunk, level);
                 continue;
@@ -134,6 +138,25 @@ final class SurfaceStructures {
             }
         }
         if (level != null) level.finish();
+    }
+
+    /** What is built with the features of a chunk on the ground of 26.4. */
+    void decorate(IDeepRegion region, Structures.Flow flow, long seed) {
+        int chunkX = region.centerChunkX();
+        int chunkZ = region.centerChunkZ();
+        if (this.onGround() == null || this.onGround().ground.isOld(chunkX, chunkZ)) return;
+        for (StructureKind kind : this.kinds) {
+            if (!kind.isDecoration() || !Structures.enabled(kind)) continue;
+            kind.grid.near(this.seed, chunkX, chunkZ, kind.reach, (x, z) -> {
+                Start start = this.start(kind, x, z, null);
+                Decoration piece = start == null ? null : (Decoration) start.pieces.get(0);
+                if (piece == null || !piece.belongsTo(chunkX, chunkZ)) return;
+                FeatureRandom random = new FeatureRandom();
+                random.setFeatureSeed(seed, piece.index(), STEP);
+                Box box = piece.build(new DecorationLevel(this.writer, region, flow), chunkX, chunkZ, random);
+                if (!box.equals(this.decisions.box(kind, x, z))) this.decisions.decide(kind, x, z, box);
+            });
+        }
     }
 
     /** Whether a structure never leaves its chunk. The fossils do in the terrain of 26.4, which is shaped for them. */
@@ -246,6 +269,7 @@ final class SurfaceStructures {
     }
 
     private Start start(StructureKind kind, int chunkX, int chunkZ, Chunk current) {
+        if (kind.isDecoration() && this.onGround() == null) return null;
         String key = kind.id + " " + chunkX + " " + chunkZ;
         if (this.starts.containsKey(key)) return this.starts.get(key);
         if (this.onGround() != null) {
@@ -286,9 +310,11 @@ final class SurfaceStructures {
         // one that stands in old chunks stays known, but what is missing of it was planned for another ground
         if (known != null && this.touchesOld(known)) return null;
         Start start = this.plan(kind, chunkX, chunkZ);
-        if (start != null
-            && this.touchesOld(start.box.grown(GroundStructures.adaptation(kind) == null ? 0 : GroundBeard.REACH)))
-            start = null;
+        int around = kind == StructureKind.RUINED_PORTAL ? NetherPortal.SPREAD
+            : GroundStructures.adaptation(kind) == null ? 0 : GroundBeard.REACH;
+        if (start != null && this.touchesOld(start.box.grown(around))) start = null;
+        // the height of one that is built is known better than that of its plan
+        if (start != null && known != null && kind.isDecoration()) return start;
         Box box = start == null ? null : start.box;
         if (!Objects.equals(known, box)) this.decisions.decide(kind, chunkX, chunkZ, box);
         return start;
@@ -798,6 +824,7 @@ final class SurfaceStructures {
 
     /** The space of the structure of a kind that starts at a place of its grid, or null. */
     Box located(StructureKind kind, int chunkX, int chunkZ) {
+        if (kind.isDecoration() && this.onGround() == null) return null;
         if (this.decisions.decided(kind, chunkX, chunkZ) && this.onGround() == null)
             return this.decisions.box(kind, chunkX, chunkZ);
         Start start;

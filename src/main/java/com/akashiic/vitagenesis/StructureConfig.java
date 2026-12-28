@@ -89,6 +89,18 @@ public class StructureConfig {
     @Config.DefaultBoolean(true)
     public static boolean oceanRuins;
 
+    @Config.Comment({
+        "Ruined portals, shipwrecks and ocean monuments at the places of 26.4, where the ground is that of 26.4 (overworld.enabled).",
+        "They take the place of those of Et Futurum Chrono there." })
+    @Config.DefaultBoolean(true)
+    public static boolean ruinedPortals;
+
+    @Config.DefaultBoolean(true)
+    public static boolean shipwrecks;
+
+    @Config.DefaultBoolean(true)
+    public static boolean monuments;
+
     @Config.Comment("Igloos, half of them with a laboratory below.")
     @Config.DefaultBoolean(true)
     public static boolean igloos;
