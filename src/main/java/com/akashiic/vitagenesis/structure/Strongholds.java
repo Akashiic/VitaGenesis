@@ -30,7 +30,7 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
     private static final String BIOMES = "#minecraft:stronghold_biased_to";
 
     /** Their place among the structures of their step. */
-    private static final int INDEX = 37;
+    static final int INDEX = 37;
     private static final int STEP = 4;
 
     private final StartPlans plans;

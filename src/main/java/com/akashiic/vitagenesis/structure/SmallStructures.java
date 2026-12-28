@@ -23,16 +23,35 @@ final class SmallStructures {
 
     /** One chest under the sand of a beach ({@code BuriedTreasurePieces}). */
     static Piece treasure(Chunk chunk) {
-        int y = floor(chunk, TREASURE_AT, TREASURE_AT);
-        for (; y > 1; y--) {
-            Block below = chunk.getBlock(TREASURE_AT, y - 1, TREASURE_AT);
-            if (below == Blocks.stone || below == Blocks.sandstone) return new Treasure(
-                (chunk.xPosition << 4) + TREASURE_AT,
+        for (int y = floor(chunk, TREASURE_AT, TREASURE_AT); y > 1; y--) {
+            Piece chest = treasure(
+                chunk.xPosition,
+                chunk.zPosition,
                 y,
-                (chunk.zPosition << 4) + TREASURE_AT,
-                below == Blocks.stone ? "stone" : "sandstone");
+                chunk.getBlock(TREASURE_AT, y - 1, TREASURE_AT));
+            if (chest != null) return chest;
         }
         return null;
+    }
+
+    /** The same among the features of the chunk. */
+    static Piece treasure(DecorationLevel level, int chunkX, int chunkZ) {
+        int x = (chunkX << 4) + TREASURE_AT;
+        int z = (chunkZ << 4) + TREASURE_AT;
+        for (int y = level.floor(x, z); y > level.area.minY; y--) {
+            Piece chest = treasure(chunkX, chunkZ, y, level.block(x, y - 1, z));
+            if (chest != null) return chest;
+        }
+        return null;
+    }
+
+    private static Piece treasure(int chunkX, int chunkZ, int y, Block below) {
+        if (below != Blocks.stone && below != Blocks.sandstone) return null;
+        return new Treasure(
+            (chunkX << 4) + TREASURE_AT,
+            y,
+            (chunkZ << 4) + TREASURE_AT,
+            below == Blocks.stone ? "stone" : "sandstone");
     }
 
     /**

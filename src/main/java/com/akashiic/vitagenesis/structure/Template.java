@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import com.akashiic.vitagenesis.noise.LegacyRandom;
+
 /** One structure file of the game. */
 final class Template {
 
@@ -332,8 +334,12 @@ final class Template {
                 int y = py + by;
                 if (s.terrainMatching ? !level.containsColumn(x, z) : !level.contains(x, y, z)) continue;
                 ModernState state = palette[this.blocks[i * 4 + 3]];
-                if (state.is("structure_block") || s.ignoreAir && state.is("air")) continue;
+                if (state.is("structure_block")) continue;
                 ModernState last = this.finalStates.get(i);
+                if (s.ignoreAir && (last == null || s.plainJigsaws ? state : last).is("air")) {
+                    level.leave(x, s.terrainMatching ? level.surface(x, z) - 1 + by : y, z);
+                    continue;
+                }
                 if (last != null && s.plainJigsaws) {
                     level.set(x, y, z, last, null);
                     continue;
@@ -363,14 +369,33 @@ final class Template {
     private Map<Integer, Processors.Block> capped(StructureLevel level, int px, int py, int pz, Settings s) {
         Map<Integer, Processors.Block> result = new LinkedHashMap<>();
         ModernState[] palette = this.palette(px, py, pz);
-        for (int i = 0; i < this.blocks.length / 4; i++) {
+        for (int i : this.gameOrder(palette)) {
             int[] at = transform(px, py, pz, this.blocks[i * 4], this.blocks[i * 4 + 1], this.blocks[i * 4 + 2], s);
             ModernState state = this.finalStates.getOrDefault(i, palette[this.blocks[i * 4 + 3]]);
+            if (state.is("structure_block") || state.is("structure_void") || s.ignoreAir && state.is("air")) continue;
             Processors.Block block = new Processors.Block(at[0], at[1], at[2], state, s.reference);
             if (s.processors.process(level, block)) result.put(i, block);
         }
-        s.processors.cap(new ArrayList<>(result.values()), new Random(Mth.seed(px, py, pz)));
+        long seed = new LegacyRandom(level.seed()).forkPositional()
+            .seedAt(px, py, pz);
+        s.processors.cap(new ArrayList<>(result.values()), seed);
         return result;
+    }
+
+    /** Whole blocks first, then the others, then those with data; each by y, x and z ({@code buildInfoList}). */
+    private Integer[] gameOrder(ModernState[] palette) {
+        Integer[] order = new Integer[this.blocks.length / 4];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        Arrays.sort(
+            order,
+            Comparator
+                .comparingInt(
+                    (Integer i) -> this.data.containsKey(i) || this.finalStates.containsKey(i) ? 2
+                        : palette[this.blocks[i * 4 + 3]].isWhole() ? 0 : 1)
+                .thenComparingInt(i -> this.blocks[i * 4 + 1])
+                .thenComparingInt(i -> this.blocks[i * 4])
+                .thenComparingInt(i -> this.blocks[i * 4 + 2]));
+        return order;
     }
 
     private static double entityX(Settings s, double x, double z) {

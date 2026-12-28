@@ -25,9 +25,6 @@ final class RuinedPortal extends TemplatePiece implements Decoration {
     private static final float LEAVES = 0.5F;
     private static final float[] NETHERRACK = { 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 0.9F, 0.9F, 0.8F, 0.7F, 0.6F,
         0.4F, 0.2F };
-    /** By name; the place of each among the structures of its step. */
-    private static final String[] NAMES = { "", "_desert", "_jungle", "_mountain", "_nether", "_ocean", "_swamp" };
-    private static final int FIRST_INDEX = 28;
     private static final ModernState NETHERRACK_BLOCK = ModernState.parse("netherrack");
     private static final ModernState MAGMA_BLOCK = ModernState.parse("magma_block");
     private static final ModernState JUNGLE_LEAVES = ModernState.parse("jungle_leaves[distance=7,persistent=true]");
@@ -66,14 +63,12 @@ final class RuinedPortal extends TemplatePiece implements Decoration {
         }
     }
 
-    private final int index;
     private final Setup setup;
     private final boolean cold;
 
-    private RuinedPortal(GameData data, String name, int x, int y, int z, Template.Settings settings, int index,
-        Setup setup, boolean cold) {
+    private RuinedPortal(GameData data, String name, int x, int y, int z, Template.Settings settings, Setup setup,
+        boolean cold) {
         super(data, name, x, y, z, settings);
-        this.index = index;
         this.setup = setup;
         this.cold = cold;
     }
@@ -100,9 +95,7 @@ final class RuinedPortal extends TemplatePiece implements Decoration {
         OverworldBiome biome = ground.biome(x, y, z);
         boolean cold = setup.canBeCold && SurfaceTemperature.isCold(biome, x, y, z);
         settings.processors = Processors.portal(cold, setup.underWater(), setup.mossiness);
-        int index = FIRST_INDEX;
-        while (!structure.endsWith("portal" + NAMES[index - FIRST_INDEX])) index++;
-        return new RuinedPortal(data, name, x, y, z, settings, index, setup, cold);
+        return new RuinedPortal(data, name, x, y, z, settings, setup, cold);
     }
 
     private static Setup setup(JsonArray setups, Random random) {
@@ -176,17 +169,12 @@ final class RuinedPortal extends TemplatePiece implements Decoration {
     }
 
     @Override
-    public int index() {
-        return this.index;
-    }
-
-    @Override
     void marker(StructureLevel level, String marker, int mx, int my, int mz) {}
 
     @Override
     public Box build(DecorationLevel level, int chunkX, int chunkZ, Random random) {
         this.place(level, null, random);
-        for (int i = 0; i < level.containers; i++) random.nextLong();
+        level.drawLoot(random);
         this.spread(level, random);
         Box b = this.box;
         for (int x = b.minX + 1; x < b.maxX; x++) for (int z = b.minZ + 1; z < b.maxZ; z++)

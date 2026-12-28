@@ -14,6 +14,9 @@ import com.google.gson.JsonObject;
  */
 final class ModernState {
 
+    /** What the names of blocks end with that do not fill their place. */
+    private static final String[] PARTIAL = { "air", "_stairs", "_wall", "_bars", "ladder", "campfire", "cauldron",
+        "composter", "anvil", "grindstone", "chest" };
     private static final String[] SIDES = { "north", "east", "south", "west" };
 
     static final ModernState AIR = new ModernState("air", Collections.emptyMap());
@@ -78,6 +81,15 @@ final class ModernState {
 
     boolean is(String block) {
         return this.id.equals(block);
+    }
+
+    /** Whether it fills its place, for the blocks of the files with a {@code capped} processor. */
+    boolean isWhole() {
+        if (this.id.endsWith("_slab")) return this.get("type", "")
+            .equals("double");
+        if (this.id.equals("mud")) return false;
+        for (String part : PARTIAL) if (this.id.endsWith(part)) return false;
+        return true;
     }
 
     boolean air() {

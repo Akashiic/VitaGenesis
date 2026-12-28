@@ -18,8 +18,6 @@ final class Shipwreck extends TemplatePiece implements Decoration {
     private static final int PIVOT_X = 4;
     private static final int PIVOT_Z = 15;
     /** The places of the two among the structures of their step. */
-    private static final int INDEX = 35;
-    private static final int INDEX_BEACHED = 36;
     private static final String CHEST = "_chest";
 
     private final GameData data;
@@ -63,11 +61,6 @@ final class Shipwreck extends TemplatePiece implements Decoration {
     @Override
     public boolean belongsTo(int chunkX, int chunkZ) {
         return this.x >> 4 == chunkX && this.z >> 4 == chunkZ;
-    }
-
-    @Override
-    public int index() {
-        return this.beached ? INDEX_BEACHED : INDEX;
     }
 
     @Override

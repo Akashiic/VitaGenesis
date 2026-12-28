@@ -10,6 +10,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -225,15 +226,20 @@ final class Processors {
     /**
      * Applies the caps to all blocks of a piece that are left after {@link #process}. They must be the same in the same
      * order whichever part of the piece is written.
+     *
+     * @param seed of the place of the piece: every cap starts over with it
      */
-    void cap(List<Block> blocks, Random random) {
+    void cap(List<Block> blocks, long seed) {
         for (Cap cap : this.caps) {
-            List<Block> matching = new ArrayList<>();
-            for (Block b : blocks) if (b.loot == null && cap.input.test(b.state)) matching.add(b);
-            for (int i = 0; i < cap.limit && !matching.isEmpty(); i++) {
-                Block b = matching.remove(random.nextInt(matching.size()));
+            List<Block> shuffled = new ArrayList<>(blocks);
+            Rotation.shuffle(shuffled, new LegacyRandom(seed));
+            int left = cap.limit;
+            for (Block b : shuffled) {
+                if (left == 0) break;
+                if (!cap.input.test(b.state)) continue;
                 b.state = cap.output;
                 b.loot = cap.loot;
+                left--;
             }
         }
     }

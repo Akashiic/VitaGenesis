@@ -248,6 +248,18 @@ final class Plants {
         .together(coralOnTop(), coralFan(Dir.NORTH), coralFan(Dir.EAST), coralFan(Dir.SOUTH), coralFan(Dir.WEST));
     static final Feature WARM_OCEAN_VEGETATION = corals("tube", "brain", "bubble", "fire", "horn");
 
+    static final Feature PILE_HAY = Features.pile(Pick.oneOf("hay_block[axis=x]", "hay_block", "hay_block[axis=z]"));
+    static final Feature PILE_ICE = Features.pile(
+        Pick.weighted(
+            new Weighted<State>().add(State.of("blue_ice"), 1)
+                .add(State.of("packed_ice"), 5)));
+    static final Feature PILE_MELON = Features.pile(Pick.just("melon"));
+    static final Feature PILE_PUMPKIN = Features.pile(
+        Pick.weighted(
+            new Weighted<State>().add(State.of("pumpkin"), 19)
+                .add(State.of("jack_o_lantern"), 1)));
+    static final Feature PILE_SNOW = Features.pile(Pick.just("snow"));
+
     private static Feature mix(String one, int oneWeight, String other, int otherWeight) {
         return plant(
             Pick.weighted(

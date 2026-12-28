@@ -153,6 +153,26 @@ final class Features {
         };
     }
 
+    /** {@code block_pile}: hay, melons and the like in a village. */
+    static Feature pile(Pick pick) {
+        State path = State.of("dirt_path");
+        return (area, random, origin) -> {
+            if (origin.y < area.minY + 5) return false;
+            int rx = 2 + random.nextInt(2);
+            int rz = 2 + random.nextInt(2);
+            for (int z = -rz; z <= rz; z++) for (int y = 0; y <= 1; y++) for (int x = -rx; x <= rx; x++) {
+                if (x * x + z * z > random.nextFloat() * 10.0F - random.nextFloat() * 6.0F
+                    && random.nextFloat() >= 0.031D) continue;
+                Pos pos = origin.add(x, y, z);
+                if (!area.isAir(pos)) continue;
+                State below = area.get(pos.down());
+                if (below == path ? random.nextBoolean() : below.has(Traits.STURDY_TOP))
+                    area.set(pos, pick.pick(area, random, pos));
+            }
+            return true;
+        };
+    }
+
     /** {@code block_blob}: a boulder that sinks to the ground. */
     static Feature boulder(String block, long ground) {
         State state = State.of(block);

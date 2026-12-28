@@ -166,7 +166,7 @@ final class Temples extends MapGenScatteredFeature {
         JUNGLE_TEMPLE(22, ComponentScatteredFeaturePieces.JunglePyramid.class, JungleTemplePiece::new),
         SWAMP_HUT(38, ComponentScatteredFeaturePieces.SwampHut.class, SwampHutPiece::new);
 
-        private final int index;
+        final int index;
         private final Class<?> old;
         private final BiFunction<StructureComponent, NBTTagCompound, TemplePiece> pieces;
 

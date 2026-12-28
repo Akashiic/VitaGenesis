@@ -46,6 +46,7 @@ final class Trees {
         "oak_sapling",
         fancyOak().with(TreeDecoration.beeNest(0.002F), LITTER, MORE_LITTER));
 
+    static final Placed BIRCH = sapling("birch_sapling", birch(0));
     static final Placed BIRCH_LEAF_LITTER = sapling("birch_sapling", birch(0).with(LITTER, MORE_LITTER));
     static final Placed BIRCH_BEES_0002 = sapling("birch_sapling", birch(0).with(TreeDecoration.beeNest(0.002F)));
     static final Placed BIRCH_BEES_002 = sapling("birch_sapling", birch(0).with(TreeDecoration.beeNest(0.02F)));
@@ -118,21 +119,8 @@ final class Trees {
         "pale_oak_sapling",
         darkOak("pale_oak").with(paleMoss(), TreeDecoration.creakingHeart()));
 
-    static final Tree CHERRY_BEES_005 = new Tree(
-        "cherry_log",
-        "cherry_leaves",
-        height(7, 1, 0),
-        Trunks.cherry(
-            Ints.weighted(
-                new Weighted<Integer>().add(1, 1)
-                    .add(2, 1)
-                    .add(3, 1)),
-            Ints.uniform(2, 4),
-            -4,
-            -3,
-            Ints.uniform(-1, 0)),
-        new Crown.Cherry(4, 5)).space(Space.layers(1, 0, 2))
-            .with(TreeDecoration.beeNest(0.05F));
+    static final Placed CHERRY = sapling("cherry_sapling", cherry());
+    static final Tree CHERRY_BEES_005 = cherry().with(TreeDecoration.beeNest(0.05F));
 
     static final Placed MANGROVE = sapling("mangrove_propagule", mangrove(height(2, 1, 4), 4, Ints.uniform(1, 3), 2));
     static final Placed TALL_MANGROVE = sapling(
@@ -168,6 +156,23 @@ final class Trees {
 
     private static Tree birch(int taller) {
         return new Tree("birch_log", "birch_leaves", height(5, 2, taller), Trunks.STRAIGHT, new Crown.Blob(2, 0, 3));
+    }
+
+    private static Tree cherry() {
+        return new Tree(
+            "cherry_log",
+            "cherry_leaves",
+            height(7, 1, 0),
+            Trunks.cherry(
+                Ints.weighted(
+                    new Weighted<Integer>().add(1, 1)
+                        .add(2, 1)
+                        .add(3, 1)),
+                Ints.uniform(2, 4),
+                -4,
+                -3,
+                Ints.uniform(-1, 0)),
+            new Crown.Cherry(4, 5)).space(Space.layers(1, 0, 2));
     }
 
     private static Tree giantSpruce(Ints crown) {

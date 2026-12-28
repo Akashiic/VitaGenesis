@@ -64,7 +64,7 @@ class StructuresTest {
             List<Processors.Block> blocks = new ArrayList<>();
             for (int i = 0; i < 40; i++) blocks
                 .add(new Processors.Block(i, 0, 0, i % 2 == 0 ? gravel : ModernState.parse("bricks"), new int[3]));
-            processors.cap(blocks, new Random(7));
+            processors.cap(blocks, 7L);
             StringBuilder changed = new StringBuilder();
             int count = 0;
             for (Processors.Block b : blocks) if (b.loot != null) {
