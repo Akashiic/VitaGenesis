@@ -3,7 +3,9 @@ package com.akashiic.vitagenesis.structure;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.world.ChunkPosition;
@@ -15,15 +17,25 @@ import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureStart;
 import net.minecraft.world.gen.structure.StructureStrongholdPieces;
 
+import com.akashiic.bellow.api.IDeepRegion;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
+
 /**
- * The strongholds on the ground of 26.4: its places, and its plans made of the pieces of 1.7.10. It stays the class and
- * the saved data that the game and other mods look for.
+ * The strongholds on the ground of 26.4: its places, and its plans made of the pieces of 1.7.10, which
+ * {@link StrongholdPiece} builds with the blocks of 26.4. It stays the class and the saved data that the game and other
+ * mods look for.
  */
 final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
 
     private static final String BIOMES = "#minecraft:stronghold_biased_to";
 
+    /** Their place among the structures of their step. */
+    private static final int INDEX = 37;
+    private static final int STEP = 4;
+
     private final StartPlans plans;
+    private final Map<StructureStart, List<StrongholdPiece>> pieces = new WeakHashMap<>();
+    private GroundStructures ground;
     /** Null for the places of 1.7.10. */
     private Rings rings;
     private boolean asked;
@@ -38,8 +50,8 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
     private Rings rings() {
         if (this.asked) return this.rings;
         this.asked = true;
-        GroundStructures ground = Structures.onGround(this.worldObj);
-        if (ground != null) this.rings = rings(this.worldObj.getSeed(), ground);
+        this.ground = Structures.onGround(this.worldObj);
+        if (this.ground != null) this.rings = rings(this.worldObj.getSeed(), this.ground);
         return this.rings;
     }
 
@@ -182,8 +194,36 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
         return this.plans.at(chunkX, chunkZ);
     }
 
+    /**
+     * Builds what the strongholds of 26.4 have in the chunk of a decoration.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    @SuppressWarnings("unchecked")
+    void decorate(IDeepRegion region, Structures.Flow flow, BlockWriter writer, long seed) {
+        int chunkX = region.centerChunkX();
+        int chunkZ = region.centerChunkZ();
+        if (this.rings() == null || this.ground.ground.isOld(chunkX, chunkZ)) return;
+        super.hasStructureAt(0, 0, 0);
+        List<StructureStart> near = this.plans.near(this.structureMap, chunkX, chunkZ);
+        if (near.isEmpty()) return;
+        DecorationLevel level = new DecorationLevel(writer, region, flow).only(chunkX, chunkZ)
+            .dry();
+        FeatureRandom random = new FeatureRandom();
+        random.setFeatureSeed(seed, INDEX, STEP);
+        for (StructureStart start : near) {
+            boolean news = false;
+            for (StrongholdPiece piece : this.pieces.computeIfAbsent(start, s -> StrongholdPiece.of(s.getComponents())))
+                if (piece.box.intersects(chunkX << 4, chunkZ << 4, (chunkX << 4) + 15, (chunkZ << 4) + 15))
+                    news |= piece.build(level, random);
+            if (news) this.plans.save(start, this.func_143025_a());
+        }
+    }
+
+    /** Those of 26.4 are built with the features of a chunk, see {@link #decorate}. */
     @Override
     public boolean generateStructuresInChunk(World world, Random random, int chunkX, int chunkZ) {
+        if (this.rings() != null) return false;
         int x = (chunkX << 4) + 8;
         int z = (chunkZ << 4) + 8;
         super.hasStructureAt(0, 0, 0);
@@ -192,6 +232,7 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
 
     @Override
     public void build(StructureBoundingBox area, Random random) {
+        if (this.rings() != null) return;
         super.hasStructureAt(0, 0, 0);
         this.buildIn(area, random);
     }

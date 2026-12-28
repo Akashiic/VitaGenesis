@@ -3,15 +3,12 @@ package com.akashiic.vitagenesis.structure;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
-import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.structure.MapGenMineshaft;
@@ -227,22 +224,12 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
         int chunkZ = region.centerChunkZ();
         if (!this.isOnGround() || this.ground.ground.isOld(chunkX, chunkZ)) return;
         super.hasStructureAt(0, 0, 0);
-        List<StructureStart> near = new ArrayList<>();
         int minX = chunkX << 4;
         int minZ = chunkZ << 4;
-        for (int x = chunkX - StartPlans.RANGE; x <= chunkX + StartPlans.RANGE; x++)
-            for (int z = chunkZ - StartPlans.RANGE; z <= chunkZ + StartPlans.RANGE; z++) {
-                StructureStart start = (StructureStart) this.structureMap.get(ChunkCoordIntPair.chunkXZ2Int(x, z));
-                // Crucible does not save them
-                if (start == null) start = this.plans.at(x, z);
-                if (start != null && start.getBoundingBox()
-                    .intersectsWith(minX, minZ, minX + 15, minZ + 15)) near.add(start);
-            }
+        List<StructureStart> near = this.plans.near(this.structureMap, chunkX, chunkZ);
         if (near.isEmpty()) return;
-        near.sort(
-            Comparator.comparingInt(
-                start -> -slot(ChunkCoordIntPair.chunkXZ2Int(start.func_143019_e(), start.func_143018_f()))));
-        DecorationLevel level = new DecorationLevel(writer, region, flow).only(chunkX, chunkZ);
+        DecorationLevel level = new DecorationLevel(writer, region, flow).only(chunkX, chunkZ)
+            .dry();
         int[] floors = new int[256];
         for (int i = 0; i < 256; i++) floors[i] = level.floor(minX + (i >> 4), minZ + (i & 15));
         MineshaftPiece.DarkTest dark = (x, y, z) -> this.ground.ground.biome(x, y, z) == OverworldBiome.DEEP_DARK;
@@ -261,16 +248,6 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
                 if (news) this.plans.save(start, this.func_143025_a());
             }
         }
-    }
-
-    /**
-     * Where the game keeps a start in the set of those of a chunk ({@code LongOpenHashSet} with 32 places), which it
-     * goes through from the last one. It counts where two mineshafts cross.
-     */
-    private static int slot(long key) {
-        long h = key * 0x9E3779B97F4A7C15L;
-        h ^= h >>> 32;
-        return (int) (h ^ h >>> 16) & 31;
     }
 
     @Override

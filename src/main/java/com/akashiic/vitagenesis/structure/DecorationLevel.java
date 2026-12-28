@@ -20,6 +20,7 @@ final class DecorationLevel extends WorldLevel {
 
     private final IDeepRegion region;
     private final Structures.Flow flow;
+    private boolean waterlogging = true;
     /** Chests that were written: the game draws the seed of their loot from the random of the structure. */
     int containers;
 
@@ -53,6 +54,17 @@ final class DecorationLevel extends WorldLevel {
     /** Only one of the chunks. */
     DecorationLevel only(int chunkX, int chunkZ) {
         return new DecorationLevel(this.writer, this.region, this.flow, chunkX, chunkZ, chunkX, chunkZ);
+    }
+
+    /** For the structures that are drawn: only those in files keep the water in whose place their blocks come. */
+    DecorationLevel dry() {
+        this.waterlogging = false;
+        return this;
+    }
+
+    @Override
+    boolean waterlogging() {
+        return this.waterlogging;
     }
 
     World world() {

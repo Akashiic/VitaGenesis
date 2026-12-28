@@ -160,6 +160,11 @@ final class OldStructures {
         if (this.mineshafts != null) this.mineshafts.decorate(region, flow, writer, seed);
     }
 
+    /** The same for the strongholds. */
+    void strongholds(IDeepRegion region, Structures.Flow flow, BlockWriter writer, long seed) {
+        if (this.strongholds != null) this.strongholds.decorate(region, flow, writer, seed);
+    }
+
     void below(World world, int chunkX, int chunkZ) {
         int x = chunkX << 4;
         int z = chunkZ << 4;

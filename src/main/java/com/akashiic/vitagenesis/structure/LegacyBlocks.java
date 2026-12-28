@@ -42,17 +42,18 @@ public final class LegacyBlocks {
     private static final Map<String, String[]> BLOCKS = new HashMap<>();
 
     static {
-        for (String same : new String[] { "bookshelf", "brown_mushroom", "cactus", "cauldron", "chest", "cobblestone",
-            "crafting_table", "diamond_block", "dirt", "dispenser", "dropper", "emerald_block", "farmland", "fire",
-            "flower_pot", "furnace", "glass", "glass_pane", "glowstone", "gold_block", "gravel", "hay_block", "hopper",
-            "ice", "iron_bars", "iron_block", "iron_door", "ladder", "lapis_block", "lava", "lever",
-            "mossy_cobblestone", "nether_brick_fence", "nether_wart", "netherrack", "obsidian", "packed_ice",
-            "piston_head", "quartz_block", "rail", "red_mushroom", "redstone_block", "redstone_wire", "sand",
-            "sandstone", "soul_sand", "sticky_piston", "piston", "stone", "stone_button", "stone_pressure_plate", "tnt",
-            "torch", "trapped_chest", "tripwire", "tripwire_hook", "vine", "water", "wheat", "clay", "bedrock",
-            "sandstone_stairs", "quartz_stairs", "brick_stairs", "stone_brick_stairs", "nether_brick_stairs",
-            "coal_block", "coal_ore", "iron_ore", "brewing_stand", "carrots", "potatoes", "cocoa", "birch_stairs",
-            "dark_oak_stairs", "spruce_stairs", "acacia_stairs", "jungle_stairs", "oak_stairs" }) add(same, MC + same);
+        for (String same : new String[] { "bookshelf", "brown_mushroom", "end_portal", "end_portal_frame", "cactus",
+            "cauldron", "chest", "cobblestone", "crafting_table", "diamond_block", "dirt", "dispenser", "dropper",
+            "emerald_block", "farmland", "fire", "flower_pot", "furnace", "glass", "glass_pane", "glowstone",
+            "gold_block", "gravel", "hay_block", "hopper", "ice", "iron_bars", "iron_block", "iron_door", "ladder",
+            "lapis_block", "lava", "lever", "mossy_cobblestone", "nether_brick_fence", "nether_wart", "netherrack",
+            "obsidian", "packed_ice", "piston_head", "quartz_block", "rail", "red_mushroom", "redstone_block",
+            "redstone_wire", "sand", "sandstone", "soul_sand", "sticky_piston", "piston", "stone", "stone_button",
+            "stone_pressure_plate", "tnt", "torch", "trapped_chest", "tripwire", "tripwire_hook", "vine", "water",
+            "wheat", "clay", "bedrock", "sandstone_stairs", "quartz_stairs", "brick_stairs", "stone_brick_stairs",
+            "nether_brick_stairs", "coal_block", "coal_ore", "iron_ore", "brewing_stand", "carrots", "potatoes",
+            "cocoa", "birch_stairs", "dark_oak_stairs", "spruce_stairs", "acacia_stairs", "jungle_stairs",
+            "oak_stairs" }) add(same, MC + same);
         add("stone_bricks", MC + "stonebrick");
         add("mossy_stone_bricks", MC + "stonebrick@1");
         add("cracked_stone_bricks", MC + "stonebrick@2");
@@ -570,6 +571,8 @@ public final class LegacyBlocks {
                 return s.integer("power", 0);
             case "water_cauldron":
                 return s.integer("level", 3);
+            case "end_portal_frame":
+                return horizontal(s.facing()) + (s.on("eye") ? 4 : 0);
             case "rail":
                 return rail(s.get("shape", "north_south"));
             case "vine":

@@ -268,12 +268,21 @@ public final class Structures {
      * @param seed of the decoration of the chunk
      */
     public static void mineshafts(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        if (old != null) old.mineshafts(region, flow, writer, seed);
+    }
+
+    /** Builds the strongholds of a chunk on the ground of 26.4, after the other structures and before the ores. */
+    public static void strongholds(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        if (old != null) old.strongholds(region, flow, writer, seed);
+    }
+
+    /** Those of 1.7.10 that are built with the features of a chunk, or null. */
+    private static OldStructures features(IDeepRegion region) {
         World world = region.world();
-        OldStructures old = OLD.get(world.provider.dimensionId);
-        if (old != null && writer != null
-            && world.getWorldInfo()
-                .isMapFeaturesEnabled())
-            old.mineshafts(region, flow, writer, seed);
+        return writer != null && world.getWorldInfo()
+            .isMapFeaturesEnabled() ? OLD.get(world.provider.dimensionId) : null;
     }
 
     /**

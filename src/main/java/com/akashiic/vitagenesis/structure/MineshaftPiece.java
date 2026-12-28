@@ -12,18 +12,14 @@ import net.minecraft.block.material.Material;
 import net.minecraft.entity.item.EntityMinecartChest;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.util.Constants;
 
 import com.akashiic.vitagenesis.CaveBlocks;
 
-/**
- * The blocks of a part of a mineshaft of 26.4 ({@code MineshaftPieces}), whose place and shape a piece of 1.7.10 or Et
- * Futurum Chrono has: they are drawn alike in both.
- */
-final class MineshaftPiece {
+/** A part of a mineshaft ({@code MineshaftPieces}), made of one of 1.7.10 or of Et Futurum Chrono. */
+final class MineshaftPiece extends LegacyPiece {
 
     /** What the mineshafts of a kind are made of. */
     static final class Wood {
@@ -49,7 +45,6 @@ final class MineshaftPiece {
         STAIRS
     }
 
-    private static final ModernState AIR = ModernState.AIR;
     private static final ModernState WEB = ModernState.parse("cobweb");
     private static final ModernState CHAIN = ModernState.parse("iron_chain");
     private static final ModernState RAIL_NORTH = ModernState.parse("rail[shape=north_south]");
@@ -61,35 +56,21 @@ final class MineshaftPiece {
     private static final int SECTION = 5;
     private static final int MAX_PILLAR = 20;
     private static final int MAX_CHAIN = 50;
-    /** Order of the directions of 1.7.10. */
-    private static final Dir[] DIRECTIONS = { Dir.SOUTH, Dir.WEST, Dir.NORTH, Dir.EAST };
 
-    private final StructureComponent old;
     private final Shape shape;
     private final Wood wood;
-    final Box box;
-    /** Null for the pieces that look nowhere, which are drawn in the coordinates of the world. */
-    private final Dir direction;
     private final int sections;
     private final boolean rails;
     private final boolean spiders;
     private boolean spawner;
     private final List<Box> entrances = new ArrayList<>();
-    /** Of the chunk that is being built. */
-    private DecorationLevel level;
+    /** Of the columns of the chunk that is being built. */
     private int[] floors;
 
-    private MineshaftPiece(StructureComponent old, Wood wood) {
-        // the only way to what a piece knows, which has the same names in both mods
-        NBTTagCompound data = old.func_143010_b();
-        this.old = old;
+    private MineshaftPiece(StructureComponent old, NBTTagCompound data, Wood wood) {
+        super(old, data);
         this.wood = wood;
-        this.box = box(data.getIntArray("BB"));
-        this.shape = data.hasKey("Num") ? Shape.CORRIDOR
-            : data.hasKey("tf") ? Shape.CROSSING : data.hasKey("Entrances") ? Shape.ROOM : Shape.STAIRS;
-        int direction = data.getInteger("O");
-        this.direction = this.shape == Shape.CROSSING || this.shape == Shape.ROOM || direction < 0 ? null
-            : DIRECTIONS[direction];
+        this.shape = shape(data);
         this.sections = data.getInteger("Num");
         this.rails = data.getBoolean("hr");
         this.spiders = data.getBoolean("sc");
@@ -98,14 +79,24 @@ final class MineshaftPiece {
         for (int i = 0; i < list.tagCount(); i++) this.entrances.add(box(list.func_150306_c(i)));
     }
 
-    static List<MineshaftPiece> of(List<?> pieces, Wood wood) {
-        List<MineshaftPiece> all = new ArrayList<>();
-        for (Object piece : pieces) all.add(new MineshaftPiece((StructureComponent) piece, wood));
-        return all;
+    private static Shape shape(NBTTagCompound data) {
+        return data.hasKey("Num") ? Shape.CORRIDOR
+            : data.hasKey("tf") ? Shape.CROSSING : data.hasKey("Entrances") ? Shape.ROOM : Shape.STAIRS;
     }
 
-    private static Box box(int[] b) {
-        return new Box(b[0], b[1], b[2], b[3], b[4], b[5]);
+    @Override
+    boolean looks(NBTTagCompound data) {
+        Shape shape = shape(data);
+        return shape != Shape.CROSSING && shape != Shape.ROOM;
+    }
+
+    static List<MineshaftPiece> of(List<?> pieces, Wood wood) {
+        List<MineshaftPiece> all = new ArrayList<>();
+        for (Object o : pieces) {
+            StructureComponent piece = (StructureComponent) o;
+            all.add(new MineshaftPiece(piece, piece.func_143010_b(), wood));
+        }
+        return all;
     }
 
     /**
@@ -135,15 +126,12 @@ final class MineshaftPiece {
                     this.stairs();
                     break;
             }
+            if (this.spawner != before) this.remember("hps");
+            return this.spawner != before;
         } finally {
             this.level = null;
             this.floors = null;
         }
-        if (this.spawner == before) return false;
-        NBTTagCompound data = this.old.func_143010_b();
-        data.setBoolean("hps", true);
-        this.old.func_143009_a(level.world(), data);
-        return true;
     }
 
     interface DarkTest {
@@ -176,55 +164,18 @@ final class MineshaftPiece {
             .isLiquid();
     }
 
-    // the coordinates of a piece
-
-    private int x(int x, int z) {
-        if (this.direction == null) return x;
-        return this.direction == Dir.WEST ? this.box.maxX - z : this.box.minX + (this.direction == Dir.EAST ? z : x);
-    }
-
-    private int y(int y) {
-        return this.direction == null ? y : this.box.minY + y;
-    }
-
-    private int z(int x, int z) {
-        if (this.direction == null) return z;
-        return this.direction == Dir.NORTH ? this.box.maxZ - z : this.box.minZ + (this.direction == Dir.SOUTH ? z : x);
-    }
-
-    // drawing
-
-    private void set(ModernState state, int x, int y, int z) {
-        int wx = this.x(x, z);
-        int wy = this.y(y);
-        int wz = this.z(x, z);
-        if (this.level.contains(wx, wy, wz) && !this.isOwn(wx, wy, wz)) this.level.set(wx, wy, wz, state, null);
-    }
-
     /** The parts of mineshafts do not cut each other. */
-    private boolean isOwn(int x, int y, int z) {
-        return this.is(this.wood.planks, 15, x, y, z) || this.is(this.wood.log, 3, x, y, z)
+    @Override
+    boolean replaces(int x, int y, int z) {
+        return !(this.is(this.wood.planks, 15, x, y, z) || this.is(this.wood.log, 3, x, y, z)
             || this.is(this.wood.fence, 0, x, y, z)
-            || this.is(CHAIN, 0, x, y, z);
+            || this.is(CHAIN, 0, x, y, z));
     }
 
     private boolean is(ModernState state, int mask, int x, int y, int z) {
         BlockWriter.Placed placed = this.level.writer.resolve(state);
         return placed != null && this.level.block(x, y, z) == placed.block
             && (this.level.meta(x, y, z) & mask) == (placed.meta & mask);
-    }
-
-    private void fill(ModernState state, int x0, int y0, int z0, int x1, int y1, int z1) {
-        for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) this.set(state, x, y, z);
-    }
-
-    /** Outside of the chunk everything is air to a piece. */
-    private boolean isAir(int x, int y, int z) {
-        int wx = this.x(x, z);
-        int wy = this.y(y);
-        int wz = this.z(x, z);
-        return !this.level.contains(wx, wy, wz) || this.level.air(wx, wy, wz);
     }
 
     /** Whether the block above a place is in the chunk and below its ground. */
@@ -343,12 +294,8 @@ final class MineshaftPiece {
             return;
         }
         this.fill(this.wood.planks, 0, 2, z, 2, 2, z);
-        if (random.nextFloat() < 0.05F) this.set(torch(this.direction.opposite()), 1, 2, z - 1);
-        if (random.nextFloat() < 0.05F) this.set(torch(this.direction), 1, 2, z + 1);
-    }
-
-    private static ModernState torch(Dir facing) {
-        return ModernState.parse("wall_torch[facing=" + facing.id + "]");
+        if (random.nextFloat() < 0.05F) this.set(this.facing("wall_torch", Dir.SOUTH), 1, 2, z - 1);
+        if (random.nextFloat() < 0.05F) this.set(this.facing("wall_torch", Dir.NORTH), 1, 2, z + 1);
     }
 
     private void web(Random random, float chance, int x, int z) {
@@ -361,7 +308,6 @@ final class MineshaftPiece {
         if (sides >= 2) this.set(WEB, x, 2, z);
     }
 
-    /** A minecart with the loot of {@code ChestGenHooks}, where other mods add theirs. */
     private void chest(Random random, int x, int z) {
         int wx = this.x(x, z);
         int wy = this.y(0);
@@ -369,12 +315,9 @@ final class MineshaftPiece {
         if (!this.level.air(wx, wy, wz) || !this.level.contains(wx, wy - 1, wz) || this.level.air(wx, wy - 1, wz))
             return;
         this.set(this.rail(random.nextBoolean()), x, 0, z);
-        Random loot = new Random(random.nextLong());
         EntityMinecartChest cart = new EntityMinecartChest(this.level.world(), wx + 0.5D, wy + 0.5D, wz + 0.5D);
-        ChestGenHooks info = ChestGenHooks.getInfo(ChestGenHooks.MINESHAFT_CORRIDOR);
-        WeightedRandomChestContent.generateChestContents(loot, info.getItems(loot), cart, info.getCount(loot));
-        this.level.world()
-            .spawnEntityInWorld(cart);
+        loot(cart, ChestGenHooks.MINESHAFT_CORRIDOR, random);
+        this.spawn(cart);
     }
 
     private void spawner(int z) {
