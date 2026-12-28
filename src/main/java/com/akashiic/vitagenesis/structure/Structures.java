@@ -1,6 +1,5 @@
 package com.akashiic.vitagenesis.structure;
 
-import com.akashiic.bellow.api.IDeepRegion;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Method;
@@ -20,6 +19,7 @@ import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.bellow.api.IDeepChunk;
+import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.StructureConfig;

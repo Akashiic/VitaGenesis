@@ -23,8 +23,8 @@ import com.akashiic.vitagenesis.feature.FluidActivation;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
-import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.structure.OverworldGround;
+import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
 import cpw.mods.fml.common.FMLCommonHandler;

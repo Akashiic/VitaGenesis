@@ -1,7 +1,5 @@
 package com.akashiic.vitagenesis.structure;
 
-import com.akashiic.vitagenesis.HeldWater;
-import net.minecraft.world.chunk.Chunk;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Map;
@@ -12,8 +10,10 @@ import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.vitagenesis.CaveBlocks;
+import com.akashiic.vitagenesis.HeldWater;
 import com.akashiic.vitagenesis.feature.TileData;
 
 /** A part of the world of the running game that structures are written to. */

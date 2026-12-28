@@ -1,11 +1,11 @@
 package com.akashiic.vitagenesis.structure;
 
-import net.minecraft.world.chunk.Chunk;
 import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.SculkPatches;
