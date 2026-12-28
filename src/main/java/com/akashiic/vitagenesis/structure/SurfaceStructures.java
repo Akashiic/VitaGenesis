@@ -44,6 +44,8 @@ final class SurfaceStructures {
 
     /** Blocks around an outpost over which the ground is sloped towards it. */
     static final int SLOPE = 6;
+    /** How far the ground may be from the height of a piece, by the distance: steeper outwards, not cut off. */
+    private static final int[] STEEPNESS = { 0, 1, 2, 3, 5, 8, 12 };
     private static final int MANSION_MIN_Y = 60;
     private static final int OUTPOST_ONE_OF = 5;
     private static final int BASTION_Y = 33;
@@ -338,7 +340,7 @@ final class SurfaceStructures {
                 nearest = distance;
                 height = ground;
             }
-            if (nearest <= SLOPE) level.slope(x, z, height, nearest);
+            if (nearest <= SLOPE) level.slope(x, z, height, STEEPNESS[nearest]);
         }
     }
 
