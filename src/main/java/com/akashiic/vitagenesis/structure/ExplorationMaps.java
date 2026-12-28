@@ -7,6 +7,8 @@ import java.util.function.LongFunction;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces.DesertPyramid;
 import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces.JunglePyramid;
 import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces.SwampHut;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
@@ -221,11 +223,11 @@ public final class ExplorationMaps {
         GroundStructures ground = Structures.onGround(this.world);
         switch (structure) {
             case OldStructures.PYRAMID:
-                return temple(structure, Temples.PYRAMIDS, DesertPyramid.class, old, ground);
+                return this.temple(structure, Temples.PYRAMIDS, DesertPyramid.class, old, ground);
             case OldStructures.JUNGLE_TEMPLE:
-                return temple(structure, Temples.JUNGLE_TEMPLES, JunglePyramid.class, old, ground);
+                return this.temple(structure, Temples.JUNGLE_TEMPLES, JunglePyramid.class, old, ground);
             case OldStructures.HUT:
-                return temple(structure, Temples.HUTS, SwampHut.class, old, ground);
+                return this.temple(structure, Temples.HUTS, SwampHut.class, old, ground);
             case OldStructures.MINESHAFT:
                 return new Search(structure, Mineshafts.EVERYWHERE, old::mineshaft);
             default:
@@ -233,13 +235,16 @@ public final class ExplorationMaps {
         }
         if (structure.startsWith(VILLAGE)) {
             Places villages = this.variants(StructureKind.VILLAGE, structure, surface, ground);
-            return new Search(structure, grid(StructureKind.VILLAGE, ground), (x, z) -> {
-                if (!isPossible(structure, x, z, ground)) return null;
-                Box box = villages == null ? null : villages.at(x, z);
-                if (box != null) return box;
-                // the other places have those of 1.7.10
-                return ground == null || !allows(structure, x, z, ground) ? null : box(old.village(x, z));
-            });
+            return new Search(
+                structure,
+                surface == null ? StructureKind.VILLAGE.grid : surface.grid(StructureKind.VILLAGE),
+                (x, z) -> {
+                    if (!isPossible(structure, x, z, ground)) return null;
+                    Box box = villages == null ? null : villages.at(x, z);
+                    if (box != null) return box;
+                    // the other places have those of 1.7.10
+                    return ground == null || !allows(structure, x, z, ground) ? null : box(old.village(x, z));
+                });
         }
         if (structure.startsWith(CAMP)) {
             Places camps = this.variants(StructureKind.ABANDONED_CAMP, structure, surface, ground);
@@ -304,13 +309,30 @@ public final class ExplorationMaps {
         return new Box(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
     }
 
-    private static Search temple(String structure, StructureGrid grid, Class<?> piece, OldStructures old,
+    private Search temple(String structure, StructureGrid grid, Class<?> piece, OldStructures old,
         GroundStructures ground) {
         // 1.7.10 has one grid for all of them
+        if (ground == null)
+            return this.world.provider.dimensionId != 0 ? null
+                : new Search(
+                    structure,
+                    Temples.PYRAMIDS.of(this.world),
+                    (x, z) -> piece == this.oldTemple(x, z)
+                        ? new Box(x << 4, 0, z << 4, (x << 4) + 15, HIGH, (z << 4) + 15)
+                        : null);
         return new Search(
             structure,
-            ground == null ? Temples.PYRAMIDS : grid,
-            (x, z) -> ground == null || allows(structure, x, z, ground) ? box(old.temple(piece, x, z)) : null);
+            grid,
+            (x, z) -> allows(structure, x, z, ground) ? box(old.temple(piece, x, z)) : null);
+    }
+
+    /** What 1.7.10 builds in a chunk that is a place of its grid, by the biome in the middle, or null. */
+    private Class<?> oldTemple(int chunkX, int chunkZ) {
+        BiomeGenBase biome = this.world.getWorldChunkManager()
+            .getBiomeGenAt((chunkX << 4) + 8, (chunkZ << 4) + 8);
+        if (biome == BiomeGenBase.desert || biome == BiomeGenBase.desertHills) return DesertPyramid.class;
+        if (biome == BiomeGenBase.jungle || biome == BiomeGenBase.jungleHills) return JunglePyramid.class;
+        return biome == BiomeGenBase.swampland ? SwampHut.class : null;
     }
 
     /** Those of a kind that are of one of its files, or null if the world has none. */
