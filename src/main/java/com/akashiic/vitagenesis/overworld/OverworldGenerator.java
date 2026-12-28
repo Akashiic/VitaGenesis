@@ -36,6 +36,7 @@ import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.GenStats;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
+import com.akashiic.vitagenesis.overworld.biome.SpawnClimate;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceDecoration;
 import com.akashiic.vitagenesis.overworld.decor.TerrainHeights;
@@ -127,6 +128,11 @@ public final class OverworldGenerator extends ChunkProviderGenerate {
     /** The ground of a chunk without structures of 1.7.10 and features, for the self test. */
     public byte[] terrain(int chunkX, int chunkZ) {
         return this.generate(chunkX, chunkZ).codes;
+    }
+
+    /** The x and the z of the place near the middle of the world whose climate is the one to start in. */
+    int[] spawnClimate() {
+        return SpawnClimate.find(this.manager.noises);
     }
 
     private static long key(int chunkX, int chunkZ) {

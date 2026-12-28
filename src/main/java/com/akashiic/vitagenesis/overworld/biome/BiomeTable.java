@@ -106,7 +106,7 @@ final class BiomeTable {
         return range;
     }
 
-    private static long outside(int[] limits, int value) {
+    static long outside(int[] limits, int value) {
         return distance(limits[0], limits[limits.length - 1], value);
     }
 

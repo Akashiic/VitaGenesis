@@ -607,6 +607,15 @@ grava os lugares das minas, então `StartPlans` aceita a falta desse arquivo.
 na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
 uma caverna aberta para o céu fica escura dali para baixo.
 
+**Ponto de nascimento.** Num mundo novo, `OverworldSpawn` repete a busca da 26.4.1: `SpawnClimate`
+(`NoiseSpawnFinder`) escolhe, só pelo clima, um lugar perto do meio do mundo que seja terra firme e não seja vale, e o
+primeiro chunk em espiral (raio 5) com uma coluna seca recebe o ponto. O terreno é só calculado, nenhum chunk é gerado.
+A 1.7.10 gera chunks nessa busca, dentro do construtor do mundo, quando o servidor ainda não conhece mundo nenhum; no
+TEOF, a torre de dados do ChromatiCraft com um livro do am2playground no baú derrubava o servidor ali. Diferença da
+26.4.1: árvores e estruturas não contam como chão. O baú de bônus sai no primeiro tick do mundo. Um mod que
+cancele `CreateSpawnPosition` continua escolhendo o ponto dele. `SpawnClimateTest` compara dez sementes com a oficial
+(`tools/parity/SpawnReference.java`).
+
 ### 8.8 Passagem do terreno antigo para o novo (porte da 26.4.1)
 
 Pacote `overworld/blend`, usado pelo `OverworldGenerator` (§8.7). É o `Blender`/`BlendingData` oficial: um chunk novo a até 7

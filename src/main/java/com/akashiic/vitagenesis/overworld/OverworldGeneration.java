@@ -49,6 +49,8 @@ public final class OverworldGeneration {
     private static World building;
 
     private final Shapers shapers;
+    /** The new world that is still to get its bonus chest, or null. */
+    private WorldServer bonusChest;
 
     private OverworldGeneration(Shapers shapers) {
         this.shapers = shapers;
@@ -80,14 +82,29 @@ public final class OverworldGeneration {
     public void onTick(TickEvent.WorldTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         OverworldGenerator generator = generator(event.world);
-        if (generator != null) generator.decoration()
+        if (generator == null) return;
+        if (event.world == this.bonusChest) {
+            this.bonusChest = null;
+            OverworldSpawn.addBonusChest((WorldServer) event.world);
+        }
+        generator.decoration()
             .tick();
     }
 
-    /** A new world looks for its spawn before it is loaded, and generates chunks for it. */
+    /** A new world looks for its spawn before it is loaded. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onCreateSpawn(WorldEvent.CreateSpawnPosition event) {
         this.replace(event.world);
+    }
+
+    /** After the mods that have a spawn of their own. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onFindSpawn(WorldEvent.CreateSpawnPosition event) {
+        OverworldGenerator generator = generator(event.world);
+        if (generator == null) return;
+        OverworldSpawn.set((WorldServer) event.world, generator);
+        if (event.settings.isBonusChestEnabled()) this.bonusChest = (WorldServer) event.world;
+        event.setCanceled(true);
     }
 
     /** Before the other mods see the world. */
