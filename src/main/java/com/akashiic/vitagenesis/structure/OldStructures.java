@@ -112,6 +112,11 @@ final class OldStructures {
                 .get(0)) ? null : start;
     }
 
+    /** Whether a village of 1.7.10 in a chunk would have enough houses to be built, where its biome allows one. */
+    boolean villageHasHouses(int chunkX, int chunkZ) {
+        return this.villages == null || this.villages.hasHouses(chunkX, chunkZ);
+    }
+
     /** @return null if no village of 1.7.10 starts in a chunk */
     StructureStart village(int chunkX, int chunkZ) {
         return this.villages == null ? null : this.villages.at(chunkX, chunkZ);

@@ -692,7 +692,8 @@ final class SurfaceStructures {
     }
 
     /**
-     * Whether a village place belongs to a village of the current version: by chance, and always where 1.7.10 has none.
+     * Whether a village place belongs to a village of the current version: by chance, and always where 1.7.10 has none
+     * or lays out too few houses.
      * Asked while the terrain is made, so it must not ask for the terrain.
      */
     boolean newVillage(int chunkX, int chunkZ) {
@@ -701,7 +702,9 @@ final class SurfaceStructures {
             .isStart(this.seed, chunkX, chunkZ)) return false;
         if (this.onGround() == null && this.villageStyle(chunkX, chunkZ) == null) return false;
         return StructureGrid.kept(this.seed + VILLAGE_SHARE_SALT, chunkX, chunkZ, (float) StructureConfig.villageShare)
-            || !this.oldVillage(chunkX, chunkZ);
+            || !this.oldVillage(chunkX, chunkZ)
+            || this.onGround() != null && !Structures.old(this.world)
+                .villageHasHouses(chunkX, chunkZ);
     }
 
     private boolean oldVillage(int chunkX, int chunkZ) {
