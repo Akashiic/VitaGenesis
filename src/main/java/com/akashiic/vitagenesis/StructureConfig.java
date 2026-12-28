@@ -73,7 +73,7 @@ public class StructureConfig {
     @Config.Comment({ "How many of the places where 1.7.10 has villages get one of 26.4: 0 none, 1 all of them.",
         "The others keep the villages of 1.7.10, with the houses that other mods add to them.",
         "In the biomes of villageBiomes where 1.7.10 has no villages, all are of 26.4." })
-    @Config.DefaultDouble(0.5D)
+    @Config.DefaultDouble(0.8D)
     @Config.RangeDouble(min = 0.0D, max = 1.0D)
     public static double villageShare;
 

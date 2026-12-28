@@ -512,7 +512,7 @@ passa a vendê-lo, como a 26.4.
 | a busca segue os anéis da grade, e a primeira do anel vence (`findNearestMapStructure`) | é a regra da 26.4, mesmo que outra esteja um pouco mais perto |
 | nenhum chunk é gerado: o plano da estrutura já diz se ela nasce | 163 ms no pior dos 22 destinos do teste |
 | o destino vira uma marca em `vitagenesis_maps` | faz o papel do `skip_existing_chunks`: dois mapas não levam ao mesmo lugar, e o mapa de um acampamento não leva a ele mesmo |
-| a vila da 1.7.10 também serve de destino, pelo bioma | metade dos lugares é dela (`villageShare`) |
+| a vila da 1.7.10 também serve de destino, pelo bioma | um em cada cinco lugares é dela (`villageShare`) |
 | as tags `on_*_maps` estão no código | não estão entre os arquivos que os servidores já guardaram, e exigi-las impediria um servidor sem internet de abrir |
 | monumentos e naufrágios não são procurados aqui | quem os gera é o Chrono, que acha os monumentos |
 
@@ -715,7 +715,7 @@ de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, s
 blocos de areia suspeita (`archaeology/desert_pyramid`, pelas categorias de loot do Chrono). Num lugar conferido contra o
 servidor oficial, 4373 de 4388 blocos são iguais; os outros 15 são sorteio (areia, areia suspeita e arenito do teto).
 
-**Diferenças que ficam.** Metade dos lugares de vila é da 1.7.10 por padrão. Naufrágios, portais em ruínas da superfície
+**Diferenças que ficam.** Um em cada cinco lugares de vila é da 1.7.10 por padrão (`villageShare`). Naufrágios, portais em ruínas da superfície
 e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
 abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
 
