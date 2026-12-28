@@ -2,8 +2,10 @@ package com.akashiic.vitagenesis.structure;
 
 import java.util.Random;
 
+import net.minecraft.world.World;
+
 /** Where the structures of one kind may start: one chunk in every cell of a grid ({@code random_spread}). */
-final class StructureGrid {
+class StructureGrid {
 
     private static final int FREQUENCY_SALT = 10387320;
 
@@ -19,9 +21,43 @@ final class StructureGrid {
         this.triangular = triangular;
     }
 
+    /** The same grid for the structures of 1.7.10, which take their places from the random of the world. */
+    StructureGrid of(World world) {
+        return new StructureGrid(this.salt, this.spacing, this.separation, this.triangular) {
+
+            @Override
+            Random seeded(long seed) {
+                return StructureGrid.seeded(world.rand, seed);
+            }
+        };
+    }
+
+    /**
+     * {@code World.setRandomSeed} without changing the random of the world. That of Crucible is of a class of its own,
+     * which draws other numbers from the same seed.
+     */
+    static Random seeded(Random like, long seed) {
+        if (like.getClass() != Random.class) {
+            try {
+                Random random = like.getClass()
+                    .getConstructor()
+                    .newInstance();
+                random.setSeed(seed);
+                return random;
+            } catch (ReflectiveOperationException e) {
+                // Then its numbers can't be known
+            }
+        }
+        return new Random(seed);
+    }
+
+    Random seeded(long seed) {
+        return new Random(seed);
+    }
+
     /** The start chunk {x, z} of the cell. */
     int[] start(long seed, int cellX, int cellZ) {
-        Random random = new Random(cellX * 341873128712L + cellZ * 132897987541L + seed + this.salt);
+        Random random = this.seeded(cellX * 341873128712L + cellZ * 132897987541L + seed + this.salt);
         int room = this.spacing - this.separation;
         int dx = this.draw(random, room);
         int dz = this.draw(random, room);

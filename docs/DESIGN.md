@@ -492,6 +492,7 @@ que não são redistribuídos: o servidor baixa o jar da Mojang uma vez, confere
 | acampamento com a mesma rampa; leito de rio erguido acima do mar ganha o chão do bioma | idem |
 | ruínas de trilha: o vão em volta das peças é preenchido com pedra e terra | idem, para o `bury` |
 | vilas novas e antigas dividem a mesma grade, sorteio por lugar (`SharedVillages` no lugar do `MapGenVillage`) | as casas de outros mods só existem nas vilas antigas |
+| `StructureGrid.of(World)` sorteia os lugares das vilas e dos templos da 1.7.10 com a classe do `World.rand` | o Crucible troca o `java.util.Random` por outro, e a mesma semente dá outros lugares; em terreno da 26.4 os sorteios são sempre os do `java.util.Random` |
 | o sorteio não pergunta pelo terreno | é feito enquanto o próprio terreno é gerado |
 | aldeão nasce sem emprego e com profissão sorteada | com os empregos do Chrono ele pega o bloco de trabalho da vila; sem eles, fica com a profissão |
 | árvores, plantas e montes sorteados pela posição (`Features`) | cada chunk escreve a sua parte da mesma árvore |

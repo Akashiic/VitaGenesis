@@ -68,6 +68,8 @@ final class SurfaceStructures {
     private final BlockWriter writer;
     private final StructureData decisions;
     private final StructureKind[] kinds;
+    /** Where 1.7.10 has villages, which leave some of their places to new ones. */
+    private final StructureGrid oldVillages;
     /** The plans that were asked last. One that is forgotten is made again, and is the same. */
     private final Map<String, Start> starts = new LinkedHashMap<String, Start>(64, 0.75F, true) {
 
@@ -94,6 +96,7 @@ final class SurfaceStructures {
         this.data = data;
         this.writer = writer;
         this.kinds = kinds;
+        this.oldVillages = StructureKind.VILLAGE.grid.of(world);
         this.decisions = StructureData.of(world);
     }
 
@@ -111,8 +114,9 @@ final class SurfaceStructures {
         return this.onGround;
     }
 
-    private StructureGrid grid(StructureKind kind) {
-        return this.onGround() == null ? kind.grid : GroundStructures.grid(kind);
+    StructureGrid grid(StructureKind kind) {
+        if (this.onGround() != null) return GroundStructures.grid(kind);
+        return kind == StructureKind.VILLAGE ? this.oldVillages : kind.grid;
     }
 
     /** A chunk that the generator of the world has just made. On the ground of 26.4 all come with its features. */
@@ -128,7 +132,7 @@ final class SurfaceStructures {
             }
             int margin = margin(kind);
             List<int[]> near = new ArrayList<>();
-            kind.grid
+            this.grid(kind)
                 .near(this.seed, chunk.xPosition, chunk.zPosition, kind.reach, (x, z) -> near.add(new int[] { x, z }));
             for (int[] at : near) {
                 Start start = this.start(kind, at[0], at[1], chunk);
@@ -768,7 +772,7 @@ final class SurfaceStructures {
     /** Whether a village may start within {@link #DISTANCE} chunks. */
     private boolean village(int chunkX, int chunkZ) {
         boolean[] found = { false };
-        StructureKind.VILLAGE.grid.near(
+        this.oldVillages.near(
             this.seed,
             chunkX,
             chunkZ,
@@ -825,8 +829,9 @@ final class SurfaceStructures {
 
     /** Calls the visitor for the places of a kind around a chunk, also for those that old chunks had. */
     private void near(StructureKind kind, int chunkX, int chunkZ, int reach, StructureGrid.Visitor visitor) {
-        kind.grid.near(this.seed, chunkX, chunkZ, reach, visitor);
-        if (this.grid(kind) != kind.grid) this.grid(kind)
+        StructureGrid old = kind == StructureKind.VILLAGE ? this.oldVillages : kind.grid;
+        old.near(this.seed, chunkX, chunkZ, reach, visitor);
+        if (this.grid(kind) != old) this.grid(kind)
             .near(this.seed, chunkX, chunkZ, reach, visitor);
     }
 
