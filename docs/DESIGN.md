@@ -229,7 +229,7 @@ exige os mesmos blocos no mundo, e confere a luz de cada bloco.
 
 ### 3.4 Terreno, biomas e decoração do End (porte da 26.4.1)
 
-Desligado por padrão (`end.enabled`) até o teste final com o modpack inteiro.
+Ligado por padrão (`end.enabled`) desde 2026-12-28, depois dos testes no TEOF 7.9 com Crucible e o cliente do pack.
 O Et Futurum Chrono (`EndAPI`, por reflexão) registra os quatro biomas novos e entrega a dimensão. Se faltar o Chrono, um
 dos biomas ou `endDimensionProvider`, o End fica como era e o log diz por quê.
 

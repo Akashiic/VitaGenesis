@@ -25,7 +25,7 @@
   mundo normal, desligável em `overworld.enabled` (ligado por padrão desde 2026-12-27, depois dos testes no TEOF com
   Crucible); o subterrâneo, as estruturas e as plantas desses
   chunks também são os da 26.4 (`docs/DESIGN.md` §8.9 a §8.11);
-  e o End da 26.4 (pacote `end`), inteiro em chunks novos do End, desligado por padrão em `end.enabled` até ficar pronto
+  e o End da 26.4 (pacote `end`), inteiro em chunks novos do End, desligável em `end.enabled` (ligado por padrão desde 2026-12-28, depois dos testes no TEOF)
   (`docs/DESIGN.md` §3.4).
 - Arquitetura e decisões em `docs/DESIGN.md`; uso em `README.md`.
 - Prioridade: qualidade técnica e segurança acima de velocidade; testar com evidência antes de afirmar.
