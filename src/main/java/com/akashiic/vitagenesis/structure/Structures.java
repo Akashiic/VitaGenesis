@@ -261,8 +261,6 @@ public final class Structures {
         if (chunk.isTerrainPopulated || ((IDeepChunk) chunk).bellow$isFromDisk()) return;
         SurfaceStructures surface = surface(chunk.worldObj);
         if (surface != null) surface.generate(chunk);
-        DeepStructures deep = DEEP.get(chunk.worldObj.provider.dimensionId);
-        if (deep != null) deep.placeAbove(chunk, ceiling());
     }
 
     /**

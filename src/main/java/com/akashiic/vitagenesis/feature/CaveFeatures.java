@@ -307,7 +307,7 @@ public final class CaveFeatures {
         // LOCAL_MODIFICATIONS: amethyst geode, large dripstone, large icicles
         if (FeatureConfig.geodes && CaveBlocks.geodes) {
             Random r = this.random(cx, cz, 0);
-            if (r.nextFloat() < 1.0F / 24.0F) {
+            if (r.nextFloat() < 1.0F / 24.0F * Placement.growth(minY, 6, 30)) {
                 int x = bx + r.nextInt(16);
                 int z = bz + r.nextInt(16);
                 int y = Placement.uniform(r, minY + 6, 30);
@@ -347,7 +347,7 @@ public final class CaveFeatures {
             .place(StructureKind.TRIAL_CHAMBERS, region, lv.ceiling, this.random(cx, cz, SALT_TRIAL_CHAMBERS));
         if (FeatureConfig.monsterRooms) {
             Random r = this.random(cx, cz, 2);
-            for (int i = 0; i < 4; i++) {
+            for (int i = UndergroundFeatures.deepRooms(lv, r); i > 0; i--) {
                 int x = bx + r.nextInt(16);
                 int z = bz + r.nextInt(16);
                 int y = Placement.uniform(r, minY + 6, -1);

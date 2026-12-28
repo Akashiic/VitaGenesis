@@ -23,6 +23,15 @@ class PlacementTest {
     }
 
     @Test
+    void rareFeaturesKeepTheirDensityPerBlock() {
+        assertEquals(1.0D, Placement.growth(-64, 6, -1), "exact at -64");
+        // monster rooms: 58 heights with a floor of -64, 122 with one of -128
+        assertEquals(122.0D / 58.0D, Placement.growth(-128, 6, -1), 1.0E-12D);
+        // geodes, that reach above 0
+        assertEquals(153.0D / 89.0D, Placement.growth(-128, 6, 30), 1.0E-12D);
+    }
+
+    @Test
     void veryBiasedToBottomStaysInRangeAndFavoursTheBottom() {
         Random r = new Random(3L);
         int below = 0;

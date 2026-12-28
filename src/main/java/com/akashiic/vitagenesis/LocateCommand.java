@@ -75,7 +75,15 @@ public final class LocateCommand extends CommandBase {
         if (!event.command.getCommandName()
             .equals("locate") || args.length == 0) return;
         String id = args[args.length == 2 && args[0].equals("structure") ? 1 : 0];
+        boolean any = id.startsWith("#");
+        if (any) id = id.substring(1);
         if (id.startsWith("minecraft:")) id = id.substring("minecraft:".length());
+        // without the # these are the names of only one of their kinds
+        if (!any && (id.equals(StructureKind.RUINED_PORTAL.id) || id.equals(StructureKind.SHIPWRECK.id))
+            && this.locateVariant(event.sender, id)) {
+            event.setCanceled(true);
+            return;
+        }
         for (StructureKind kind : StructureKind.values())
             if (kind.id.equals(id) && Structures.isIn(event.sender.getEntityWorld(), kind)) {
                 event.setCanceled(true);

@@ -27,6 +27,7 @@ public final class ExplorationMaps {
     private static final String API = "ganymedes01.etfuturum.api.ExplorationMapAPI";
     private static final String VILLAGE = "village_";
     private static final String CAMP = "abandoned_camp_";
+    private static final String BEACHED = "shipwreck_beached";
     /**
      * No cave biome is that high, so this is the biome at the surface. It is found without the height of the ground.
      */
@@ -260,7 +261,7 @@ public final class ExplorationMaps {
                             ? surface.located(kind, x, z)
                             : null);
         }
-        StructureKind kind = StructureKind.of(structure);
+        StructureKind kind = ground == null ? StructureKind.of(structure) : kind(structure);
         if (kind == null || !Structures.enabled(kind)) return null;
         if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) {
             DeepStructures deep = this.features == null ? null : Structures.deep(this.world, this.features);
@@ -269,6 +270,12 @@ public final class ExplorationMaps {
         if (surface == null || !surface.has(kind)) return null;
         if (ground == null || kind == StructureKind.BURIED_TREASURE)
             return new Search(structure, kind.grid, (x, z) -> surface.located(kind, x, z));
+        if (kind == StructureKind.RUINED_PORTAL || kind == StructureKind.SHIPWRECK) return new Search(
+            structure,
+            kind.grid,
+            (x, z) -> isPossible(structure, x, z, ground) && structure.equals(surface.name(kind, x, z))
+                ? surface.located(kind, x, z)
+                : null);
         boolean plansBiome = kind == StructureKind.MANSION || kind == StructureKind.PILLAGER_OUTPOST
             || kind == StructureKind.TRAIL_RUINS;
         return new Search(
@@ -277,6 +284,14 @@ public final class ExplorationMaps {
             (x, z) -> (plansBiome ? isPossible(structure, x, z, ground) : allows(structure, x, z, ground))
                 ? surface.located(kind, x, z)
                 : null);
+    }
+
+    /** Each biome has ruined portals with a name of their own, and beaches shipwrecks. */
+    private static StructureKind kind(String structure) {
+        StructureKind kind = StructureKind.of(structure);
+        if (kind != null) return kind;
+        if (structure.startsWith(StructureKind.RUINED_PORTAL.id + "_")) return StructureKind.RUINED_PORTAL;
+        return structure.equals(BEACHED) ? StructureKind.SHIPWRECK : null;
     }
 
     private static StructureGrid grid(StructureKind kind, GroundStructures ground) {

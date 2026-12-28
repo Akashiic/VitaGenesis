@@ -151,7 +151,7 @@ final class UndergroundFeatures {
             ExternalFeatures.run(Step.LOCAL_MODIFICATIONS, below, context, external);
             // the structures of a step come before its features: a dungeon may open into a trial chamber
             Structures.underground(region, region::flow, seed);
-            if (structures != null) structures.place(StructureKind.TRIAL_CHAMBERS, below, ceiling, seed);
+            if (structures != null) structures.place(StructureKind.TRIAL_CHAMBERS, region, ceiling, seed);
             this.run(UNDERGROUND_STRUCTURES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, below, context, external);
             Structures.decorate(region, region::flow, seed);
@@ -162,7 +162,7 @@ final class UndergroundFeatures {
             LavaOres.place(below, salt -> old.random(cx, cz, salt));
             this.run(UNDERGROUND_ORES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_ORES, below, context, external);
-            if (structures != null) structures.place(StructureKind.ANCIENT_CITY, below, ceiling, seed);
+            if (structures != null) structures.place(StructureKind.ANCIENT_CITY, region, ceiling, seed);
             this.run(UNDERGROUND_DECORATION, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_DECORATION, below, context, external);
             this.run(FLUID_SPRINGS, lv, seed);
@@ -216,6 +216,11 @@ final class UndergroundFeatures {
     /** A count over heights from the bottom of the world to {@code top}. */
     private static int count(Level lv, Random r, int count, int top) {
         return lv.minY == FLOOR ? count : Placement.scaledCount(r, count, lv.minY, top);
+    }
+
+    /** How many monster rooms a chunk tries to place below 0. */
+    static int deepRooms(Level lv, Random r) {
+        return lv.minY == FLOOR ? 4 : Placement.stochastic(r, 4 * Placement.growth(lv.minY, 6, -1));
     }
 
     /** Somewhere in the chunk, {@code count} times. */
@@ -312,7 +317,7 @@ final class UndergroundFeatures {
             -1L,
             () -> FeatureConfig.geodes && CaveBlocks.geodes,
             (lv, r) -> {
-                if (r.nextFloat() >= 1.0F / 24.0F) return;
+                if (r.nextFloat() >= 1.0F / 24.0F * Placement.growth(lv.minY, 6, 30)) return;
                 inSquare(
                     lv,
                     r,
@@ -339,7 +344,7 @@ final class UndergroundFeatures {
                 (x, y, z) -> { if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Blocks.coal_ore); });
         });
         this.add("fossil_lower", UNDERGROUND_STRUCTURES, 1, FOSSILS, fossils, (lv, r) -> {
-            if (r.nextFloat() >= 1.0F / 64.0F) return;
+            if (r.nextFloat() >= 1.0F / 64.0F * Placement.growth(lv.minY, 0, -8)) return;
             inSquare(
                 lv,
                 r,
@@ -357,20 +362,14 @@ final class UndergroundFeatures {
             (lv, r) -> {
                 inSquare(lv, r, 10, () -> Placement.uniform(r, 0, TOP), (x, y, z) -> MonsterRoom.place(lv, r, x, y, z));
             });
-        this.add(
-            "monster_room_deep",
-            UNDERGROUND_STRUCTURES,
-            3,
-            -1L,
-            rooms,
-            (lv, r) -> {
-                inSquare(
-                    lv,
-                    r,
-                    4,
-                    () -> Placement.uniform(r, lv.minY + 6, -1),
-                    (x, y, z) -> MonsterRoom.place(lv, r, x, y, z));
-            });
+        this.add("monster_room_deep", UNDERGROUND_STRUCTURES, 3, -1L, rooms, (lv, r) -> {
+            inSquare(
+                lv,
+                r,
+                deepRooms(lv, r),
+                () -> Placement.uniform(r, lv.minY + 6, -1),
+                (x, y, z) -> MonsterRoom.place(lv, r, x, y, z));
+        });
     }
 
     private void ores() {
@@ -382,7 +381,7 @@ final class UndergroundFeatures {
                     ore.index,
                     ore.biomes,
                     () -> !OverworldConfig.oldOres && OverworldEvents.mayHave(ore.kind.name()),
-                    (lv, r) -> ore.place(lv, r, isOfficial(lv) ? lv.minY : 0)));
+                    (lv, r) -> ore.place(lv, r, isOfficial(lv) || LayerConfig.ores && ore.isOfAbove() ? lv.minY : 0)));
         }
         OverworldOres.Ore clay = OverworldOres.clay();
         this.add(
