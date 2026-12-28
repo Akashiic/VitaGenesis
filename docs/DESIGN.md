@@ -751,6 +751,7 @@ semente, ordem e sorteios da 26.4.1.
 | `SurfaceBlocks` | cada estado da 26.4 para bloco e metadata (`LegacyBlocks`), e o caminho de volta |
 | `SurfaceDecoration`, `LoadedArea` | quando decorar, e a escrita direto nas seções |
 | `AreaLight` | a luz do céu e dos blocos em volta de tudo que mudou, de uma vez |
+| `ChunkAnimals`, `AnimalPlacer` | os animais que vêm com o chunk |
 | `OfficialDecorator` | o que sobra da decoração da 1.7.10: minérios e eventos |
 
 **Quando.** Na 26.4 uma feature alcança os 3 × 3 chunks em volta; na 1.7.10 a população cai entre quatro. Um chunk novo guarda as
@@ -758,6 +759,13 @@ alturas do terreno e espera até os nove estarem carregados, os que constroem de
 pronto. Quase sempre isso acontece na própria população; senão ele entra numa fila de 5 ms por tick, e a espera sobrevive a um reinício.
 Nenhum chunk é carregado nem gerado por causa disso. Dados no chunk (Below Core, `vitagenesis`): `H` alturas (some quando decorado), `U`
 subterrâneo pronto, `X` o que outros mods proibiram.
+
+**Animais do chunk novo.** `ChunkAnimals` é o `spawnMobsForChunkGeneration` da 26.4.1: mesma semente, mesmos sorteios, listas e
+regras (bloco de baixo, luz, espaço). A 1.7.10 só pede chão firme, por isso nascia o triplo de animais, também em pedra e areia. O chunk
+os recebe quando os 3 × 3 chunks em volta já têm as features, senão uma árvore do vizinho cresceria em cima deles; até lá ele
+espera com a marca `A`, também salvo. Os animais de outros mods, que a lista do bioma traz, continuam nascendo pela regra da 1.7.10 e na mesma
+quantidade. Medido em 84 áreas de 8 × 8 chunks de 3 sementes: 538 animais contra 521 no oficial, nos mesmos chunks; o resto são animais que
+andaram e árvores que a ordem dos chunks muda.
 
 **Outros mods.** `DecorateBiomeEvent` e `PopulateChunkEvent` continuam sendo disparados. Quem nega um tipo (árvores, flores, …) tira as
 features daquele grupo no chunk. Bioma de outro mod é decorado por ele mesmo. Bloco que o porte não conhece nunca é trocado.
