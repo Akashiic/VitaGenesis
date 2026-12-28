@@ -86,9 +86,9 @@ public final class DeepLayer {
     }
 
     /** Whether the layer may be (re)written at a position that holds {@code b}. */
-    static boolean free(Block b, int y, int minY) {
+    static boolean free(Block b, int meta, int y, int minY) {
         return b.getMaterial() == Material.air || b == fill
-            || CaveBlocks.isBaseStone(b)
+            || CaveBlocks.isBaseStone(b, meta)
             || b == Blocks.bedrock && y < minY + BEDROCK_GRADIENT;
     }
 
@@ -104,7 +104,7 @@ public final class DeepLayer {
                 for (int lz = 0; lz < 16; lz++) {
                     for (int lx = 0; lx < 16; lx++) {
                         Block b = ebs.getBlockByExtId(lx, ly, lz);
-                        if (!free(b, y, minY)) continue;
+                        if (!free(b, ebs.getExtBlockMetadata(lx, ly, lz), y, minY)) continue;
                         if (floorBand && isBedrock(bedrock, bx + lx, y, bz + lz, minY)) {
                             if (b != Blocks.bedrock) ebs.func_150818_a(lx, ly, lz, Blocks.bedrock);
                             ebs.setExtBlockMetadata(lx, ly, lz, 0);

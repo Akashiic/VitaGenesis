@@ -202,9 +202,15 @@ public final class CaveBlocks {
 
     /**
      * Overworld base stone (1.18 {@code #base_stone_overworld}): stone and Et Futurum's stones, deepslate and tuff, and
-     * the block the deep layer is filled with.
+     * the block the deep layer is filled with. Not what is built of them, which Et Futurum has as other metadata of the
+     * same blocks: polished stones, polished tuff and tuff bricks.
      */
-    public static boolean isBaseStone(Block b) {
-        return b == Blocks.stone || b != null && (b == deepslate || b == tuff || b == efrStone || b == DeepLayer.fill);
+    public static boolean isBaseStone(Block b, int meta) {
+        if (b == Blocks.stone) return true;
+        if (b == null) return false;
+        if (b == tuff) return meta == 0;
+        // granite, diorite and andesite are 1, 3 and 5, each before its polished form
+        if (b == efrStone) return (meta & 1) == 1;
+        return b == deepslate || b == DeepLayer.fill;
     }
 }

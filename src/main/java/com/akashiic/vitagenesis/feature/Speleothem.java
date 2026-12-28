@@ -15,7 +15,7 @@ import com.akashiic.vitagenesis.noise.Sine;
  * calls them speleothems and uses the same features for the spikes of its sulfur caves and the icicles of its ice
  * caves: one instance of this class per material.
  * Pointed blocks use the metadata of Et Futurum: 0..4 point down (tip, frustum, middle, base, tip merge), 5..9 the
- * same pointing up. Et Futurum has no waterlogging, so pointed blocks are only placed in air.
+ * same pointing up. They stand in water too if blocks can hold it ({@link Level#open}), and only in air otherwise.
  */
 final class Speleothem {
 
@@ -72,7 +72,7 @@ final class Speleothem {
         return new Speleothem(
             CaveBlocks.sulfur,
             CaveBlocks.sulfurSpike,
-            b -> b == CaveBlocks.sulfur || b == CaveBlocks.cinnabar,
+            (b, meta) -> b == CaveBlocks.sulfur || b == CaveBlocks.cinnabar,
             3,
             16,
             true);
@@ -83,7 +83,7 @@ final class Speleothem {
         return new Speleothem(
             Blocks.packed_ice,
             CaveBlocks.icicle,
-            b -> CaveBlocks.isBaseStone(b) || b == CaveBlocks.calcite || b == Blocks.packed_ice,
+            (b, meta) -> CaveBlocks.isBaseStone(b, meta) || b == CaveBlocks.calcite || b == Blocks.packed_ice,
             3,
             16,
             true);
@@ -91,7 +91,7 @@ final class Speleothem {
 
     /** {@code icicle_cluster}: hangs from packed ice only and replaces nothing. */
     static Speleothem icicle() {
-        return new Speleothem(Blocks.packed_ice, CaveBlocks.icicle, b -> false, 3, 16, true);
+        return new Speleothem(Blocks.packed_ice, CaveBlocks.icicle, (b, meta) -> false, 3, 16, true);
     }
 
     // ---------------------------------------------------------------------------------------------- DripstoneUtils
@@ -106,11 +106,11 @@ final class Speleothem {
 
     private boolean base(Level lv, int x, int y, int z) {
         Block b = lv.block(x, y, z);
-        return b == this.block || this.replaceable.test(b);
+        return b == this.block || this.replaceable.test(b, lv.meta(x, y, z));
     }
 
     private boolean placeBlockIfPossible(Level lv, int x, int y, int z) {
-        if (!this.replaceable.test(lv.block(x, y, z))) return false;
+        if (!this.replaceable.test(lv.block(x, y, z), lv.meta(x, y, z))) return false;
         return lv.set(x, y, z, this.block, 0);
     }
 
@@ -124,9 +124,9 @@ final class Speleothem {
     private void grow(Level lv, int x, int y, int z, int dy, int height, boolean merge) {
         if (height <= 0 || !this.base(lv, x, y - dy, z)) return;
         int offset = dy > 0 ? UP : 0;
-        // cut to the air there is (a cave can be half full of water), so a column always ends in its tip
+        // cut to the room there is (a cave can be half full of water), so a column always ends in its tip
         int free = 0;
-        while (free < height && lv.air(x, y + free * dy, z)) free++;
+        while (free < height && lv.open(x, y + free * dy, z, this.pointed)) free++;
         height = free;
         for (int i = 0; i < height; i++) {
             int yy = y + i * dy;
@@ -134,7 +134,7 @@ final class Speleothem {
             int thickness = Math.min(toTip, MIDDLE);
             if (i == 0 && height >= this.baseFrom) thickness = BASE;
             if (toTip == 0 && merge) thickness = TIP_MERGE;
-            lv.set(x, yy, z, this.pointed, thickness + offset);
+            lv.setInWater(x, yy, z, this.pointed, thickness + offset);
         }
     }
 

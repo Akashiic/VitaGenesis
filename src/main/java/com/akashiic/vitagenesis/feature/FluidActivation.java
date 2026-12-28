@@ -8,6 +8,7 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
 import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.vitagenesis.CaveBlocks;
 
 /**
  * Starts the fluids of a deep chunk that 1.18 would have given a fluid tick: still water and lava sources with open air
@@ -30,6 +31,7 @@ public final class FluidActivation {
                 for (int lz = 0; lz < 16; lz++) {
                     for (int lx = 0; lx < 16; lx++) {
                         Block b = ebs.getBlockByExtId(lx, ly, lz);
+                        if (b == CaveBlocks.magma) startBubbles(world, bx + lx, y, bz + lz);
                         if (b != Blocks.water && b != Blocks.lava || ebs.getExtBlockMetadata(lx, ly, lz) != 0) continue;
                         int x = bx + lx;
                         int z = bz + lz;
@@ -43,6 +45,11 @@ public final class FluidActivation {
                 }
             }
         }
+    }
+
+    /** Et Futurum starts a bubble column where a block of water above magma is reported as changed. */
+    public static void startBubbles(WorldServer world, int x, int y, int z) {
+        if (world.getBlock(x, y + 1, z) == Blocks.water) world.markBlockForUpdate(x, y + 1, z);
     }
 
     private static boolean open(WorldServer world, int x, int y, int z, int minY) {

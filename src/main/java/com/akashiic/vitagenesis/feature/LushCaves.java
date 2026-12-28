@@ -11,6 +11,7 @@ import net.minecraft.init.Blocks;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.vitagenesis.CaveBlocks;
+import com.akashiic.vitagenesis.HeldWater;
 
 /**
  * The lush caves of 1.18 with the blocks Et Futurum has: moss patches on floors (with azalea, flowering azalea, moss
@@ -24,20 +25,20 @@ final class LushCaves {
     private LushCaves() {}
 
     /** {@code #moss_replaceable}: base stone, cave vines, dirt. */
-    static boolean mossReplaceable(Block b) {
-        return CaveBlocks.isBaseStone(b) || b == Blocks.dirt
+    static boolean mossReplaceable(Block b, int meta) {
+        return CaveBlocks.isBaseStone(b, meta) || b == Blocks.dirt
             || b == Blocks.grass
             || b != null && (b == CaveBlocks.caveVine || b == CaveBlocks.caveVinePlant);
     }
 
     /** {@code #lush_ground_replaceable}: moss replaceable, clay, gravel, sand. */
-    static boolean lushGroundReplaceable(Block b) {
-        return mossReplaceable(b) || b == Blocks.clay || b == Blocks.gravel || b == Blocks.sand;
+    static boolean lushGroundReplaceable(Block b, int meta) {
+        return mossReplaceable(b, meta) || b == Blocks.clay || b == Blocks.gravel || b == Blocks.sand;
     }
 
     interface Replaceable {
 
-        boolean test(Block b);
+        boolean test(Block b, int meta);
     }
 
     interface Vegetation {
@@ -100,6 +101,12 @@ final class LushCaves {
                 if (!exposed(lv, x, y, z)) water.add(p);
             }
             for (long[] p : water) lv.set((int) p[0], (int) p[1], (int) p[2], Blocks.water, 0);
+            if (lv.exact() && vegetation != null && holdWater()) {
+                Set<Position> pool = new HashSet<>();
+                for (long[] p : water) pool.add(new Position(p));
+                inThePool(lv, r, pool, vegetationChance, vegetation);
+                vegetation = null;
+            }
             result = new ArrayList<>(order);
             result.removeAll(water);
         }
@@ -115,9 +122,20 @@ final class LushCaves {
         return keys;
     }
 
+    private static boolean holdWater() {
+        return HeldWater.canHold(CaveBlocks.smallDripleaf) && HeldWater.canHold(CaveBlocks.bigDripleafStem)
+            && HeldWater.canHold(CaveBlocks.bigDripleaf);
+    }
+
+    private static void inThePool(Level lv, Random r, Set<Position> pool, float chance, Vegetation vegetation) {
+        // the game keeps them in another hash set, whose order depends on its size
+        for (Position p : pool)
+            if (r.nextFloat() < chance) vegetation.place(lv, r, (int) p.at[0], (int) p.at[1], (int) p.at[2]);
+    }
+
     /**
-     * The plants of a pool stand in its water in 26.4, where the blocks of 1.7.10 cannot. They draw the same numbers,
-     * and as many others grow around the water.
+     * The plants of a pool stand in its water in 26.4, where the blocks of 1.7.10 cannot without {@link HeldWater}.
+     * They draw the same numbers, and as many others grow around the water.
      */
     private static List<long[]> onTheRim(Level lv, Random r, List<long[]> ground, List<long[]> rim, float chance,
         Vegetation vegetation) {
@@ -168,7 +186,7 @@ final class LushCaves {
         for (int i = 0; i < depth; i++) {
             Block current = lv.block(x, y, z);
             if (current != ground) {
-                if (!replaceable.test(current)) return i != 0;
+                if (!replaceable.test(current, lv.meta(x, y, z))) return i != 0;
                 lv.set(x, y, z, ground, 0);
                 y += dy;
             }
@@ -228,9 +246,8 @@ final class LushCaves {
     }
 
     /**
-     * {@code lush_caves_clay}: a clay patch (dripleaves on 5% of it) or a clay pool (10%). In 1.18 those of a pool
-     * stand in its water; 1.7.10 has no waterlogged blocks and a plant would leave a hole in the water, so they stand
-     * on the dry rim of the pool instead.
+     * {@code lush_caves_clay}: a clay patch (dripleaves on 5% of it) or a clay pool (10%). Those of a pool stand
+     * in its water; where blocks cannot hold it a plant would leave a hole, so they stand on the dry rim instead.
      */
     static void clay(Level lv, Random r, int x, int y, int z, boolean dripleaves) {
         Vegetation vegetation = dripleaves ? LushCaves::dripleaf : null;
@@ -294,19 +311,20 @@ final class LushCaves {
 
     private static void dripleaf(Level lv, int x, int y, int z, boolean small, int facing, int stem) {
         if (small) {
-            if (!lv.air(x, y, z) || !lv.air(x, y + 1, z) || !lv.writable(x, y + 1, z)) return;
-            lv.set(x, y, z, CaveBlocks.smallDripleaf, facing);
+            if (!lv.open(x, y, z, CaveBlocks.smallDripleaf) || !lv.air(x, y + 1, z) || !lv.writable(x, y + 1, z))
+                return;
+            lv.setInWater(x, y, z, CaveBlocks.smallDripleaf, facing);
             lv.set(x, y + 1, z, CaveBlocks.smallDripleaf, facing | 8);
             return;
         }
         // block_column: every block needs air above it, and a column cut short keeps its leaf
         int free = 0;
-        while (free <= stem && lv.air(x, y + 1 + free, z)) free++;
-        if (free == 0 || !lv.air(x, y, z)) return;
+        while (free <= stem && lv.open(x, y + 1 + free, z, CaveBlocks.bigDripleaf)) free++;
+        if (free == 0 || !lv.open(x, y, z, CaveBlocks.bigDripleaf)) return;
         if (free <= stem) stem = free - 1;
         if (!lv.writable(x, y + stem, z)) return;
-        for (int i = 0; i < stem; i++) lv.set(x, y + i, z, CaveBlocks.bigDripleafStem, facing);
-        lv.set(x, y + stem, z, CaveBlocks.bigDripleaf, facing);
+        for (int i = 0; i < stem; i++) lv.setInWater(x, y + i, z, CaveBlocks.bigDripleafStem, facing);
+        lv.setInWater(x, y + stem, z, CaveBlocks.bigDripleaf, facing);
     }
 
     private static final int[][] DRIPLEAF_STEMS = { { 0, 4, 2 }, { 0, 0, 1 } };

@@ -280,7 +280,7 @@ public final class CaveFeatures {
     public void decorateOres(IDeepRegion region, int ceiling) {
         int cx = region.centerChunkX();
         int cz = region.centerChunkZ();
-        Ores.place(region, salt -> this.random(cx, cz, salt));
+        Ores.place(region, salt -> this.random(cx, cz, salt), OreVein.below(new Level(region, -1)));
         if (!ExternalFeatures.any()) return;
         IDeepContext context = context(new BiomeMap(region), ceiling);
         for (Step step : Step.values()) ExternalFeatures.run(step, region, context, salt -> this.random(cx, cz, salt));
@@ -342,7 +342,9 @@ public final class CaveFeatures {
 
         ExternalFeatures.run(Step.LOCAL_MODIFICATIONS, region, context, external);
 
-        // UNDERGROUND_STRUCTURES: monster_room_deep
+        // UNDERGROUND_STRUCTURES: the trial chambers, then monster_room_deep, which may open into one
+        if (structures != null) structures
+            .place(StructureKind.TRIAL_CHAMBERS, region, lv.ceiling, this.random(cx, cz, SALT_TRIAL_CHAMBERS));
         if (FeatureConfig.monsterRooms) {
             Random r = this.random(cx, cz, 2);
             for (int i = 0; i < 4; i++) {
@@ -353,12 +355,14 @@ public final class CaveFeatures {
             }
         }
 
-        if (structures != null) structures
-            .place(StructureKind.TRIAL_CHAMBERS, region, lv.ceiling, this.random(cx, cz, SALT_TRIAL_CHAMBERS));
         ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, region, context, external);
 
         // UNDERGROUND_ORES: the ores of the layer (1.18 list and modded), underwater magma, ore_clay
-        Ores.place(region, salt -> this.random(cx, cz, salt), (x, y, z) -> biomes.ice(x, z));
+        Ores.place(
+            region,
+            salt -> this.random(cx, cz, salt),
+            (x, y, z) -> biomes.ice(x, z),
+            OreVein.below(new Level(region, -1)));
         if (FeatureConfig.underwaterMagma && CaveBlocks.magma != null) {
             Random r = this.random(cx, cz, 3);
             int count = Placement.scaledCount(r, Placement.uniform(r, 44, 52), minY, top);

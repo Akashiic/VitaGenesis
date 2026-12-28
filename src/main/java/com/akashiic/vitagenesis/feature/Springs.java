@@ -21,7 +21,7 @@ final class Springs {
     /** {@code validBlocks}: stone, granite, diorite, andesite, deepslate, tuff, calcite, dirt, packed ice (26.4). */
     private static boolean valid(Level lv, int x, int y, int z) {
         Block b = lv.block(x, y, z);
-        return CaveBlocks.isBaseStone(b) || b == Blocks.dirt
+        return CaveBlocks.isBaseStone(b, lv.meta(x, y, z)) || b == Blocks.dirt
             || b == Blocks.packed_ice
             || b != null && b == CaveBlocks.calcite;
     }

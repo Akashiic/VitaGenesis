@@ -41,7 +41,7 @@ public final class SectionTerrain implements DeepCaves.Chunk {
         if (b == Blocks.bedrock) return y == this.minY ? OTHER : BEDROCK;
         if (this.veins.get(this.index(lx, y, lz))) return VEIN;
         // carve only the layer itself (DeepLayer kept anything else: what players or mods put there)
-        return b == DeepLayer.fill || CaveBlocks.isBaseStone(b) ? FILL : OTHER;
+        return b == DeepLayer.fill || CaveBlocks.isBaseStone(b, ebs.getExtBlockMetadata(lx, y & 15, lz)) ? FILL : OTHER;
     }
 
     @Override

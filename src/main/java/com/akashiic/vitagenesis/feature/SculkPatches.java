@@ -3,7 +3,6 @@ package com.akashiic.vitagenesis.feature;
 import java.util.Random;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraftforge.common.util.ForgeDirection;
 
@@ -15,6 +14,8 @@ public final class SculkPatches {
 
     /** Metadata of a shrieker that summons wardens. */
     private static final int CAN_SUMMON = 2;
+    /** Metadata of chiseled deepslate in the block of the deepslate bricks. */
+    private static final int CHISELED = 4;
     private static final float CATALYST_CHANCE = 0.5F;
     private static final int VEIN_SEARCH_RANGE = 20;
 
@@ -31,13 +32,13 @@ public final class SculkPatches {
         @Override
         public int kind(int x, int y, int z) {
             Block b = this.lv.block(x, y, z);
-            if (b.getMaterial() == Material.air) return this.lv.writable(x, y, z) ? AIR : OTHER;
+            if (this.lv.open(x, y, z, CaveBlocks.sculkVein)) return this.lv.writable(x, y, z) ? AIR : OTHER;
             if (b == CaveBlocks.sculkVein) return VEIN;
             if (b == CaveBlocks.sculk) return SCULK;
             if (b == CaveBlocks.sculkCatalyst) return CATALYST;
             if (b == CaveBlocks.sculkSensor || b == CaveBlocks.sculkShrieker) return GROWTH;
             if (!this.lv.writable(x, y, z)) return OTHER;
-            if (CaveBlocks.isBaseStone(b) || b == CaveBlocks.calcite
+            if (CaveBlocks.isBaseStone(b, this.lv.meta(x, y, z)) || b == CaveBlocks.calcite
                 || b == CaveBlocks.smoothBasalt
                 || b == CaveBlocks.dripstoneBlock
                 || b == Blocks.dirt
@@ -45,7 +46,9 @@ public final class SculkPatches {
                 || b == Blocks.sand
                 || b == Blocks.clay
                 || b == CaveBlocks.mossBlock) return ROCK;
-            return b == CaveBlocks.deepslateBricks || b == CaveBlocks.cobbledDeepslate
+            // chiseled deepslate is not in sculk_replaceable_world_gen
+            return b == CaveBlocks.deepslateBricks && this.lv.meta(x, y, z) != CHISELED
+                || b == CaveBlocks.cobbledDeepslate
                 || b == CaveBlocks.polishedDeepslate ? BRICK : OTHER;
         }
 
@@ -66,7 +69,7 @@ public final class SculkPatches {
                 return;
             }
             boolean there = this.lv.block(x, y, z) == CaveBlocks.sculkVein;
-            if (there || this.lv.set(x, y, z, CaveBlocks.sculkVein, 0))
+            if (there || this.lv.setInWater(x, y, z, CaveBlocks.sculkVein, 0))
                 TileData.setInt(this.lv.tile(x, y, z), "State", faces);
         }
 
@@ -77,12 +80,12 @@ public final class SculkPatches {
 
         @Override
         public void sensor(int x, int y, int z) {
-            this.lv.set(x, y, z, CaveBlocks.sculkSensor, 0);
+            this.lv.setInWater(x, y, z, CaveBlocks.sculkSensor, 0);
         }
 
         @Override
         public void shrieker(int x, int y, int z) {
-            this.lv.set(x, y, z, CaveBlocks.sculkShrieker, CAN_SUMMON);
+            this.lv.setInWater(x, y, z, CaveBlocks.sculkShrieker, CAN_SUMMON);
         }
     }
 
@@ -140,9 +143,11 @@ public final class SculkPatches {
     private static boolean veinAt(Level lv, Random r, int x, int y, int z, int[] sides) {
         if (!lv.air(x, y, z) || !lv.writable(x, y, z)) return false;
         for (int d : sides) {
-            Block wall = lv.block(x + Geode.DX[d], y + Geode.DY[d], z + Geode.DZ[d]);
-            if (!CaveBlocks.isBaseStone(wall) && wall != CaveBlocks.calcite && wall != CaveBlocks.dripstoneBlock)
-                continue;
+            int wx = x + Geode.DX[d];
+            int wy = y + Geode.DY[d];
+            int wz = z + Geode.DZ[d];
+            Block wall = lv.block(wx, wy, wz);
+            if (!lv.baseStone(wx, wy, wz) && wall != CaveBlocks.calcite && wall != CaveBlocks.dripstoneBlock) continue;
             Area area = new Area(lv);
             area.vein(x, y, z, 1 << d);
             SculkSpread.spreadOnce(area, r, x, y, z, d);

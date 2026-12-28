@@ -127,13 +127,11 @@ final class Geode {
                 int qx = p[0] + DX[side];
                 int qy = p[1] + DY[side];
                 int qz = p[2] + DZ[side];
-                if (lv.air(qx, qy, qz)) {
+                if (lv.air(qx, qy, qz) || lv.exact() && lv.water(qx, qy, qz)) {
                     // meta % 6 is the side of the budding block the crystal grows from, +6 for the larger stage
-                    lv.set(qx, qy, qz, block, side + (stage % 2) * 6);
+                    lv.setInWater(qx, qy, qz, block, side + (stage % 2) * 6);
                     break;
                 }
-                // in 26.4 it would grow in the water
-                if (lv.exact() && lv.water(qx, qy, qz)) break;
             }
         }
     }

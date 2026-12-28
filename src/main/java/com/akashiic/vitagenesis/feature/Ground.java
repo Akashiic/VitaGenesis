@@ -19,6 +19,6 @@ interface Ground {
     /** Whether a feature may change a block. */
     boolean isWritable(int x, int y, int z);
 
-    /** A fluid that has to move once everything around it is there. */
+    /** A fluid that has to move once everything around it is there, or magma that makes bubbles in the water above. */
     void flow(int x, int y, int z);
 }

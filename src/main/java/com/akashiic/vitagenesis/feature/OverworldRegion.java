@@ -17,6 +17,7 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.bellow.api.IDeepRegion;
+import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.ChunkResend;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
@@ -239,8 +240,8 @@ final class OverworldRegion implements IDeepRegion, Ground {
         int i = this.index(x, z);
         // what is below 0 starts to flow in FluidActivation
         if (y < 0 || i < 0 || this.chunks[i] == null) return;
-        if (!this.getBlock(x, y, z)
-            .getMaterial()
+        Block block = this.getBlock(x, y, z);
+        if (block != CaveBlocks.magma && !block.getMaterial()
             .isLiquid() || this.generator.reachesOldTerrain(this.chunks[i], x & 15, z & 15)) return;
         OverworldGeneration.addFluid(BellowAPI.getGeneratorData(this.chunks[i], VitaGenesis.GENERATOR_ID), x, y, z);
         this.chunks[i].setChunkModified();

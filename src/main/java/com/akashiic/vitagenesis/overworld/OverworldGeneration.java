@@ -16,8 +16,10 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
+import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
+import com.akashiic.vitagenesis.feature.FluidActivation;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
@@ -225,6 +227,7 @@ public final class OverworldGeneration {
             int y = position >> 8;
             int z = chunk.zPosition << 4 | position & 15;
             Block block = world.getBlock(x, y, z);
+            if (block == CaveBlocks.magma) FluidActivation.startBubbles(world, x, y, z);
             if (block != Blocks.water && block != Blocks.lava) continue;
             block.onNeighborBlockChange(world, x, y, z, Blocks.air);
         }

@@ -74,15 +74,21 @@ public final class Ores {
         return new Anchor(true, offset);
     }
 
+    /** Puts one vein or blob into the rock below 0. */
+    public interface Veins {
+
+        void place(Random random, int x, int y, int z, Feature ore);
+    }
+
     /** One placed ore feature. */
-    static final class Feature {
+    public static final class Feature {
 
         final String name;
-        final boolean blob;
-        final Block block;
-        final int meta;
-        final int size;
-        final float discardOnAir;
+        public final boolean blob;
+        public final Block block;
+        public final int meta;
+        public final int size;
+        public final float discardOnAir;
         final Anchor min;
         final Anchor max;
         /** {@code trapezoid} with plateau 0 instead of {@code uniform}. */
@@ -446,26 +452,26 @@ public final class Ores {
     }
 
     /** Only the configured ores of other mods, for ground that gets those of 26.4 elsewhere. */
-    public static void placeModded(IDeepRegion region, IntFunction<Random> random, IceCaves ice) {
+    public static void placeModded(IDeepRegion region, IntFunction<Random> random, IceCaves ice, Veins veins) {
         if (modded == null) resolve();
-        placeAll(region, modded, SALT_MODDED, random, region.minY(), ice);
+        placeAll(region, modded, SALT_MODDED, random, region.minY(), ice, veins);
     }
 
     /** Places the ores of the centre chunk of {@code region}; {@code random} gives the feature's own random. */
-    public static void place(IDeepRegion region, IntFunction<Random> random) {
-        place(region, random, IceCaves.NONE);
+    public static void place(IDeepRegion region, IntFunction<Random> random, Veins veins) {
+        place(region, random, IceCaves.NONE, veins);
     }
 
     /** The same, with the ores of ice caves going into the ice ({@link IceCaveOres}). */
-    public static void place(IDeepRegion region, IntFunction<Random> random, IceCaves ice) {
+    public static void place(IDeepRegion region, IntFunction<Random> random, IceCaves ice, Veins veins) {
         if (vanilla == null) resolve();
         int minY = region.minY();
-        if (LayerConfig.ores) placeAll(region, vanilla, SALT_VANILLA, random, minY, ice);
-        placeAll(region, modded, SALT_MODDED, random, minY, ice);
+        if (LayerConfig.ores) placeAll(region, vanilla, SALT_VANILLA, random, minY, ice, veins);
+        placeAll(region, modded, SALT_MODDED, random, minY, ice, veins);
     }
 
     private static void placeAll(IDeepRegion region, List<Feature> features, int salt, IntFunction<Random> random,
-        int minY, IceCaves ice) {
+        int minY, IceCaves ice, Veins veins) {
         int bx = region.centerChunkX() << 4;
         int bz = region.centerChunkZ() << 4;
         for (int i = 0; i < features.size(); i++) {
@@ -485,8 +491,7 @@ public final class Ores {
                         IceCaveOres.blob(region, r, x, y, z, f.size, f.block, f.meta);
                     }
                 }
-                if (f.blob) region.placeBlob(r, x, y, z, f.size, f.discardOnAir, f.block, f.meta);
-                else region.placeOre(r, x, y, z, f.size, f.discardOnAir, f.block, f.meta);
+                veins.place(r, x, y, z, f);
             }
         }
     }
