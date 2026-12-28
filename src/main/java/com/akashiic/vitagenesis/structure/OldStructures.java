@@ -165,6 +165,11 @@ final class OldStructures {
         if (this.strongholds != null) this.strongholds.decorate(region, flow, writer, seed);
     }
 
+    /** The same for what stands on the ground alone. */
+    void temples(Temples.Kind kind, IDeepRegion region, Structures.Flow flow, BlockWriter writer, long seed) {
+        if (this.temples != null) this.temples.decorate(kind, region, flow, writer, seed);
+    }
+
     void below(World world, int chunkX, int chunkZ) {
         int x = chunkX << 4;
         int z = chunkZ << 4;

@@ -18,7 +18,7 @@ abstract class WorldLevel implements StructureLevel {
 
     final BlockWriter writer;
     final Box area;
-    private final long seed;
+    final long seed;
 
     /** @param area what may be written */
     WorldLevel(BlockWriter writer, Box area, long seed) {
