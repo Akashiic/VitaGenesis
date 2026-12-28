@@ -770,6 +770,7 @@ semente, ordem e sorteios da 26.4.1.
 | `SurfaceBlocks` | cada estado da 26.4 para bloco e metadata (`LegacyBlocks`), e o caminho de volta |
 | `SurfaceDecoration`, `LoadedArea` | quando decorar, e a escrita direto nas seções |
 | `AreaLight` | a luz do céu e dos blocos em volta de tudo que mudou, de uma vez |
+| `ColumnHeights` | avisa o Below Core quando a altura de uma coluna muda: com camadas fora de 0..255 ele guarda alturas próprias, e o `heightMap` do chunk é só uma cópia. Sem o aviso, a conferência de luz do jogo clareia o chão debaixo das árvores novas. A API não tem uma chamada para isso; a classe usa o `generateSkylightMap` |
 | `ChunkAnimals`, `AnimalPlacer` | os animais que vêm com o chunk |
 | `OfficialDecorator` | o que sobra da decoração da 1.7.10: minérios e eventos |
 

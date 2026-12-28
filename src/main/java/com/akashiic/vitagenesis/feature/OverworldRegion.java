@@ -19,6 +19,7 @@ import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.ChunkResend;
+import com.akashiic.vitagenesis.ColumnHeights;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.OverworldGenerator;
@@ -255,9 +256,11 @@ final class OverworldRegion implements IDeepRegion, Ground {
             if (this.changed[i] == 0) continue;
             Chunk chunk = this.chunks[i];
             BitSet light = this.light[i];
+            boolean newHeights = false;
             for (int c = this.columns[i].nextSetBit(0); c >= 0; c = this.columns[i].nextSetBit(c + 1)) {
-                measureHeight(chunk, c & 15, c >> 4, light);
+                newHeights |= measureHeight(chunk, c & 15, c >> 4, light);
             }
+            if (newHeights) ColumnHeights.changed(chunk);
             if (!light.isEmpty()) {
                 NBTTagCompound data = BellowAPI.getGeneratorData(chunk, VitaGenesis.GENERATOR_ID);
                 for (int position : data.getIntArray(LIGHT)) light.set(position);
@@ -270,17 +273,22 @@ final class OverworldRegion implements IDeepRegion, Ground {
         }
     }
 
-    /** The height from which the sky is seen, and the blocks that see it no more or for the first time. */
-    private static void measureHeight(Chunk chunk, int x, int z, BitSet light) {
+    /**
+     * The height from which the sky is seen, and the blocks that see it no more or for the first time.
+     *
+     * @return whether it is another one now
+     */
+    private static boolean measureHeight(Chunk chunk, int x, int z, BitSet light) {
         int y = chunk.getTopFilledSegment() + 16;
         while (y > 0 && chunk.func_150808_b(x, y - 1, z) == 0) y--;
         int column = z << 4 | x;
         int old = chunk.heightMap[column];
         chunk.precipitationHeightMap[column] = -999;
-        if (y == old) return;
+        if (y == old) return false;
         chunk.heightMap[column] = y;
         chunk.heightMapMinimum = Math.min(chunk.heightMapMinimum, y);
         for (int at = Math.min(y, old); at < Math.max(y, old); at++) light.set(at << 8 | x << 4 | z);
+        return true;
     }
 
     /** Makes the light around the changes of a chunk, once the chunks around it are there. */
