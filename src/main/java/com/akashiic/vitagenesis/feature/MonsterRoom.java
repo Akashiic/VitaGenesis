@@ -20,6 +20,25 @@ final class MonsterRoom {
     /** How many entries the game draws the mob of. */
     private static final int MOBS = 4;
 
+    /**
+     * Draws from one quarter of a range. The entries of 26.4 (skeleton, two zombies, spider) are the quarters of the
+     * weights in Forge's list, so the mob is the same one, and mobs that other mods add there get their share.
+     */
+    private static final class Quarter extends Random {
+
+        private final int quarter;
+
+        Quarter(int quarter, long seed) {
+            super(seed);
+            this.quarter = quarter;
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            return (int) ((this.quarter + this.nextDouble()) * bound / MOBS);
+        }
+    }
+
     private MonsterRoom() {}
 
     private static boolean solid(Level lv, int x, int y, int z) {
@@ -117,7 +136,7 @@ final class MonsterRoom {
         }
 
         if (lv.set(ox, oy, oz, Blocks.mob_spawner, 0)) {
-            Random mob = lv.exact() ? new Random(r.nextInt(MOBS)) : r;
+            Random mob = lv.exact() ? new Quarter(r.nextInt(MOBS), ox * 31L + oz) : r;
             TileEntity te = lv.tile(ox, oy, oz);
             if (te instanceof TileEntityMobSpawner) {
                 ((TileEntityMobSpawner) te).func_145881_a()
