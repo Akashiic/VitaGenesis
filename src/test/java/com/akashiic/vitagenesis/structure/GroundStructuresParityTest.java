@@ -127,7 +127,8 @@ class GroundStructuresParityTest {
             if (pieces == null || pieces.isEmpty()) return null;
             StringBuilder text = new StringBuilder(x + " " + z);
             // the official game moves those to the ground only when it builds them
-            boolean flat = kind == StructureKind.IGLOO || kind == StructureKind.OCEAN_RUIN;
+            boolean flat = kind == StructureKind.IGLOO || kind == StructureKind.OCEAN_RUIN
+                || kind == StructureKind.SHIPWRECK;
             for (Piece piece : pieces) {
                 Box b = piece.box;
                 text.append(" | ")
@@ -196,6 +197,21 @@ class GroundStructuresParityTest {
     @Test
     void oceanRuins() throws IOException {
         compare("ocean_ruins", StructureKind.OCEAN_RUIN, 200);
+    }
+
+    @Test
+    void ruinedPortals() throws IOException {
+        compare("ruined_portals", StructureKind.RUINED_PORTAL, 400);
+    }
+
+    @Test
+    void shipwrecks() throws IOException {
+        compare("shipwrecks", StructureKind.SHIPWRECK, 250);
+    }
+
+    @Test
+    void monuments() throws IOException {
+        compare("ocean_monuments", StructureKind.MONUMENT, 600);
     }
 
     @Test

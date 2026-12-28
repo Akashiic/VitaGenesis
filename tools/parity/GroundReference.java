@@ -79,6 +79,9 @@ public final class GroundReference {
         SETS.put("ancient_cities", 200);
         SETS.put("trial_chambers", 200);
         SETS.put("mineshafts", 64);
+        SETS.put("ruined_portals", 400);
+        SETS.put("shipwrecks", 250);
+        SETS.put("ocean_monuments", 600);
     }
     /** Those that shape the ground, of which there is one on a level of its own. */
     private static final List<String> SHAPING = List.of("villages", "pillager_outposts", "abandoned_camp", "trail_ruins",
@@ -86,7 +89,7 @@ public final class GroundReference {
     /** Those of which only the places are written. */
     private static final List<String> PLACES = List.of("buried_treasures", "desert_pyramids", "jungle_temples", "swamp_huts");
     /** Those that find their height only when they are built. */
-    private static final List<String> FLAT = List.of("igloos", "ocean_ruins");
+    private static final List<String> FLAT = List.of("igloos", "ocean_ruins", "shipwrecks");
     private static final int[][] CORNERS = { { 0, 0 }, { 6250, -15600 } };
     private static final LevelHeightAccessor HEIGHT = LevelHeightAccessor.create(-64, 384);
     private static final int REACH = 8;
