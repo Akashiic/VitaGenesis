@@ -30,6 +30,14 @@ public interface OverworldGround {
     /** The first height above the ground alone. */
     int floor(int x, int z);
 
+    /**
+     * The blocks of a column before the surface, the caves and the structures: air, water, lava or stone of
+     * {@link com.akashiic.vitagenesis.overworld.terrain.OverworldChunk}.
+     *
+     * @param out gets the 384 of them from -64 up
+     */
+    void column(int x, int z, byte[] out);
+
     /** Whether a chunk is older than this generator. The answer never changes. */
     boolean isOld(int chunkX, int chunkZ);
 }

@@ -14,6 +14,7 @@ import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureStart;
 
 import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.bellow.api.IDeepRegion;
 
 /**
  * The generators of structures of 1.7.10 of a world with the ground of 26.4, for what the game does not ask of them.
@@ -152,6 +153,16 @@ final class OldStructures {
 
     void shape(GroundBeard beard, int chunkX, int chunkZ) {
         if (this.strongholds != null) this.strongholds.shape(beard, chunkX, chunkZ);
+    }
+
+    /** Builds the mineshafts of a chunk with its features, on the ground of 26.4. */
+    void mineshafts(IDeepRegion region, Structures.Flow flow, BlockWriter writer, long seed) {
+        if (this.mineshafts != null) this.mineshafts.decorate(region, flow, writer, seed);
+    }
+
+    /** The same for the strongholds. */
+    void strongholds(IDeepRegion region, Structures.Flow flow, BlockWriter writer, long seed) {
+        if (this.strongholds != null) this.strongholds.decorate(region, flow, writer, seed);
     }
 
     void below(World world, int chunkX, int chunkZ) {

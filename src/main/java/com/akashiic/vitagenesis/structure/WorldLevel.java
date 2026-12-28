@@ -1,5 +1,7 @@
 package com.akashiic.vitagenesis.structure;
 
+import com.akashiic.vitagenesis.HeldWater;
+import net.minecraft.world.chunk.Chunk;
 import java.util.Map;
 import java.util.Random;
 
@@ -23,6 +25,14 @@ abstract class WorldLevel implements StructureLevel {
         this.writer = writer;
         this.area = area;
         this.seed = seed;
+    }
+
+    /** The chunk of a position that may be written. */
+    abstract Chunk chunk(int x, int z);
+
+    /** Whether the blocks of a structure keep the water in whose place they come. */
+    boolean waterlogging() {
+        return true;
     }
 
     abstract Block block(int x, int y, int z);
@@ -71,7 +81,13 @@ abstract class WorldLevel implements StructureLevel {
     public final void set(int x, int y, int z, ModernState state, Map<String, Object> nbt) {
         BlockWriter.Placed p = this.writer.resolve(state);
         if (p == null || !this.contains(x, y, z)) return;
+        Chunk chunk = this.chunk(x, z);
+        boolean held = HeldWater.isFull(chunk, x, y, z);
+        boolean water = HeldWater.canHold(p.block) && (state.on("waterlogged")
+            || this.waterlogging() && (held || this.block(x, y, z) == Blocks.water && this.meta(x, y, z) == 0));
+        if (held) HeldWater.set(chunk, x, y, z, false);
         this.put(x, y, z, p.block, p.meta);
+        if (water) HeldWater.set(chunk, x, y, z, true);
         if (!p.block.hasTileEntity(p.meta)) return;
         this.writer.loot.enter(this.biome(x, z));
         NBTTagCompound data = this.writer.tile(state, nbt, random(this.seed, x, y, z));

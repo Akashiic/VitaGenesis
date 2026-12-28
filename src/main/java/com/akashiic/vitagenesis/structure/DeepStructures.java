@@ -199,7 +199,7 @@ public final class DeepStructures {
         // the rest went into the chunk with its ground
         int top = ground == null || ground.ground.isOld(cx, cz) ? ceiling : -1;
         for (Start s : this.near(kind, cx, cz, 0, ceiling)) {
-            if (level == null) level = new RegionLevel(this.writer, region, top);
+            if (level == null) level = new RegionLevel(this.writer, region, top, kind != StructureKind.TRIAL_CHAMBERS);
             s.place(level, level.area, random);
         }
     }

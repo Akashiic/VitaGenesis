@@ -118,6 +118,8 @@ final class Template {
     final int sizeY;
     final int sizeZ;
     private final ModernState[] palette;
+    /** The palettes that a file may have, one of which is drawn by the place; the first is that above. */
+    private final ModernState[][] palettes;
     /** x, y, z and palette index of each block. */
     private final int[] blocks;
     /** The indices of the blocks by y, x and z, once somebody asked for it. */
@@ -137,6 +139,7 @@ final class Template {
         this.sizeY = 0;
         this.sizeZ = 0;
         this.palette = new ModernState[0];
+        this.palettes = new ModernState[][] { this.palette };
         this.blocks = new int[0];
     }
 
@@ -145,9 +148,11 @@ final class Template {
         this.sizeX = size[0];
         this.sizeY = size[1];
         this.sizeZ = size[2];
-        List<Object> states = Nbt.list(nbt, "palette");
-        this.palette = new ModernState[states.size()];
-        for (int i = 0; i < this.palette.length; i++) this.palette[i] = ModernState.parse(tag(states.get(i)));
+        List<Object> several = Nbt.list(nbt, "palettes");
+        this.palettes = new ModernState[Math.max(1, several.size())][];
+        for (int i = 0; i < this.palettes.length; i++)
+            this.palettes[i] = palette(several.isEmpty() ? Nbt.list(nbt, "palette") : list(several.get(i)));
+        this.palette = this.palettes[0];
         List<Object> list = Nbt.list(nbt, "blocks");
         this.blocks = new int[list.size() * 4];
         for (int i = 0; i < list.size(); i++) {
@@ -196,6 +201,23 @@ final class Template {
         this.finalStates.put(index, ModernState.parse(Nbt.string(nbt, "final_state", "minecraft:air")));
     }
 
+    private static ModernState[] palette(List<Object> states) {
+        ModernState[] palette = new ModernState[states.size()];
+        for (int i = 0; i < palette.length; i++) palette[i] = ModernState.parse(tag(states.get(i)));
+        return palette;
+    }
+
+    /** {@code getRandomPalette}. */
+    private ModernState[] palette(int px, int py, int pz) {
+        return this.palettes.length == 1 ? this.palette
+            : this.palettes[new Random(Mth.seed(px, py, pz)).nextInt(this.palettes.length)];
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> list(Object o) {
+        return (List<Object>) o;
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> tag(Object o) {
         return (Map<String, Object>) o;
@@ -239,10 +261,11 @@ final class Template {
 
     /** The block of a position in the world once the piece is written, or null if the file has none there. */
     ModernState state(int px, int py, int pz, int x, int y, int z, Settings s) {
+        ModernState[] palette = this.palette(px, py, pz);
         for (int i = 0; i < this.blocks.length / 4; i++) {
             if (py + this.blocks[i * 4 + 1] != y) continue;
             int[] at = transform(px, py, pz, this.blocks[i * 4], this.blocks[i * 4 + 1], this.blocks[i * 4 + 2], s);
-            if (at[0] == x && at[2] == z) return this.turn(this.palette[this.blocks[i * 4 + 3]], s);
+            if (at[0] == x && at[2] == z) return this.turn(palette[this.blocks[i * 4 + 3]], s);
         }
         return null;
     }
@@ -293,6 +316,7 @@ final class Template {
 
     void placeBlocks(StructureLevel level, int px, int py, int pz, Settings s) {
         Map<Integer, Processors.Block> capped = s.processors.capped() ? this.capped(level, px, py, pz, s) : null;
+        ModernState[] palette = this.palette(px, py, pz);
         // blocks with data go last, as the game does
         for (int pass = 0; pass < 2; pass++) {
             for (int i = 0; i < this.blocks.length / 4; i++) {
@@ -307,7 +331,7 @@ final class Template {
                 int z = pz + s.rotation.z(mx, mz, s.pivotX, s.pivotZ);
                 int y = py + by;
                 if (s.terrainMatching ? !level.containsColumn(x, z) : !level.contains(x, y, z)) continue;
-                ModernState state = this.palette[this.blocks[i * 4 + 3]];
+                ModernState state = palette[this.blocks[i * 4 + 3]];
                 if (state.is("structure_block") || s.ignoreAir && state.is("air")) continue;
                 ModernState last = this.finalStates.get(i);
                 if (last != null && s.plainJigsaws) {
@@ -338,9 +362,10 @@ final class Template {
     /** All blocks of a piece as its processors leave them, by index; those that rot away are missing. */
     private Map<Integer, Processors.Block> capped(StructureLevel level, int px, int py, int pz, Settings s) {
         Map<Integer, Processors.Block> result = new LinkedHashMap<>();
+        ModernState[] palette = this.palette(px, py, pz);
         for (int i = 0; i < this.blocks.length / 4; i++) {
             int[] at = transform(px, py, pz, this.blocks[i * 4], this.blocks[i * 4 + 1], this.blocks[i * 4 + 2], s);
-            ModernState state = this.finalStates.getOrDefault(i, this.palette[this.blocks[i * 4 + 3]]);
+            ModernState state = this.finalStates.getOrDefault(i, palette[this.blocks[i * 4 + 3]]);
             Processors.Block block = new Processors.Block(at[0], at[1], at[2], state, s.reference);
             if (s.processors.process(level, block)) result.put(i, block);
         }

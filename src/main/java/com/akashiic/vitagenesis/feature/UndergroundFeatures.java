@@ -149,6 +149,7 @@ final class UndergroundFeatures {
             this.run(LOCAL_MODIFICATIONS, lv, seed);
             ExternalFeatures.run(Step.LOCAL_MODIFICATIONS, below, context, external);
             // the structures of a step come before its features: a dungeon may open into a trial chamber
+            Structures.mineshafts(region, region::flow, seed);
             if (structures != null) structures.place(
                 StructureKind.TRIAL_CHAMBERS,
                 below,
@@ -156,6 +157,8 @@ final class UndergroundFeatures {
                 old.random(cx, cz, CaveFeatures.SALT_TRIAL_CHAMBERS));
             this.run(UNDERGROUND_STRUCTURES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, below, context, external);
+            Structures.decorate(region, region::flow, seed);
+            Structures.strongholds(region, region::flow, seed);
             Ores.Veins veins = OreVein.below(lv);
             Ores.IceCaves ice = (x, y, z) -> isIn(lv, x, y, z, ICE);
             if (isOfficial(lv)) Ores.placeModded(below, salt -> old.random(cx, cz, salt), ice, veins);

@@ -59,6 +59,21 @@ public final class BaseHeights {
         return this.cell(x, z)[COLUMNS | (x & 3) << 2 | z & 3];
     }
 
+    /**
+     * The blocks of a column ({@code getBaseColumn}): air, water, lava or stone.
+     *
+     * @param out gets them by their height above -64
+     */
+    public void column(int x, int z, byte[] out) {
+        this.start(x >> 4, z >> 4);
+        int known = this.density.fillArea(x & -CELL, z & -CELL, this.aquifer.highest(), this.blender, this.densities);
+        int start = ((x & 3) << 2 | z & 3) * (OverworldChunk.TOP - this.minY) - this.minY;
+        for (int y = OverworldChunk.MIN_Y; y < OverworldChunk.TOP; y++) {
+            out[y - OverworldChunk.MIN_Y] = y - this.minY < known ? this.aquifer.at(x, y, z, this.densities[start + y])
+                : y < OverworldChunk.SEA_LEVEL ? OverworldChunk.WATER : OverworldChunk.AIR;
+        }
+    }
+
     private short[] cell(int x, int z) {
         long key = (long) (x >> 2) << 32 | (z >> 2) & 0xFFFFFFFFL;
         short[] cell = this.cells.get(key);
@@ -69,14 +84,17 @@ public final class BaseHeights {
         return cell;
     }
 
+    private void start(int chunkX, int chunkZ) {
+        if (this.blender != null && this.chunkX == chunkX && this.chunkZ == chunkZ) return;
+        this.chunkX = chunkX;
+        this.chunkZ = chunkZ;
+        this.blender = this.blenders.of(chunkX, chunkZ);
+        this.columns.start(this.blender);
+        this.aquifer.start(chunkX, chunkZ);
+    }
+
     private short[] find(int minX, int minZ) {
-        if (this.blender == null || this.chunkX != minX >> 4 || this.chunkZ != minZ >> 4) {
-            this.chunkX = minX >> 4;
-            this.chunkZ = minZ >> 4;
-            this.blender = this.blenders.of(this.chunkX, this.chunkZ);
-            this.columns.start(this.blender);
-            this.aquifer.start(this.chunkX, this.chunkZ);
-        }
+        this.start(minX >> 4, minZ >> 4);
         int height = OverworldChunk.TOP - this.minY;
         int known = this.density.fillArea(minX, minZ, this.aquifer.highest(), this.blender, this.densities);
         short[] found = new short[COLUMNS * 2];

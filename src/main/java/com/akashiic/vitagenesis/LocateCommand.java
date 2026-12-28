@@ -72,11 +72,12 @@ public final class LocateCommand extends CommandBase {
             .equals("locate") || args.length == 0) return;
         String id = args[args.length == 2 && args[0].equals("structure") ? 1 : 0];
         if (id.startsWith("minecraft:")) id = id.substring("minecraft:".length());
-        for (StructureKind kind : StructureKind.values()) if (kind.id.equals(id) && Structures.enabled(kind)) {
-            event.setCanceled(true);
-            this.locate(event.sender, kind);
-            return;
-        }
+        for (StructureKind kind : StructureKind.values())
+            if (kind.id.equals(id) && Structures.isIn(event.sender.getEntityWorld(), kind)) {
+                event.setCanceled(true);
+                this.locate(event.sender, kind);
+                return;
+            }
         if (this.locateOld(event.sender, id)) event.setCanceled(true);
     }
 

@@ -42,17 +42,18 @@ public final class LegacyBlocks {
     private static final Map<String, String[]> BLOCKS = new HashMap<>();
 
     static {
-        for (String same : new String[] { "bookshelf", "brown_mushroom", "cactus", "cauldron", "chest", "cobblestone",
-            "crafting_table", "diamond_block", "dirt", "dispenser", "dropper", "emerald_block", "farmland", "fire",
-            "flower_pot", "furnace", "glass", "glass_pane", "glowstone", "gold_block", "gravel", "hay_block", "hopper",
-            "ice", "iron_bars", "iron_block", "iron_door", "ladder", "lapis_block", "lava", "lever",
-            "mossy_cobblestone", "nether_brick_fence", "nether_wart", "netherrack", "obsidian", "packed_ice",
-            "piston_head", "quartz_block", "rail", "red_mushroom", "redstone_block", "redstone_wire", "sand",
-            "sandstone", "soul_sand", "sticky_piston", "piston", "stone", "stone_button", "stone_pressure_plate", "tnt",
-            "torch", "trapped_chest", "tripwire", "tripwire_hook", "vine", "water", "wheat", "clay", "bedrock",
-            "sandstone_stairs", "quartz_stairs", "brick_stairs", "stone_brick_stairs", "nether_brick_stairs",
-            "coal_block", "coal_ore", "iron_ore", "brewing_stand", "carrots", "potatoes", "cocoa", "birch_stairs",
-            "dark_oak_stairs", "spruce_stairs", "acacia_stairs", "jungle_stairs", "oak_stairs" }) add(same, MC + same);
+        for (String same : new String[] { "bookshelf", "brown_mushroom", "end_portal", "end_portal_frame", "cactus",
+            "cauldron", "chest", "cobblestone", "crafting_table", "diamond_block", "dirt", "dispenser", "dropper",
+            "emerald_block", "farmland", "fire", "flower_pot", "furnace", "glass", "glass_pane", "glowstone",
+            "gold_block", "gravel", "hay_block", "hopper", "ice", "iron_bars", "iron_block", "iron_door", "ladder",
+            "lapis_block", "lava", "lever", "mossy_cobblestone", "nether_brick_fence", "nether_wart", "netherrack",
+            "obsidian", "packed_ice", "piston_head", "quartz_block", "rail", "red_mushroom", "redstone_block",
+            "redstone_wire", "sand", "sandstone", "soul_sand", "sticky_piston", "piston", "stone", "stone_button",
+            "stone_pressure_plate", "tnt", "torch", "trapped_chest", "tripwire", "tripwire_hook", "vine", "water",
+            "wheat", "clay", "bedrock", "sandstone_stairs", "quartz_stairs", "brick_stairs", "stone_brick_stairs",
+            "nether_brick_stairs", "coal_block", "coal_ore", "iron_ore", "brewing_stand", "carrots", "potatoes",
+            "cocoa", "birch_stairs", "dark_oak_stairs", "spruce_stairs", "acacia_stairs", "jungle_stairs",
+            "oak_stairs" }) add(same, MC + same);
         add("stone_bricks", MC + "stonebrick");
         add("mossy_stone_bricks", MC + "stonebrick@1");
         add("cracked_stone_bricks", MC + "stonebrick@2");
@@ -188,6 +189,7 @@ public final class LegacyBlocks {
         add("sandstone_slab", MC + "stone_slab@1");
         add("cobblestone_slab", MC + "stone_slab@3");
         add("brick_slab", MC + "stone_slab@4");
+        add("stone_slab", EF + "stone_slab", MC + "stone_slab");
         add("stone_brick_slab", MC + "stone_slab@5");
         add("nether_brick_slab", MC + "stone_slab@6");
         add("quartz_slab", MC + "stone_slab@7");
@@ -202,6 +204,9 @@ public final class LegacyBlocks {
         add("diorite_slab", EF + "stone_slab_2@2", MC + "stone_slab");
         add("mossy_cobblestone_slab", EF + "stone_slab@1", MC + "stone_slab@3");
         add("mossy_stone_brick_slab", EF + "stone_slab@2", MC + "stone_slab@5");
+        add("mossy_stone_brick_stairs", EF + "mossy_stone_brick_stairs", MC + "stone_brick_stairs");
+        add("stone_brick_wall", EF + "stone_wall", MC + "cobblestone_wall");
+        add("mossy_stone_brick_wall", EF + "stone_wall@1", MC + "cobblestone_wall@1");
         add("mossy_cobblestone_stairs", EF + "mossy_cobblestone_stairs", MC + "stone_stairs");
         add("granite", EF + "stone@1", MC + "stone");
         add("polished_granite", EF + "stone@2", MC + "stone");
@@ -281,6 +286,9 @@ public final class LegacyBlocks {
         add("moss_block", EF + "moss_block", MC + "grass");
         add("smooth_stone", EF + "smooth_stone", MC + "double_stone_slab@8");
         add("prismarine", EF + "prismarine_block", MC + "stonebrick@1");
+        add("prismarine_bricks", EF + "prismarine_block@1", MC + "stonebrick");
+        add("dark_prismarine", EF + "prismarine_block@2", MC + "stonebrick@3");
+        add("wet_sponge", EF + "sponge@1", MC + "sponge");
         add("sea_lantern", EF + "sea_lantern", MC + "glowstone");
         add("red_sandstone", EF + "red_sandstone", MC + "sandstone");
         add("blast_furnace", EF + "blast_furnace", MC + "furnace");
@@ -563,6 +571,8 @@ public final class LegacyBlocks {
                 return s.integer("power", 0);
             case "water_cauldron":
                 return s.integer("level", 3);
+            case "end_portal_frame":
+                return horizontal(s.facing()) + (s.on("eye") ? 4 : 0);
             case "rail":
                 return rail(s.get("shape", "north_south"));
             case "vine":

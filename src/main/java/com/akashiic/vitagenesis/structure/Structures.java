@@ -1,7 +1,9 @@
 package com.akashiic.vitagenesis.structure;
 
+import com.akashiic.bellow.api.IDeepRegion;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -46,6 +48,15 @@ public final class Structures {
     private static final Map<Integer, EndTerrain> END_TERRAIN = new HashMap<>();
 
     private static final Map<Integer, OldStructures> OLD = new HashMap<>();
+
+    /** Gets the fluids that are placed, and the magma under water. */
+    public interface Flow {
+
+        void at(int x, int y, int z);
+    }
+
+    /** Whether Et Futurum Chrono cannot be kept from building the structures of {@link StructureKind#isDecoration}. */
+    private static boolean chronoBuilds;
 
     private Structures() {}
 
@@ -142,6 +153,16 @@ public final class Structures {
             case RUINED_PORTAL_NETHER:
                 return StructureConfig.netherRuinedPortals && CaveBlocks.blackstone != null
                     && exists("crying_obsidian");
+            case RUINED_PORTAL:
+                return !chronoBuilds && StructureConfig.ruinedPortals
+                    && CaveBlocks.magma != null
+                    && exists("crying_obsidian");
+            case SHIPWRECK:
+                return !chronoBuilds && StructureConfig.shipwrecks;
+            case MONUMENT:
+                return !chronoBuilds && StructureConfig.monuments
+                    && exists("prismarine_block")
+                    && exists("sea_lantern");
             case END_CITY:
                 return StructureConfig.endCities && exists("purpur_block");
             default:
@@ -191,6 +212,9 @@ public final class Structures {
                 kinds.add(StructureKind.OCEAN_RUIN);
                 kinds.add(StructureKind.IGLOO);
                 kinds.add(StructureKind.BURIED_TREASURE);
+                kinds.add(StructureKind.RUINED_PORTAL);
+                kinds.add(StructureKind.SHIPWRECK);
+                kinds.add(StructureKind.MONUMENT);
             }
             if (contains(StructureConfig.netherDimensions, dimension)) {
                 kinds.add(StructureKind.FORTRESS);
@@ -224,6 +248,81 @@ public final class Structures {
         if (surface != null) surface.generate(chunk);
         DeepStructures deep = DEEP.get(chunk.worldObj.provider.dimensionId);
         if (deep != null) deep.placeAbove(chunk, ceiling());
+    }
+
+    /**
+     * Builds the structures of the surface that ask for the blocks around them, into the 3 x 3 chunks of a decoration
+     * on
+     * the ground of 26.4.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    public static void decorate(IDeepRegion region, Flow flow, long seed) {
+        SurfaceStructures surface = surface(region.world());
+        if (surface != null) surface.decorate(region, flow, seed);
+    }
+
+    /**
+     * Builds the mineshafts of a chunk on the ground of 26.4, before the rest of what is in the ground.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    public static void mineshafts(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        if (old != null) old.mineshafts(region, flow, writer, seed);
+    }
+
+    /** Builds the strongholds of a chunk on the ground of 26.4, after the other structures and before the ores. */
+    public static void strongholds(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        if (old != null) old.strongholds(region, flow, writer, seed);
+    }
+
+    /** Those of 1.7.10 that are built with the features of a chunk, or null. */
+    private static OldStructures features(IDeepRegion region) {
+        World world = region.world();
+        return writer != null && world.getWorldInfo()
+            .isMapFeaturesEnabled() ? OLD.get(world.provider.dimensionId) : null;
+    }
+
+    /**
+     * Tells Et Futurum Chrono what it must not build itself in a world with the ground of 26.4. An older one would, so
+     * then its own structures are the only ones.
+     *
+     * @param api its {@code OverworldAPI}
+     */
+    public static void replace(Class<?> api, World world) throws ReflectiveOperationException {
+        Set<String> ids = new HashSet<>();
+        try {
+            Method method = api.getMethod("setStructures", World.class, Set.class);
+            for (StructureKind kind : StructureKind.values())
+                if (kind.isDecoration() && enabled(kind)) ids.add(kind.id);
+            method.invoke(null, world, ids);
+        } catch (NoSuchMethodException e) {
+            chronoBuilds = true;
+            VitaGenesis.LOG.warn(
+                "Ruined portals, shipwrecks and ocean monuments stay at the places of Et Futurum Chrono: "
+                    + "for those of 26.4 it needs OverworldAPI 3");
+        }
+    }
+
+    /** Tells Et Futurum Chrono about an ocean monument, where its guardians spawn. */
+    static void monument(World world, int chunkX, int chunkZ, int x, int y, int z) {
+        try {
+            Class.forName("ganymedes01.etfuturum.api.OverworldAPI")
+                .getMethod("addMonument", World.class, int.class, int.class, int.class, int.class, int.class)
+                .invoke(null, world, chunkX, chunkZ, x, y, z);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            VitaGenesis.LOG.warn("No guardians will spawn in the ocean monument at {}, {}", x, z, e);
+        }
+    }
+
+    /** Whether a world has a kind of structure in new chunks. */
+    public static boolean isIn(World world, StructureKind kind) {
+        if (!enabled(kind)) return false;
+        if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) return true;
+        SurfaceStructures surface = surface(world);
+        return surface != null && surface.has(kind);
     }
 
     static void terrain(World world, NetherTerrain terrain) {
