@@ -14,7 +14,6 @@ import com.akashiic.vitagenesis.overworld.blend.Blender;
 import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
 import com.akashiic.vitagenesis.overworld.noise.WorldShape;
 import com.akashiic.vitagenesis.overworld.terrain.ColumnCache;
-import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 
 /**
  * The biomes of the overworld for the rest of the game, which knows one per column: the one at the surface. For a chunk
