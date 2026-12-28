@@ -179,6 +179,12 @@ public final class Structures {
         }
     }
 
+    /** The choice made with the world ("generate structures"); as in 26.4 it holds in every dimension. */
+    static boolean wantedIn(World world) {
+        return world.getWorldInfo()
+            .isMapFeaturesEnabled();
+    }
+
     private static boolean exists(String block) {
         return Block.blockRegistry.containsKey("etfuturum:" + block);
     }
@@ -191,7 +197,7 @@ public final class Structures {
 
     /** The structures below 0 of a world, or null if there are none. */
     public static DeepStructures deep(World world, CaveFeatures features) {
-        if (data == null) return null;
+        if (data == null || !wantedIn(world)) return null;
         int dimension = world.provider.dimensionId;
         if (!DEEP.containsKey(dimension)) {
             int minY = BellowAPI.getMinY(world);
@@ -208,7 +214,7 @@ public final class Structures {
 
     /** The structures above 0 of a world, or null if it is not one of the configured dimensions. */
     static SurfaceStructures surface(World world) {
-        if (data == null || !(world instanceof WorldServer)) return null;
+        if (data == null || !(world instanceof WorldServer) || !wantedIn(world)) return null;
         int dimension = world.provider.dimensionId;
         if (!SURFACE.containsKey(dimension)) {
             List<StructureKind> kinds = new ArrayList<>();
@@ -299,8 +305,7 @@ public final class Structures {
     /** Those of 1.7.10 that are built with the features of a chunk, or null. */
     private static OldStructures features(IDeepRegion region) {
         World world = region.world();
-        return writer != null && world.getWorldInfo()
-            .isMapFeaturesEnabled() ? OLD.get(world.provider.dimensionId) : null;
+        return writer != null && wantedIn(world) ? OLD.get(world.provider.dimensionId) : null;
     }
 
     /**
@@ -337,7 +342,7 @@ public final class Structures {
 
     /** Whether a world has a kind of structure in new chunks. */
     public static boolean isIn(World world, StructureKind kind) {
-        if (!enabled(kind)) return false;
+        if (!enabled(kind) || !wantedIn(world)) return false;
         if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) return true;
         SurfaceStructures surface = surface(world);
         return surface != null && surface.has(kind);

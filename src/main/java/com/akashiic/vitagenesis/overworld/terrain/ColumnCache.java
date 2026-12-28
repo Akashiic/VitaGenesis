@@ -21,6 +21,8 @@ public final class ColumnCache {
     private static final int UNKNOWN = Integer.MIN_VALUE;
 
     private final OverworldNoises noises;
+    private final TerrainShape shape;
+    private final float closed;
     private final long[] keys = new long[SIZE * SIZE];
     private final Column[] columns = new Column[SIZE * SIZE];
     /** The last column asked for that is not at multiples of 4. */
@@ -30,6 +32,8 @@ public final class ColumnCache {
 
     public ColumnCache(OverworldNoises noises) {
         this.noises = noises;
+        this.shape = TerrainShape.of(noises.shape);
+        this.closed = OverworldDensity.closed(noises.shape);
         Arrays.setAll(this.columns, i -> new Column());
         this.forget();
     }
@@ -62,7 +66,7 @@ public final class ColumnCache {
     /** {@code preliminary_surface_level}: about where the ground is, to 8 blocks and without the noise. */
     public int surface(int x, int z) {
         Column column = this.at(x, z);
-        if (column.surface == UNKNOWN) column.surface = findSurface(column.offset, column.factor);
+        if (column.surface == UNKNOWN) column.surface = this.findSurface(column.offset, column.factor);
         return column.surface;
     }
 
@@ -86,7 +90,7 @@ public final class ColumnCache {
 
     private void fill(Column column, int x, int z) {
         float[] c = this.fillShape(column, x, z);
-        float jaggedness = TerrainShape.JAGGEDNESS.sample(c);
+        float jaggedness = this.shape.jaggedness.sample(c);
         if (!this.blender.isEmpty()) jaggedness = lerp(this.blender.alpha(x, z), 0.0F, jaggedness);
         float peaks = jaggedness == 0.0F ? 0.0F : this.noises.jagged.at(x, 0, z, 1500.0D, 0.0D);
         column.peaks = jaggedness * (peaks > 0.0F ? peaks : peaks * 0.5F);
@@ -107,8 +111,8 @@ public final class ColumnCache {
         c[TerrainShape.EROSION] = column.erosion;
         c[TerrainShape.RIDGES] = column.ridges;
         c[TerrainShape.FOLDED_RIDGES] = TerrainShape.fold(column.ridges);
-        column.offset = TerrainShape.OFFSET.sample(c) + -0.50375F;
-        column.factor = TerrainShape.FACTOR.sample(c);
+        column.offset = this.shape.offset.sample(c) + -0.50375F;
+        column.factor = this.shape.factor.sample(c);
         if (!this.blender.isEmpty()) {
             float alpha = this.blender.alpha(x, z);
             column.offset = lerp(alpha, this.blender.offset(x, z), column.offset);
@@ -121,13 +125,14 @@ public final class ColumnCache {
         return alpha == 0.0F ? first : alpha == 1.0F ? second : first + alpha * (second - first);
     }
 
-    private static int findSurface(float offset, float factor) {
+    private int findSurface(float offset, float factor) {
         float upper = (0.2734375F / factor - offset) * -128.0F + 128.0F;
         int y = Mth.floor(Math.max(-40.0F, Math.min(upper, 320.0F)) / 8) * 8;
         for (; y > LOWEST_SURFACE; y -= 8) {
             float depth = (OverworldDensity.depth(y) + offset) * factor;
             float density = (depth > 0.0F ? depth : depth * 0.25F) * 4.0F + -0.703125F;
-            density = OverworldDensity.slide(LOWEST_SURFACE, y, Math.max(-64.0F, Math.min(density, 64.0F)));
+            density = OverworldDensity
+                .slide(LOWEST_SURFACE, this.closed, y, Math.max(-64.0F, Math.min(density, 64.0F)));
             if (density + -0.390625F > 0.0F) break;
         }
         return Math.max(y, LOWEST_SURFACE);

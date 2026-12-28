@@ -6,6 +6,7 @@ import com.akashiic.vitagenesis.noise.BlendedNoise;
 import com.akashiic.vitagenesis.noise.SampleGrid;
 import com.akashiic.vitagenesis.overworld.blend.Blender;
 import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
+import com.akashiic.vitagenesis.overworld.noise.WorldShape;
 
 /**
  * The {@code final_density} of {@code noise_settings/overworld}: the ground, and the caves that the noise makes in it.
@@ -33,6 +34,7 @@ public final class OverworldDensity {
     private final OverworldNoises noises;
     private final ColumnCache columns;
     private final int minY;
+    private final float closed;
     private final int height;
     private final int size;
     private final int cornersXZ;
@@ -59,6 +61,7 @@ public final class OverworldDensity {
         this.noises = noises;
         this.columns = columns;
         this.minY = minY;
+        this.closed = closed(noises.shape);
         this.height = OverworldChunk.TOP - minY;
         this.size = size;
         this.cornersXZ = size / CELL_XZ + 1;
@@ -75,10 +78,15 @@ public final class OverworldDensity {
         return gradient(y, -64, 320, 1.5F, -1.5F);
     }
 
+    /** The density of the lowest ground. */
+    static float closed(WorldShape shape) {
+        return shape == WorldShape.AMPLIFIED ? 0.4F : 0.1171875F;
+    }
+
     /** Solid towards the bottom of the world and air towards its top. */
-    static float slide(int minY, int y, float density) {
+    static float slide(int minY, float closed, int y, float density) {
         float top = blend(gradient(y, 240, 256, 1.0F, 0.0F), -0.078125F, density);
-        return blend(gradient(y, minY, minY + 24, 0.0F, 1.0F), 0.1171875F, top);
+        return blend(gradient(y, minY, minY + 24, 0.0F, 1.0F), closed, top);
     }
 
     private static float gradient(int y, int fromY, int toY, float from, float to) {
@@ -171,7 +179,7 @@ public final class OverworldDensity {
                     float sloped = ground(column, y) + this.base[from + iy];
                     // where the slides leave nothing of it, it does not need to be known
                     float density = y <= this.minY || y >= 256 ? 0.0F : this.carve(x, y, z, sloped);
-                    this.corners[to + iy] = blender.density(x, y, z, slide(this.minY, y, density)) * 0.64F;
+                    this.corners[to + iy] = blender.density(x, y, z, slide(this.minY, this.closed, y, density)) * 0.64F;
                 }
             }
         }

@@ -30,6 +30,19 @@ final class Spline {
         this.constant = constant;
     }
 
+    /** The same curve with other values; its derivatives stay. */
+    Spline withValues(ValueChange change) {
+        if (this.locations == null) return new Spline(change.apply(this.constant));
+        Spline[] values = new Spline[this.values.length];
+        for (int i = 0; i < values.length; i++) values[i] = this.values[i].withValues(change);
+        return new Spline(this.coordinate, this.locations, values, this.derivatives, 0.0F);
+    }
+
+    interface ValueChange {
+
+        float apply(float value);
+    }
+
     float sample(float[] coordinates) {
         float[] at = this.locations;
         if (at == null) return this.constant;

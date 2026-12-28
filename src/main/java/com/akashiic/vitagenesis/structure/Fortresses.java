@@ -91,6 +91,8 @@ final class Fortresses extends MapGenNetherBridge {
 
     @Override
     protected boolean canSpawnStructureAtCoords(int chunkX, int chunkZ) {
+        // 1.7.10 has them in every Nether, that of 26.4 only in worlds with structures
+        if (Structures.terrain(this.worldObj) != null && !Structures.wantedIn(this.worldObj)) return false;
         return this.structures == null ? super.canSpawnStructureAtCoords(chunkX, chunkZ)
             : this.structures.starts(StructureKind.FORTRESS, chunkX, chunkZ);
     }
