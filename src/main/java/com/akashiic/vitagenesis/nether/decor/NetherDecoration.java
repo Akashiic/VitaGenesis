@@ -1,6 +1,7 @@
 package com.akashiic.vitagenesis.nether.decor;
 
 import java.util.LinkedHashSet;
+import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.init.Blocks;
@@ -21,8 +22,9 @@ import com.akashiic.vitagenesis.nether.terrain.NetherChunk;
 
 /**
  * Places the features in the chunks of one Nether. Those of 26.4 reach into all of the chunks around, while 1.7.10
- * populates between four of them: a chunk gets its features once all of the 3 x 3 are loaded and the structures of
- * 1.7.10 that touch it are there. So no feature ever loads or generates a chunk, and none is cut off.
+ * populates between four of them: a chunk gets its features and its part of the fortresses once all of the 3 x 3 are
+ * loaded and what other mods add with the populations that touch it is there. So no feature ever loads or generates a
+ * chunk, and none is cut off.
  *
  * <p>
  * Normally the population of a chunk completes such a square, and the features go in with it. Otherwise the chunk
@@ -34,8 +36,19 @@ public final class NetherDecoration {
     /** What the waiting chunks may take of a tick; at least one gets its turn. */
     private static final long TICK_NANOS = 5_000_000L;
 
+    /** What builds the fortresses. */
+    public interface Fortresses {
+
+        boolean isIn(int chunkX, int chunkZ);
+
+        /** Only in this chunk. */
+        void build(Random random, int chunkX, int chunkZ);
+    }
+
     private final World world;
     private final NetherBiomes biomes;
+    private final Fortresses fortresses;
+    private final FeatureRandom random = new FeatureRandom();
     private final NetherFeatures features;
     private final FeatureArea area = new FeatureArea();
     private final LoadedChunks chunks;
@@ -43,8 +56,9 @@ public final class NetherDecoration {
     private final FeatureRandom animals = new FeatureRandom();
     private final LinkedHashSet<Long> queue = new LinkedHashSet<>();
 
-    public NetherDecoration(World world, NetherBiomes biomes) {
+    public NetherDecoration(World world, NetherBiomes biomes, Fortresses fortresses) {
         this.world = world;
+        this.fortresses = fortresses;
         this.biomes = biomes;
         this.features = new NetherFeatures(world.getSeed());
         this.chunks = new LoadedChunks(world);
@@ -118,8 +132,13 @@ public final class NetherDecoration {
         ChunkMarks.add(chunk, ChunkMarks.DECORATED);
         try {
             this.area.reset(chunkX, chunkZ, this.chunks);
-            this.features
-                .decorate(this.area, this.biomes.chunk(chunkX, chunkZ), chunkX, chunkZ, ChunkMarks.denied(chunk));
+            this.features.decorate(
+                this.area,
+                this.biomes.chunk(chunkX, chunkZ),
+                chunkX,
+                chunkZ,
+                ChunkMarks.denied(chunk),
+                () -> this.buildFortresses(chunkX, chunkZ));
             this.area.changes(this.chunks::set);
             this.area.springs(this::flow);
             this.light.light(chunkX, chunkZ, this.area);
@@ -132,6 +151,12 @@ public final class NetherDecoration {
             NetherGeneration.spawnAnimals(server, chunkX, chunkZ, this.animals);
         }
         GenStats.add(GenStats.NETHER_DECORATION, System.nanoTime() - start);
+    }
+
+    private void buildFortresses(int chunkX, int chunkZ) {
+        if (!this.fortresses.isIn(chunkX, chunkZ)) return;
+        this.random.setDecorationSeed(this.world.getSeed(), chunkX << 4, chunkZ << 4);
+        this.area.pause(this.chunks::set, () -> this.fortresses.build(this.random, chunkX, chunkZ));
     }
 
     /** Most springs are shut in, and stay as they are. */

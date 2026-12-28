@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 import net.minecraft.block.Block;
 import net.minecraft.entity.monster.EntityBlaze;
@@ -19,6 +20,7 @@ import net.minecraft.world.World;
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.structure.MapGenNetherBridge;
+import net.minecraft.world.gen.structure.MapGenStructureData;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraft.world.gen.structure.StructureNetherBridgePieces;
@@ -201,19 +203,72 @@ final class Fortresses extends MapGenNetherBridge {
         int x = (chunkX << 4) + 8;
         int z = (chunkZ << 4) + 8;
         StructureBoundingBox area = new StructureBoundingBox(x, z, x + 15, z + 15);
-        List<StructureComponent> pieces = new ArrayList<>();
-        this.find(x, z, start -> {
-            if (start.getBoundingBox()
-                .intersectsWith(area)) for (Object o : start.getComponents()) {
-                    StructureComponent piece = (StructureComponent) o;
-                    if (piece.getBoundingBox()
-                        .intersectsWith(area)) pieces.add(piece);
-                }
+        return this.dressed(
+            world,
+            this.startsIn(area),
+            area,
+            () -> super.generateStructuresInChunk(world, random, chunkX, chunkZ));
+    }
+
+    private static StructureBoundingBox chunk(int chunkX, int chunkZ) {
+        int x = chunkX << 4;
+        int z = chunkZ << 4;
+        return new StructureBoundingBox(x, z, x + 15, z + 15);
+    }
+
+    boolean isIn(int chunkX, int chunkZ) {
+        this.open(this.worldObj);
+        return !this.startsIn(chunk(chunkX, chunkZ))
+            .isEmpty();
+    }
+
+    /** What the fortresses have in one chunk, as 26.4 builds it, and not between four of them. */
+    void buildIn(World world, Random random, int chunkX, int chunkZ) {
+        StructureBoundingBox area = chunk(chunkX, chunkZ);
+        List<StructureStart> starts = this.startsIn(area);
+        this.dressed(world, starts, area, () -> {
+            for (StructureStart start : starts) start.generateStructure(world, random, area);
+            return true;
+        });
+        MapGenStructureData data = (MapGenStructureData) world.perWorldStorage
+            .loadData(MapGenStructureData.class, this.func_143025_a());
+        if (data != null) for (StructureStart start : starts) StartPlans.save(start, data);
+    }
+
+    /** Those of the grid and the old ones. */
+    @SuppressWarnings("unchecked")
+    private List<StructureStart> startsIn(StructureBoundingBox area) {
+        List<StructureStart> starts = new ArrayList<>();
+        if (this.structures == null) {
+            super.hasStructureAt(0, 0, 0); // loads the saved ones
+            for (Object start : this.structureMap.values()) add(starts, (StructureStart) start, area);
+            return starts;
+        }
+        this.find(area.minX, area.minZ, start -> {
+            add(starts, start, area);
             return false;
         });
+        return starts;
+    }
+
+    private static void add(List<StructureStart> starts, StructureStart start, StructureBoundingBox area) {
+        if (start.isSizeableStructure() && start.getBoundingBox()
+            .intersectsWith(area)) starts.add(start);
+    }
+
+    /** Builds, and gives what comes the loot and the details of 26.4. */
+    private boolean dressed(World world, List<StructureStart> starts, StructureBoundingBox area,
+        BooleanSupplier build) {
+        if (this.structures == null) return build.getAsBoolean();
+        List<StructureComponent> pieces = new ArrayList<>();
+        for (StructureStart start : starts) for (Object o : start.getComponents()) {
+            StructureComponent piece = (StructureComponent) o;
+            if (piece.getBoundingBox()
+                .intersectsWith(area)) pieces.add(piece);
+        }
         if (pieces.isEmpty()) return false;
         Set<TileEntityChest> before = chests(world, area);
-        boolean any = super.generateStructuresInChunk(world, random, chunkX, chunkZ);
+        boolean any = build.getAsBoolean();
         Set<TileEntityChest> after = chests(world, area);
         after.removeAll(before);
         for (StructureComponent piece : pieces) {

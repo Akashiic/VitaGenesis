@@ -76,6 +76,18 @@ public final class FeatureArea {
         this.visit(this.changes, this.changeCount, visitor);
     }
 
+    /** Hands over what is placed so far, for somebody else to go on in the middle chunk, which is then read again. */
+    public void pause(Visitor visitor, Runnable other) {
+        this.changes(visitor);
+        for (int i = 0; i < this.changeCount; i++) this.changed[this.changes[i] >> 6] = 0L;
+        this.changeCount = 0;
+        other.run();
+        for (int x = SIZE / 3; x < SIZE / 3 * 2; x++) {
+            int from = (x * SIZE + SIZE / 3) * HEIGHT;
+            Arrays.fill(this.blocks, from, from + SIZE / 3 * HEIGHT, UNKNOWN);
+        }
+    }
+
     /** The positions of the springs; a later feature may have put something else there. */
     public void springs(Visitor visitor) {
         this.visit(this.springs, this.springCount, visitor);
