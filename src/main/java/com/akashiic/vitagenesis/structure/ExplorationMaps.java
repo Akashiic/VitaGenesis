@@ -31,8 +31,10 @@ public final class ExplorationMaps {
      * No cave biome is that high, so this is the biome at the surface. It is found without the height of the ground.
      */
     private static final int HIGH = 319;
-    /** Blocks between the corner of a chunk and the middle of the first piece of a village or a camp. */
-    private static final int FIRST_PIECE = 8;
+    /** Most blocks between the corner of a chunk and the middle of the first piece of a structure. */
+    private static final int FIRST_PIECE = 12;
+    /** Blocks along the sides of the smallest area of a biome. */
+    private static final int BIOME = 4;
     /** What {@code exploration_map} has where a loot table says nothing. */
     private static final int ZOOM = 2;
     private static final int RADIUS = 50;
@@ -125,6 +127,11 @@ public final class ExplorationMaps {
             this.grid = grid;
             this.places = places;
         }
+    }
+
+    /** Whether a world can have a structure with one of the names of 26.4. */
+    public static boolean has(World world, CaveFeatures features, String structure) {
+        return Structures.isOpen() && new ExplorationMaps(world, features).search(structure) != null;
     }
 
     /** As {@link #find(String, int[], int, boolean)}, in a world of the running server. */
@@ -258,11 +265,16 @@ public final class ExplorationMaps {
             return deep == null ? null : new Search(structure, kind.grid, (x, z) -> deep.located(kind, x, z));
         }
         if (surface == null || !surface.has(kind)) return null;
-        boolean anywhere = ground == null || kind == StructureKind.BURIED_TREASURE;
+        if (ground == null || kind == StructureKind.BURIED_TREASURE)
+            return new Search(structure, kind.grid, (x, z) -> surface.located(kind, x, z));
+        boolean plansBiome = kind == StructureKind.MANSION || kind == StructureKind.PILLAGER_OUTPOST
+            || kind == StructureKind.TRAIL_RUINS;
         return new Search(
             structure,
             kind.grid,
-            (x, z) -> anywhere || allows(structure, x, z, ground) ? surface.located(kind, x, z) : null);
+            (x, z) -> (plansBiome ? isPossible(structure, x, z, ground) : allows(structure, x, z, ground))
+                ? surface.located(kind, x, z)
+                : null);
     }
 
     private static StructureGrid grid(StructureKind kind, GroundStructures ground) {
@@ -303,11 +315,14 @@ public final class ExplorationMaps {
         return ground.allows(structure, (chunkX << 4) + 8, HIGH, (chunkZ << 4) + 8);
     }
 
-    /** Whether the first piece of a village or a camp can be in the right biome, before it is planned. */
+    /**
+     * Whether a structure can be in the right biome, before it is planned. The plan looks at the biome where its first
+     * piece is, which is not always the middle of the chunk.
+     */
     private static boolean isPossible(String structure, int chunkX, int chunkZ, GroundStructures ground) {
         if (ground == null) return true;
-        for (int x = -FIRST_PIECE; x <= FIRST_PIECE; x += FIRST_PIECE)
-            for (int z = -FIRST_PIECE; z <= FIRST_PIECE; z += FIRST_PIECE)
+        for (int x = -FIRST_PIECE; x <= FIRST_PIECE; x += BIOME)
+            for (int z = -FIRST_PIECE; z <= FIRST_PIECE; z += BIOME)
                 if (ground.allows(structure, (chunkX << 4) + x, HIGH, (chunkZ << 4) + z)) return true;
         return false;
     }
