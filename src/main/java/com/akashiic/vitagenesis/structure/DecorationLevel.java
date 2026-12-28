@@ -104,8 +104,23 @@ final class DecorationLevel extends WorldLevel {
     @Override
     void put(int x, int y, int z, Block block, int meta) {
         this.region.setBlock(x, y, z, block, meta);
-        if (!this.still && (block == CaveBlocks.magma || block.getMaterial()
-            .isLiquid())) this.flow.at(x, y, z);
+        if (this.still) return;
+        if (block == CaveBlocks.magma || block.getMaterial()
+            .isLiquid()) this.flow.at(x, y, z);
+        else if (this.waterlogging && block.getMaterial() == Material.air) this.opened(x, y, z);
+    }
+
+    /** The game updates what is beside the blocks of a file, so water and lava go into the room that it brings. */
+    private void opened(int x, int y, int z) {
+        for (Dir dir : Dir.values()) {
+            if (dir == Dir.DOWN) continue;
+            int nx = x + dir.dx;
+            int ny = y + dir.dy;
+            int nz = z + dir.dz;
+            if (this.region.getBlock(nx, ny, nz)
+                .getMaterial()
+                .isLiquid()) this.flow.at(nx, ny, nz);
+        }
     }
 
     @Override
