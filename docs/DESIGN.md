@@ -648,7 +648,7 @@ fortalezas, peça por peça; das pirâmides, templos, cabanas e tesouros, os lug
 menos a altura, que o jogo só acha ao construir. O chão com o `Beardifier` é igual bloco a bloco em 189 chunks em volta
 de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, só as alturas são comparadas.
 
-**Diferenças que ficam.** Metade dos lugares de vila é da 1.7.10 por padrão. Naufrágios, portais em ruínas da superfície
+**Diferenças que ficam.** Um em cada cinco lugares de vila é da 1.7.10 por padrão (`villageShare`). Naufrágios, portais em ruínas da superfície
 e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
 abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
 

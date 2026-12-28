@@ -110,7 +110,7 @@ quantidades são os de lá):
   badlands), pirâmides, templos da selva e cabanas da 1.7.10 vão para os lugares e alturas da 26.4
   (`structures.newPlaces`), e o `/locate` as acha: `stronghold`, `mineshaft`, `mineshaft_mesa`, `desert_pyramid`,
   `jungle_pyramid`, `swamp_hut`. Nenhuma nasce cortada na divisa com chunks antigos.
-- **Vilas**: nos lugares das vilas da 1.7.10, metade é da 26.4 e metade continua antiga, com as casas que outros mods
+- **Vilas**: nos lugares das vilas da 1.7.10, 80% são da 26.4 e 20% continuam antigas, com as casas que outros mods
   põem nelas (`villageShare`: 0 só antigas, 1 só novas). Na neve e na taiga, onde a 1.7.10 não tem vilas, são todas da
   26.4. Se outro mod trocar o gerador de vilas do terreno, só ele faz vilas. Vila que já existe não muda.
 - Cada uma tem a sua chave em `structures`, e as listas de biomas também ficam ali.
