@@ -4,12 +4,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.init.Blocks;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.WeightedRandomChestContent;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraftforge.common.ChestGenHooks;
+
+import com.akashiic.vitagenesis.CaveBlocks;
 
 /**
  * The blocks that 26.4 gives a part of a structure ({@code StructurePiece}), whose place and shape a piece of 1.7.10
@@ -119,6 +125,46 @@ abstract class LegacyPiece {
     /** Outside of the chunk everything is air to a piece. */
     final boolean isAir(int x, int y, int z) {
         return !this.isHere(x, y, z) || this.level.air(this.x(x, z), this.y(y), this.z(x, z));
+    }
+
+    /** Whether a post or a chain goes through a block. */
+    static boolean isFree(Block block) {
+        Material material = block.getMaterial();
+        return material == Material.air || material.isLiquid() || block == CaveBlocks.glowLichen;
+    }
+
+    /** @return whether the chest is in the chunk that is being built */
+    final boolean chest(String loot, Random random, int x, int y, int z) {
+        if (!this.isHere(x, y, z)) return false;
+        int wx = this.x(x, z);
+        int wy = this.y(y);
+        int wz = this.z(x, z);
+        if (this.level.block(wx, wy, wz) == Blocks.chest) return true;
+        this.level.set(wx, wy, wz, state("chest[facing=" + this.free(wx, wy, wz).id + "]"), null);
+        TileEntity tile = this.level.tile(wx, wy, wz);
+        if (tile instanceof IInventory) loot((IInventory) tile, loot, random);
+        return true;
+    }
+
+    /** Away from the only wall beside a chest, or else to the first side without one. */
+    private Dir free(int x, int y, int z) {
+        Dir wall = null;
+        for (Dir d : Dir.HORIZONTAL) {
+            if (!this.isWall(x, y, z, d)) continue;
+            if (wall != null) {
+                wall = null;
+                break;
+            }
+            wall = d;
+        }
+        if (wall != null) return wall.opposite();
+        for (Dir d : new Dir[] { Dir.NORTH, Dir.SOUTH, Dir.WEST }) if (!this.isWall(x, y, z, d)) return d;
+        return Dir.EAST;
+    }
+
+    private boolean isWall(int x, int y, int z, Dir side) {
+        return this.level.block(x + side.dx, y, z + side.dz)
+            .isOpaqueCube();
     }
 
     /**

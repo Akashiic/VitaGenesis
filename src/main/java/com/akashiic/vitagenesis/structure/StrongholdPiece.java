@@ -6,10 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-import net.minecraft.init.Blocks;
-import net.minecraft.inventory.IInventory;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraftforge.common.ChestGenHooks;
 
@@ -182,40 +179,6 @@ final class StrongholdPiece extends LegacyPiece {
 
     private void torch(Dir facing, int x, int y, int z) {
         this.set(this.facing("wall_torch", facing), x, y, z);
-    }
-
-    /** @return whether the chest is in the chunk that is being built */
-    private boolean chest(String loot, Random random, int x, int y, int z) {
-        if (!this.isHere(x, y, z)) return false;
-        int wx = this.x(x, z);
-        int wy = this.y(y);
-        int wz = this.z(x, z);
-        if (this.level.block(wx, wy, wz) == Blocks.chest) return true;
-        this.level.set(wx, wy, wz, state("chest[facing=" + this.free(wx, wy, wz).id + "]"), null);
-        TileEntity tile = this.level.tile(wx, wy, wz);
-        if (tile instanceof IInventory) loot((IInventory) tile, loot, random);
-        return true;
-    }
-
-    /** Away from the only wall beside a chest, or else to the first side without one. */
-    private Dir free(int x, int y, int z) {
-        Dir wall = null;
-        for (Dir d : Dir.HORIZONTAL) {
-            if (!this.isWall(x, y, z, d)) continue;
-            if (wall != null) {
-                wall = null;
-                break;
-            }
-            wall = d;
-        }
-        if (wall != null) return wall.opposite();
-        for (Dir d : new Dir[] { Dir.NORTH, Dir.SOUTH, Dir.WEST }) if (!this.isWall(x, y, z, d)) return d;
-        return Dir.EAST;
-    }
-
-    private boolean isWall(int x, int y, int z, Dir side) {
-        return this.level.block(x + side.dx, y, z + side.dz)
-            .isOpaqueCube();
     }
 
     // the pieces

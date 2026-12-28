@@ -16,8 +16,6 @@ import net.minecraft.world.gen.structure.StructureComponent;
 import net.minecraftforge.common.ChestGenHooks;
 import net.minecraftforge.common.util.Constants;
 
-import com.akashiic.vitagenesis.CaveBlocks;
-
 /** A part of a mineshaft ({@code MineshaftPieces}), made of one of 1.7.10 or of Et Futurum Chrono. */
 final class MineshaftPiece extends LegacyPiece {
 
@@ -365,10 +363,5 @@ final class MineshaftPiece extends LegacyPiece {
                 up = d <= MAX_CHAIN && free && at < this.level.area.maxY;
             }
         }
-    }
-
-    private static boolean isFree(Block block) {
-        Material material = block.getMaterial();
-        return material == Material.air || material.isLiquid() || block == CaveBlocks.glowLichen;
     }
 }

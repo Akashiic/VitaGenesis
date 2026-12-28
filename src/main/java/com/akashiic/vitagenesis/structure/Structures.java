@@ -251,15 +251,22 @@ public final class Structures {
     }
 
     /**
-     * Builds the structures of the surface that ask for the blocks around them, into the 3 x 3 chunks of a decoration
-     * on
-     * the ground of 26.4.
+     * Builds the structures of a chunk that come after what is in the ground and before the ores, on the ground of 26.4
+     * and in its order. Those of the surface that ask for the blocks around them write into 3 x 3 chunks.
      *
      * @param seed of the decoration of the chunk
      */
     public static void decorate(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        if (old != null) {
+            old.temples(Temples.Kind.DESERT_PYRAMID, region, flow, writer, seed);
+            old.temples(Temples.Kind.JUNGLE_TEMPLE, region, flow, writer, seed);
+        }
         SurfaceStructures surface = surface(region.world());
         if (surface != null) surface.decorate(region, flow, seed);
+        if (old == null) return;
+        old.strongholds(region, flow, writer, seed);
+        old.temples(Temples.Kind.SWAMP_HUT, region, flow, writer, seed);
     }
 
     /**
@@ -270,12 +277,6 @@ public final class Structures {
     public static void mineshafts(IDeepRegion region, Flow flow, long seed) {
         OldStructures old = features(region);
         if (old != null) old.mineshafts(region, flow, writer, seed);
-    }
-
-    /** Builds the strongholds of a chunk on the ground of 26.4, after the other structures and before the ores. */
-    public static void strongholds(IDeepRegion region, Flow flow, long seed) {
-        OldStructures old = features(region);
-        if (old != null) old.strongholds(region, flow, writer, seed);
     }
 
     /** Those of 1.7.10 that are built with the features of a chunk, or null. */
