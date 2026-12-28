@@ -45,6 +45,15 @@ public final class SculkPatches {
                 || b == Blocks.gravel
                 || b == Blocks.sand
                 || b == Blocks.clay
+                || b == Blocks.grass
+                || b == Blocks.mycelium
+                || b == Blocks.hardened_clay
+                || b == Blocks.stained_hardened_clay
+                || b == Blocks.sandstone && this.lv.meta(x, y, z) == 0
+                || b == CaveBlocks.rootedDirt
+                || b == CaveBlocks.mud
+                || b == CaveBlocks.sulfur && this.lv.meta(x, y, z) == 0
+                || b == CaveBlocks.cinnabar && this.lv.meta(x, y, z) == 0
                 || b == CaveBlocks.mossBlock) return ROCK;
             // chiseled deepslate is not in sculk_replaceable_world_gen
             return b == CaveBlocks.deepslateBricks && this.lv.meta(x, y, z) != CHISELED

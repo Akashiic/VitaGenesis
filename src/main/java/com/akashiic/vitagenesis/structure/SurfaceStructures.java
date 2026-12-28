@@ -5,6 +5,7 @@ import com.akashiic.bellow.api.IDeepRegion;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -56,8 +57,6 @@ final class SurfaceStructures {
     private static final float TREASURE_PROBABILITY = 0.01F;
     /** Chunks from the middle of the End to its outer islands. */
     private static final long OUTER_ISLANDS = 64;
-    /** {@code surface_structures}. */
-    private static final int STEP = 4;
     private static final int MAX_HEIGHTS = 64;
     private static final int MAX_STARTS = 4096;
 
@@ -114,8 +113,9 @@ final class SurfaceStructures {
         return this.onGround() == null ? kind.grid : GroundStructures.grid(kind);
     }
 
-    /** A chunk that the generator of the world has just made. */
+    /** A chunk that the generator of the world has just made. On the ground of 26.4 all come with its features. */
     void generate(Chunk chunk) {
+        if (this.onGround() != null) return;
         ChunkLevel level = null;
         for (StructureKind kind : this.kinds) {
             // the generator of the world builds the fortresses
@@ -124,10 +124,9 @@ final class SurfaceStructures {
                 level = this.small(kind, chunk, level);
                 continue;
             }
-            // the ground of 26.4 was made for the structures, any other has to be changed
-            int margin = this.onGround() == null ? margin(kind) : 0;
+            int margin = margin(kind);
             List<int[]> near = new ArrayList<>();
-            this.grid(kind)
+            kind.grid
                 .near(this.seed, chunk.xPosition, chunk.zPosition, kind.reach, (x, z) -> near.add(new int[] { x, z }));
             for (int[] at : near) {
                 Start start = this.start(kind, at[0], at[1], chunk);
@@ -140,22 +139,115 @@ final class SurfaceStructures {
         if (level != null) level.finish();
     }
 
-    /** What is built with the features of a chunk on the ground of 26.4. */
-    void decorate(IDeepRegion region, Structures.Flow flow, long seed) {
-        int chunkX = region.centerChunkX();
-        int chunkZ = region.centerChunkZ();
-        if (this.onGround() == null || this.onGround().ground.isOld(chunkX, chunkZ)) return;
-        for (StructureKind kind : this.kinds) {
-            if (!kind.isDecoration() || !Structures.enabled(kind)) continue;
-            kind.grid.near(this.seed, chunkX, chunkZ, kind.reach, (x, z) -> {
+    /**
+     * What is built with the features of a chunk on the ground of 26.4.
+     *
+     * @param seed of the decoration of the chunk
+     * @param step the {@code GenerationStep.Decoration}
+     */
+    Building building(IDeepRegion region, Structures.Flow flow, long seed, int step) {
+        Building building = new Building(region, flow, seed, step);
+        if (this.onGround() == null || this.onGround().ground.isOld(building.chunkX, building.chunkZ)) return building;
+        for (StructureKind kind : this.kinds)
+            if (kind.step() == step && Structures.enabled(kind)) this.addTo(building, kind);
+        building.parts.sort(Comparator.comparingInt(part -> part.number));
+        return building;
+    }
+
+    private void addTo(Building building, StructureKind kind) {
+        int chunkX = building.chunkX;
+        int chunkZ = building.chunkZ;
+        if (kind == StructureKind.BURIED_TREASURE) {
+            if (!this.smallPossible(kind, chunkX, chunkZ)) return;
+            Piece chest = SmallStructures.treasure(building.level(), chunkX, chunkZ);
+            if (chest != null) building.add(new Start(kind, chunkX, chunkZ, Collections.singletonList(chest)));
+            return;
+        }
+        this.grid(kind)
+            .near(this.seed, chunkX, chunkZ, kind.reach, (x, z) -> {
                 Start start = this.start(kind, x, z, null);
-                Decoration piece = start == null ? null : (Decoration) start.pieces.get(0);
-                if (piece == null || !piece.belongsTo(chunkX, chunkZ)) return;
-                FeatureRandom random = new FeatureRandom();
-                random.setFeatureSeed(seed, piece.index(), STEP);
-                Box box = piece.build(new DecorationLevel(this.writer, region, flow), chunkX, chunkZ, random);
-                if (!box.equals(this.decisions.box(kind, x, z))) this.decisions.decide(kind, x, z, box);
+                if (start == null) return;
+                Piece first = start.pieces.get(0);
+                if (kind.isDecoration() ? ((Decoration) first).belongsTo(chunkX, chunkZ)
+                    : start.box.intersectsChunk(chunkX, chunkZ)) building.add(start);
             });
+    }
+
+    /** The structures of one step that a chunk has a part of, to be built in the order of their numbers. */
+    final class Building {
+
+        private final class Part {
+
+            final Start start;
+            final int number;
+
+            Part(Start start) {
+                this.start = start;
+                this.number = SurfaceStructures.this.data.number(start.structure);
+            }
+        }
+
+        private final IDeepRegion region;
+        private final Structures.Flow flow;
+        private final long seed;
+        private final int step;
+        final int chunkX;
+        final int chunkZ;
+        final List<Part> parts = new ArrayList<>();
+        /** Those with the same number go on with the random numbers of the one before. */
+        private final FeatureRandom random = new FeatureRandom();
+        private int number = -1;
+        private int next;
+
+        private Building(IDeepRegion region, Structures.Flow flow, long seed, int step) {
+            this.region = region;
+            this.flow = flow;
+            this.seed = seed;
+            this.step = step;
+            this.chunkX = region.centerChunkX();
+            this.chunkZ = region.centerChunkZ();
+        }
+
+        private DecorationLevel level() {
+            return new DecorationLevel(SurfaceStructures.this.writer, this.region, this.flow);
+        }
+
+        private void add(Start start) {
+            this.parts.add(new Part(start));
+        }
+
+        /** Builds those that are left with a number up to this one. */
+        void upTo(int last) {
+            for (; this.next < this.parts.size() && this.parts.get(this.next).number <= last; this.next++) {
+                Part part = this.parts.get(this.next);
+                if (part.number != this.number) this.random.setFeatureSeed(this.seed, part.number, this.step);
+                this.number = part.number;
+                this.build(part.start);
+            }
+        }
+
+        private void build(Start start) {
+            StructureData known = SurfaceStructures.this.decisions;
+            Box box = start.box;
+            if (start.kind.isDecoration())
+                box = ((Decoration) start.pieces.get(0)).build(this.level(), this.chunkX, this.chunkZ, this.random);
+            else this.write(start);
+            if (!box.equals(known.box(start.kind, start.chunkX, start.chunkZ)))
+                known.decide(start.kind, start.chunkX, start.chunkZ, box);
+        }
+
+        /** The part in the chunk alone, but the trees and the like of a piece may leave it. */
+        private void write(Start start) {
+            DecorationLevel level = this.level()
+                .only(this.chunkX, this.chunkZ);
+            if (start.pieces.get(0) instanceof PoolPiece) level.still();
+            int[] reference = start.reference();
+            for (Piece piece : start.pieces) {
+                if (!piece.box.intersectsChunk(this.chunkX, this.chunkZ)) continue;
+                piece.place(level, reference, this.random);
+                level.drawLoot(this.random);
+            }
+            if (start.kind == StructureKind.MANSION) foundation(start, level);
         }
     }
 
@@ -218,7 +310,7 @@ final class SurfaceStructures {
 
     private void place(Start start, ChunkLevel level, Chunk chunk) {
         level.measure();
-        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER && this.onGround() == null) {
+        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER) {
             if (start.kind == StructureKind.TRAIL_RUINS) level.bury(start);
             else this.slope(start, level);
             level.measure();
@@ -251,7 +343,7 @@ final class SurfaceStructures {
     }
 
     /** Cobblestone from the lowest floor of a mansion down to the ground. */
-    private static void foundation(Start start, ChunkLevel level) {
+    private static void foundation(Start start, WorldLevel level) {
         int bottom = start.box.minY;
         ModernState cobblestone = ModernState.parse("cobblestone");
         for (int i = 0; i < 256; i++) {
@@ -259,7 +351,7 @@ final class SurfaceStructures {
             int z = level.area.minZ + (i >> 4);
             if (level.block(x, bottom, z)
                 .getMaterial() == Material.air || !start.inside(x, bottom, z)) continue;
-            for (int y = bottom - 1; y > 1; y--) {
+            for (int y = bottom - 1; y > level.area.minY; y--) {
                 Material m = level.block(x, y, z)
                     .getMaterial();
                 if (m != Material.air && !m.isLiquid()) break;
@@ -371,13 +463,10 @@ final class SurfaceStructures {
     }
 
     private Start plan(StructureKind kind, int chunkX, int chunkZ) {
+        if (this.onGround() != null) return kind == StructureKind.VILLAGE && !this.newVillage(chunkX, chunkZ) ? null
+            : this.onGround()
+                .plan(kind, chunkX, chunkZ);
         List<? extends Piece> pieces;
-        if (this.onGround() != null) {
-            pieces = kind == StructureKind.VILLAGE && !this.newVillage(chunkX, chunkZ) ? null
-                : this.onGround()
-                    .plan(kind, chunkX, chunkZ);
-            return pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
-        }
         switch (kind) {
             case MANSION:
                 pieces = this.mansion(chunkX, chunkZ);

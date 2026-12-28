@@ -49,7 +49,9 @@ public final class FluidActivation {
 
     /** Et Futurum starts a bubble column where a block of water above magma is reported as changed. */
     public static void startBubbles(WorldServer world, int x, int y, int z) {
-        if (world.getBlock(x, y + 1, z) == Blocks.water) world.markBlockForUpdate(x, y + 1, z);
+        Block above = world.getBlock(x, y + 1, z);
+        // a column that starts beside it wakes the water up
+        if (above == Blocks.water || above == Blocks.flowing_water) world.markBlockForUpdate(x, y + 1, z);
     }
 
     private static boolean open(WorldServer world, int x, int y, int z, int minY) {

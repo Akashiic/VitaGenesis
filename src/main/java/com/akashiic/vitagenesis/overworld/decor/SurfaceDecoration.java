@@ -8,8 +8,6 @@ import net.minecraft.block.BlockMushroom;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
 import net.minecraft.nbt.NBTTagCompound;
-import net.minecraft.nbt.NBTTagList;
-import net.minecraft.tileentity.TileEntity;
 import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.SpawnerAnimals;
 import net.minecraft.world.WorldServer;
@@ -25,7 +23,6 @@ import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.feature.State;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceArea;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceFeatures;
-import com.akashiic.vitagenesis.structure.BuriedLoot;
 import com.akashiic.vitagenesis.surface.OceanLife;
 
 /**
@@ -164,7 +161,7 @@ public final class SurfaceDecoration {
                 this.dropIfLoose(x, y - 1, z);
             });
             this.light.light(chunkX, chunkZ);
-            for (int[] at : this.chunks.withTiles) this.fillTile(at[0], at[1], at[2]);
+            for (int[] at : this.chunks.withTiles) SurfaceTiles.fill(this.world, at[0], at[1], at[2], this.random);
             for (int[] at : this.chunks.inWater) OceanLife.fillWater(this.world, at[0], at[1], at[2]);
             this.chunks.forEachChanged((changed, sections) -> ChunkResend.sections(this.world, changed, sections));
         } finally {
@@ -200,36 +197,5 @@ public final class SurfaceDecoration {
         this.chunks.set(x, y, z, block.getMaterial() == Material.water ? WATER : State.AIR);
         this.dropIfLoose(x, y + 1, z);
         this.dropIfLoose(x, y - 1, z);
-    }
-
-    /** Bees for a nest, what tells a creaking heart that it grew here, and what is in the sand of a well. */
-    private void fillTile(int x, int y, int z) {
-        TileEntity tile = this.world.getTileEntity(x, y, z);
-        if (tile == null) return;
-        Block block = this.world.getBlock(x, y, z);
-        if (block == SurfaceBlocks.suspiciousSand) {
-            BuriedLoot.bury(this.world, x, y, z, BuriedLoot.DESERT_WELL);
-            return;
-        }
-        NBTTagCompound saved = new NBTTagCompound();
-        tile.writeToNBT(saved);
-        if (block == SurfaceBlocks.beeNest) {
-            NBTTagList bees = new NBTTagList();
-            for (int i = 2 + this.random.nextInt(2); i > 0; i--) {
-                NBTTagCompound entity = new NBTTagCompound();
-                entity.setString("id", "etfuturum.bee");
-                NBTTagCompound bee = new NBTTagCompound();
-                bee.setTag("EntityData", entity);
-                bee.setInteger("TicksInHive", this.random.nextInt(599));
-                bee.setInteger("MinOccupationTicks", 600);
-                bees.appendTag(bee);
-            }
-            saved.setTag("Bees", bees);
-        } else if (block == SurfaceBlocks.creakingHeart) {
-            saved.setBoolean("natural", true);
-        } else {
-            return;
-        }
-        tile.readFromNBT(saved);
     }
 }

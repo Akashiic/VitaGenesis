@@ -45,6 +45,12 @@ public enum StructureKind {
         return this == RUINED_PORTAL || this == SHIPWRECK || this == MONUMENT;
     }
 
+    /** The {@code GenerationStep.Decoration} of those on the ground of the overworld. */
+    int step() {
+        return this == BURIED_TREASURE || this == TRAIL_RUINS || this == TRIAL_CHAMBERS ? Structures.UNDERGROUND
+            : this == ANCIENT_CITY ? Structures.DEEP_STEP : Structures.SURFACE_STEP;
+    }
+
     static StructureKind of(String id) {
         for (StructureKind kind : values()) if (kind.id.equals(id)) return kind;
         return null;

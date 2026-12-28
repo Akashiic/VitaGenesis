@@ -58,6 +58,14 @@ public final class Structures {
     /** Whether Et Futurum Chrono cannot be kept from building the structures of {@link StructureKind#isDecoration}. */
     private static boolean chronoBuilds;
 
+    /** The steps of the decoration of 26.4 that have structures. */
+    static final int UNDERGROUND = 3;
+    static final int SURFACE_STEP = 4;
+    static final int DEEP_STEP = 7;
+    /** Numbers of structures of 26.4 whose pieces are drawn by the code of the game, see {@link GameData#number}. */
+    private static final int MINESHAFT = 1;
+    private static final int LAST = Integer.MAX_VALUE;
+
     private Structures() {}
 
     /**
@@ -252,31 +260,39 @@ public final class Structures {
 
     /**
      * Builds the structures of a chunk that come after what is in the ground and before the ores, on the ground of 26.4
-     * and in its order. Those of the surface that ask for the blocks around them write into 3 x 3 chunks.
+     * and in its order. Some of them, and the trees of others, write into 3 x 3 chunks.
      *
      * @param seed of the decoration of the chunk
      */
     public static void decorate(IDeepRegion region, Flow flow, long seed) {
         OldStructures old = features(region);
-        if (old != null) {
-            old.temples(Temples.Kind.DESERT_PYRAMID, region, flow, writer, seed);
-            old.temples(Temples.Kind.JUNGLE_TEMPLE, region, flow, writer, seed);
-        }
         SurfaceStructures surface = surface(region.world());
-        if (surface != null) surface.decorate(region, flow, seed);
-        if (old == null) return;
-        old.strongholds(region, flow, writer, seed);
-        old.temples(Temples.Kind.SWAMP_HUT, region, flow, writer, seed);
+        SurfaceStructures.Building others = surface == null ? null : surface.building(region, flow, seed, SURFACE_STEP);
+        if (old != null) {
+            if (others != null) others.upTo(Temples.Kind.DESERT_PYRAMID.index);
+            old.temples(Temples.Kind.DESERT_PYRAMID, region, flow, writer, seed);
+            if (others != null) others.upTo(Temples.Kind.JUNGLE_TEMPLE.index);
+            old.temples(Temples.Kind.JUNGLE_TEMPLE, region, flow, writer, seed);
+            if (others != null) others.upTo(Strongholds.INDEX);
+            old.strongholds(region, flow, writer, seed);
+            old.temples(Temples.Kind.SWAMP_HUT, region, flow, writer, seed);
+        }
+        if (others != null) others.upTo(LAST);
     }
 
     /**
-     * Builds the mineshafts of a chunk on the ground of 26.4, before the rest of what is in the ground.
+     * Builds the structures in the ground of a chunk on the ground of 26.4, before the rest of what is there and but
+     * for the trial chambers, which come after them.
      *
      * @param seed of the decoration of the chunk
      */
-    public static void mineshafts(IDeepRegion region, Flow flow, long seed) {
+    public static void underground(IDeepRegion region, Flow flow, long seed) {
         OldStructures old = features(region);
+        SurfaceStructures surface = surface(region.world());
+        SurfaceStructures.Building others = surface == null ? null : surface.building(region, flow, seed, UNDERGROUND);
+        if (others != null) others.upTo(MINESHAFT);
         if (old != null) old.mineshafts(region, flow, writer, seed);
+        if (others != null) others.upTo(LAST);
     }
 
     /** Those of 1.7.10 that are built with the features of a chunk, or null. */

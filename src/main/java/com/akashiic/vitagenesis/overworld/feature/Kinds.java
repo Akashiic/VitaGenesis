@@ -141,6 +141,7 @@ final class Kinds {
         add("deepslate_iron_ore", "", NONE, FULL);
         add("diorite", "", NONE, FULL, STONE);
         add("dirt", "", NONE, FULL, SOIL, CANNOT_REPLACE_BELOW_TREE_TRUNK);
+        add("dirt_path", "", NONE, SOLID, OPAQUE, STURDY_SIDES, FULL_BOTTOM, ANY_TOP, IN_HEIGHTMAP, PROTECTED);
         add("fern", "", VEGETATION, PLANT, REPLACEABLE);
         add("fire_coral", "waterlogged=true", CORAL, WATER, CORALS);
         add("fire_coral_block", "", NONE, FULL);
@@ -152,6 +153,7 @@ final class Kinds {
         add("granite", "", NONE, FULL, STONE);
         add("grass_block", "", NONE, FULL, SOIL);
         add("gravel", "", NONE, FULL, SUPPORTS_BAMBOO);
+        add("hay_block", "axis=y", NONE, FULL);
         add("horn_coral", "waterlogged=true", CORAL, WATER, CORALS);
         add("horn_coral_block", "", NONE, FULL);
         add("horn_coral_fan", "waterlogged=true", CORAL, WATER, CORALS);
@@ -173,6 +175,7 @@ final class Kinds {
             CANNOT_SUPPORT_SNOW_LAYER,
             ICE_SPIKE_REPLACEABLE,
             SUPPORTS_LILY_PAD);
+        add("jack_o_lantern", "facing=north", NONE, FULL);
         add("jungle_leaves", "distance=7,persistent=false,waterlogged=false", NONE, LEAF);
         add("jungle_log", "axis=y", NONE, FULL, LOGS, SUPPORTS_COCOA);
         add("jungle_sapling", "stage=0", VEGETATION);

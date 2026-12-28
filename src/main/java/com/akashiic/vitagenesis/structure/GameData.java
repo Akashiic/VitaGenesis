@@ -16,8 +16,11 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -54,6 +57,7 @@ final class GameData implements Closeable {
     private final Map<String, Processors> processors = new HashMap<>();
     private final Map<String, JsonElement> json = new HashMap<>();
     private final Map<String, Set<String>> tags = new HashMap<>();
+    private final Map<String, Integer> numbers = new HashMap<>();
 
     GameData(File file) throws IOException {
         this.zip = new ZipFile(file);
@@ -185,6 +189,33 @@ final class GameData implements Closeable {
 
     boolean has(String path) {
         return this.zip.getEntry(ROOT + path + ".json") != null;
+    }
+
+    /**
+     * The number of a structure among those of its step of the decoration, which its random numbers come from: they are
+     * in the order of their names.
+     *
+     * @param structure the file in {@code worldgen/structure}
+     */
+    int number(String structure) {
+        if (this.numbers.isEmpty()) {
+            String folder = "worldgen/structure/";
+            List<String> names = new ArrayList<>();
+            for (ZipEntry entry : Collections.list(this.zip.entries())) {
+                String name = entry.getName();
+                if (name.startsWith(ROOT + folder) && name.endsWith(".json"))
+                    names.add(name.substring(ROOT.length() + folder.length(), name.length() - ".json".length()));
+            }
+            Collections.sort(names);
+            Map<String, Integer> next = new HashMap<>();
+            for (String name : names) {
+                String step = this.object(folder + name)
+                    .get("step")
+                    .getAsString();
+                this.numbers.put(name, next.merge(step, 1, Integer::sum) - 1);
+            }
+        }
+        return this.numbers.get(structure);
     }
 
     /** An empty one if the file does not exist: some pools of the game name files that it does not have. */

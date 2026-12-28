@@ -71,6 +71,12 @@ final class RecordedLevel implements StructureLevel {
         return w == null ? null : w.state;
     }
 
+    /** No structure of the Nether asks. */
+    @Override
+    public long seed() {
+        throw new UnsupportedOperationException();
+    }
+
     @Override
     public boolean contains(int x, int y, int z) {
         return true;

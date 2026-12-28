@@ -123,13 +123,13 @@ class GroundStructuresParityTest {
     /** Without the names, as the pieces tell which one it is. */
     private static void compare(String set, StructureKind kind, int reach) throws IOException {
         compare(set, GroundStructures.grid(kind), reach, (seed, structures, x, z) -> {
-            List<? extends Piece> pieces = structures.plan(kind, x, z);
-            if (pieces == null || pieces.isEmpty()) return null;
+            Start start = structures.plan(kind, x, z);
+            if (start == null) return null;
             StringBuilder text = new StringBuilder(x + " " + z);
             // the official game moves those to the ground only when it builds them
             boolean flat = kind == StructureKind.IGLOO || kind == StructureKind.OCEAN_RUIN
                 || kind == StructureKind.SHIPWRECK;
-            for (Piece piece : pieces) {
+            for (Piece piece : start.pieces) {
                 Box b = piece.box;
                 text.append(" | ")
                     .append(flat ? b.minX + " " + b.minZ + " " + b.maxX + " " + b.maxZ : StructureCases.text(b));
@@ -302,9 +302,8 @@ class GroundStructuresParityTest {
             StructureKind.TRIAL_CHAMBERS })
             GroundStructures.grid(kind)
                 .near(seed, chunkX, chunkZ, REACH, (x, z) -> {
-                    List<? extends Piece> pieces = structures.plan(kind, x, z);
-                    if (pieces == null || pieces.isEmpty()) return;
-                    Start start = new Start(kind, x, z, pieces);
+                    Start start = structures.plan(kind, x, z);
+                    if (start == null) return;
                     if (GroundBeard.reaches(start.box, chunkX, chunkZ))
                         beard.add(start, GroundStructures.adaptation(kind));
                 });

@@ -29,7 +29,6 @@ final class Monument extends Piece implements Decoration {
     private static final int SEA_LEVEL = 63;
     /** Water on the steps, which goes 1 above the sea of the game and becomes air there. */
     private static final int WATER = 64 - BOTTOM;
-    private static final int INDEX = 24;
     /** The rooms begin here in the building. */
     private static final int ROOMS_X = 9;
     private static final int ROOMS_Z = 22;
@@ -139,11 +138,6 @@ final class Monument extends Piece implements Decoration {
     @Override
     public boolean belongsTo(int chunkX, int chunkZ) {
         return this.box.intersectsChunk(chunkX, chunkZ);
-    }
-
-    @Override
-    public int index() {
-        return INDEX;
     }
 
     @Override

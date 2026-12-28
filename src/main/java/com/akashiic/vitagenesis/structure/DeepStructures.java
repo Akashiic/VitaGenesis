@@ -12,6 +12,7 @@ import net.minecraft.world.chunk.Chunk;
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.google.gson.JsonObject;
@@ -92,8 +93,7 @@ public final class DeepStructures {
 
     /** Next to old chunks the structure that is or will be below them, and else the one of 26.4. */
     private Start planOnGround(GroundStructures ground, StructureKind kind, int chunkX, int chunkZ, int ceiling) {
-        List<? extends Piece> pieces = ground.plan(kind, chunkX, chunkZ);
-        Start start = pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
+        Start start = ground.plan(kind, chunkX, chunkZ);
         if (!near(ground.ground, chunkX, chunkZ)) return start;
         Start old = this.plan(kind, chunkX, chunkZ, ceiling);
         return touches(ground.ground, start) || touches(ground.ground, old) ? old : start;
@@ -201,6 +201,26 @@ public final class DeepStructures {
         for (Start s : this.near(kind, cx, cz, 0, ceiling)) {
             if (level == null) level = new RegionLevel(this.writer, region, top, kind != StructureKind.TRIAL_CHAMBERS);
             s.place(level, level.area, random);
+        }
+    }
+
+    /** The same with the random numbers of 26.4, for its ground. */
+    public void place(StructureKind kind, IDeepRegion region, int ceiling, long decorationSeed) {
+        int cx = region.centerChunkX();
+        int cz = region.centerChunkZ();
+        List<Start> starts = this.near(kind, cx, cz, 0, ceiling);
+        if (starts.isEmpty()) return;
+        // the rest went into the chunk with its ground
+        RegionLevel level = new RegionLevel(this.writer, region, -1, kind != StructureKind.TRIAL_CHAMBERS);
+        FeatureRandom random = new FeatureRandom();
+        for (Start start : starts) {
+            random.setFeatureSeed(decorationSeed, this.data.number(start.structure), kind.step());
+            int[] reference = start.reference();
+            for (Piece piece : start.pieces) {
+                if (!piece.box.intersectsChunk(cx, cz)) continue;
+                piece.place(level, reference, random);
+                level.drawLoot(random);
+            }
         }
     }
 

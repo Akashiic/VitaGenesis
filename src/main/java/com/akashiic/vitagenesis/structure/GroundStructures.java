@@ -60,7 +60,15 @@ final class GroundStructures {
     }
 
     /** @return null if there is none at a place of its grid */
-    List<? extends Piece> plan(StructureKind kind, int chunkX, int chunkZ) {
+    Start plan(StructureKind kind, int chunkX, int chunkZ) {
+        String set = set(kind);
+        if (set != null) return this.oneOf(kind, set, chunkX, chunkZ);
+        List<? extends Piece> pieces = this.pieces(kind, kind.id, chunkX, chunkZ);
+        return pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
+    }
+
+    /** @param structure the file in {@code worldgen/structure} */
+    private List<? extends Piece> pieces(StructureKind kind, String structure, int chunkX, int chunkZ) {
         switch (kind) {
             case ANCIENT_CITY:
                 return this.jigsaw(kind.id, chunkX, chunkZ, random -> CITY_Y, LIMITS);
@@ -75,13 +83,12 @@ final class GroundStructures {
                 return StructureGrid.rare(this.seed, chunkX, chunkZ, OUTPOST_ONE_OF)
                     && !this.nearVillages(chunkX, chunkZ) ? this.jigsaw(kind.id, chunkX, chunkZ, 0) : null;
             case VILLAGE:
-                return this.oneOf("villages", chunkX, chunkZ, name -> this.jigsaw(name, chunkX, chunkZ, 0));
             case ABANDONED_CAMP:
-                return this.oneOf("abandoned_camp", chunkX, chunkZ, name -> this.jigsaw(name, chunkX, chunkZ, 0));
+                return this.jigsaw(structure, chunkX, chunkZ, 0);
             case TRAIL_RUINS:
                 return this.jigsaw(kind.id, chunkX, chunkZ, TRAIL_RUINS_Y);
             case OCEAN_RUIN:
-                return this.oneOf("ocean_ruins", chunkX, chunkZ, name -> this.oceanRuin(name, chunkX, chunkZ));
+                return this.oceanRuin(structure, chunkX, chunkZ);
             case MANSION:
                 return this.mansion(chunkX, chunkZ);
             case IGLOO:
@@ -92,30 +99,41 @@ final class GroundStructures {
                     this.ground::surface,
                     StructureGrid.random(this.seed, chunkX, chunkZ)) : null;
             case RUINED_PORTAL:
-                return this.oneOf("ruined_portals", chunkX, chunkZ, name -> this.portal(name, chunkX, chunkZ));
+                return this.portal(structure, chunkX, chunkZ);
             case MONUMENT:
                 return this.isMonumentPlace(chunkX, chunkZ)
                     ? Collections
                         .singletonList(new Monument(chunkX, chunkZ, StructureGrid.random(this.seed, chunkX, chunkZ)))
                     : null;
             case SHIPWRECK:
-                return this.oneOf("shipwrecks", chunkX, chunkZ, name -> this.shipwreck(name, chunkX, chunkZ));
+                return this.shipwreck(structure, chunkX, chunkZ);
             default:
                 throw new IllegalArgumentException(kind.id);
         }
     }
 
-    private interface Maker {
-
-        List<? extends Piece> make(String structure);
+    /** The file in {@code worldgen/structure_set} for the kinds that have several structures, or null. */
+    private static String set(StructureKind kind) {
+        switch (kind) {
+            case VILLAGE:
+                return "villages";
+            case ABANDONED_CAMP:
+                return "abandoned_camp";
+            case OCEAN_RUIN:
+                return "ocean_ruins";
+            case RUINED_PORTAL:
+                return "ruined_portals";
+            case SHIPWRECK:
+                return "shipwrecks";
+            default:
+                return null;
+        }
     }
 
     /**
      * The structures of a set take the place in turns until one of them can be there, drawn by their weights.
-     *
-     * @param set the file in {@code worldgen/structure_set}
      */
-    private List<? extends Piece> oneOf(String set, int chunkX, int chunkZ, Maker maker) {
+    private Start oneOf(StructureKind kind, String set, int chunkX, int chunkZ) {
         List<JsonObject> left = new ArrayList<>();
         int total = 0;
         for (JsonElement entry : this.data.object("worldgen/structure_set/" + set)
@@ -129,11 +147,11 @@ final class GroundStructures {
             int i = 0;
             while ((drawn -= weight(left.get(i))) >= 0) i++;
             JsonObject entry = left.remove(i);
-            List<? extends Piece> pieces = maker.make(
-                ModernState.plain(
-                    entry.get("structure")
-                        .getAsString()));
-            if (pieces != null && !pieces.isEmpty()) return pieces;
+            String structure = ModernState.plain(
+                entry.get("structure")
+                    .getAsString());
+            List<? extends Piece> pieces = this.pieces(kind, structure, chunkX, chunkZ);
+            if (pieces != null && !pieces.isEmpty()) return new Start(kind, structure, chunkX, chunkZ, pieces);
             total -= weight(entry);
         }
         return null;

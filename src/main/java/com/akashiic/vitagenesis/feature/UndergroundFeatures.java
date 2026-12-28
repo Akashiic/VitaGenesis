@@ -149,12 +149,8 @@ final class UndergroundFeatures {
             this.run(LOCAL_MODIFICATIONS, lv, seed);
             ExternalFeatures.run(Step.LOCAL_MODIFICATIONS, below, context, external);
             // the structures of a step come before its features: a dungeon may open into a trial chamber
-            Structures.mineshafts(region, region::flow, seed);
-            if (structures != null) structures.place(
-                StructureKind.TRIAL_CHAMBERS,
-                below,
-                ceiling,
-                old.random(cx, cz, CaveFeatures.SALT_TRIAL_CHAMBERS));
+            Structures.underground(region, region::flow, seed);
+            if (structures != null) structures.place(StructureKind.TRIAL_CHAMBERS, below, ceiling, seed);
             this.run(UNDERGROUND_STRUCTURES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_STRUCTURES, below, context, external);
             Structures.decorate(region, region::flow, seed);
@@ -164,8 +160,7 @@ final class UndergroundFeatures {
             else Ores.place(below, salt -> old.random(cx, cz, salt), ice, veins);
             this.run(UNDERGROUND_ORES, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_ORES, below, context, external);
-            if (structures != null) structures
-                .place(StructureKind.ANCIENT_CITY, below, ceiling, old.random(cx, cz, CaveFeatures.SALT_ANCIENT_CITY));
+            if (structures != null) structures.place(StructureKind.ANCIENT_CITY, below, ceiling, seed);
             this.run(UNDERGROUND_DECORATION, lv, seed);
             ExternalFeatures.run(Step.UNDERGROUND_DECORATION, below, context, external);
             this.run(FLUID_SPRINGS, lv, seed);
