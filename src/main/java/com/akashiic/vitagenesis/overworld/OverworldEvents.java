@@ -1,5 +1,6 @@
 package com.akashiic.vitagenesis.overworld;
 
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -27,6 +28,18 @@ public final class OverworldEvents {
     private static final String LAKES = "LAVA";
     private static final String DUNGEONS = "DUNGEON";
     private static final String SPRINGS = "SPRINGS";
+
+    /** The ores of 1.7.10. No EnumSet: other mods add types while the game runs. */
+    private static final Set<OreGenEvent.GenerateMinable.EventType> ORES = new HashSet<>(
+        Arrays.asList(
+            OreGenEvent.GenerateMinable.EventType.COAL,
+            OreGenEvent.GenerateMinable.EventType.DIAMOND,
+            OreGenEvent.GenerateMinable.EventType.DIRT,
+            OreGenEvent.GenerateMinable.EventType.GOLD,
+            OreGenEvent.GenerateMinable.EventType.GRAVEL,
+            OreGenEvent.GenerateMinable.EventType.IRON,
+            OreGenEvent.GenerateMinable.EventType.LAPIS,
+            OreGenEvent.GenerateMinable.EventType.REDSTONE));
 
     /** What other mods turned down. Asked for by every chunk, so it is known from the first one populated on. */
     private static final Set<String> DENIED = new HashSet<>();
@@ -71,18 +84,14 @@ public final class OverworldEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onPopulate(PopulateChunkEvent.Populate event) {
         if (!CaveConfig.enabled || !isNew(event.world, event.chunkX, event.chunkZ)) return;
-        switch (event.type) {
-            case LAKE:
-                // there are none any more
-                event.setResult(Event.Result.DENY);
-                break;
-            case LAVA:
-                deny(event, LAKES);
-                break;
-            case DUNGEON:
-                if (FeatureConfig.monsterRooms) deny(event, DUNGEONS);
-                break;
-            default:
+        // Not a switch: its table is made once, and mods such as Forestry add types later on, which it would fail on.
+        if (event.type == PopulateChunkEvent.Populate.EventType.LAKE) {
+            // there are none any more
+            event.setResult(Event.Result.DENY);
+        } else if (event.type == PopulateChunkEvent.Populate.EventType.LAVA) {
+            deny(event, LAKES);
+        } else if (event.type == PopulateChunkEvent.Populate.EventType.DUNGEON && FeatureConfig.monsterRooms) {
+            deny(event, DUNGEONS);
         }
     }
 
@@ -98,18 +107,6 @@ public final class OverworldEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public void onOre(OreGenEvent.GenerateMinable event) {
         if (OverworldConfig.oldOres || !isNew(event.world, event.worldX >> 4, event.worldZ >> 4)) return;
-        switch (event.type) {
-            case COAL:
-            case DIAMOND:
-            case DIRT:
-            case GOLD:
-            case GRAVEL:
-            case IRON:
-            case LAPIS:
-            case REDSTONE:
-                deny(event, event.type.name());
-                break;
-            default:
-        }
+        if (ORES.contains(event.type)) deny(event, event.type.name());
     }
 }
