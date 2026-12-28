@@ -248,7 +248,15 @@ final class Plants {
         .together(coralOnTop(), coralFan(Dir.NORTH), coralFan(Dir.EAST), coralFan(Dir.SOUTH), coralFan(Dir.WEST));
     static final Feature WARM_OCEAN_VEGETATION = corals("tube", "brain", "bubble", "fire", "horn");
 
-    static final Feature PILE_HAY = Features.pile(Pick.oneOf("hay_block[axis=x]", "hay_block", "hay_block[axis=z]"));
+    static final Feature PILE_HAY = Features.pile(
+        // a direction is drawn, not an axis
+        Pick.oneOf(
+            "hay_block",
+            "hay_block",
+            "hay_block[axis=z]",
+            "hay_block[axis=z]",
+            "hay_block[axis=x]",
+            "hay_block[axis=x]"));
     static final Feature PILE_ICE = Features.pile(
         Pick.weighted(
             new Weighted<State>().add(State.of("blue_ice"), 1)

@@ -103,7 +103,7 @@ public final class SurfaceDecoration {
     public void loaded(Chunk chunk) {
         for (int x = chunk.xPosition - 1; x <= chunk.xPosition + 1; x++) {
             for (int z = chunk.zPosition - 1; z <= chunk.zPosition + 1; z++) {
-                if (this.isReady(x, z) || this.isReadyForAnimals(x, z)) this.enqueue(x, z);
+                if (this.isReady(x, z) || this.isSettled(x, z)) this.enqueue(x, z);
             }
         }
     }
@@ -122,7 +122,7 @@ public final class SurfaceDecoration {
             int x = (int) next;
             int z = (int) (next >> 32);
             if (this.isReady(x, z)) this.decorate(x, z);
-            else if (this.isReadyForAnimals(x, z)) this.addAnimals(x, z);
+            else if (this.isSettled(x, z)) this.settle(x, z);
         } while (!this.queue.isEmpty() && System.nanoTime() - start < TICK_NANOS);
     }
 
@@ -153,7 +153,7 @@ public final class SurfaceDecoration {
         NBTTagCompound data = data(chunk);
         int denied = data.getInteger(DENIED);
         // first, so that a failure is not repeated each time the chunk is loaded
-        TerrainHeights.forget(data);
+        TerrainHeights.setPlaced(data);
         data.removeTag(DENIED);
         data.removeTag(UNDERGROUND_DONE);
         chunk.setChunkModified();
@@ -177,15 +177,17 @@ public final class SurfaceDecoration {
         }
         if ((denied & NO_ANIMALS) == 0) data.setBoolean(ANIMALS, true);
         for (int x = chunkX - 1; x <= chunkX + 1; x++) {
-            for (int z = chunkZ - 1; z <= chunkZ + 1; z++) if (this.isReadyForAnimals(x, z)) this.addAnimals(x, z);
+            for (int z = chunkZ - 1; z <= chunkZ + 1; z++) if (this.isSettled(x, z)) this.settle(x, z);
         }
         GenStats.add(GenStats.OVERWORLD_DECORATION, System.nanoTime() - start);
     }
 
     /** Nothing grows into the chunk any more: the features of all of the 3 x 3 are placed. */
-    private boolean isReadyForAnimals(int chunkX, int chunkZ) {
+    private boolean isSettled(int chunkX, int chunkZ) {
         Chunk middle = this.loaded(chunkX, chunkZ);
-        if (middle == null || !data(middle).getBoolean(ANIMALS)) return false;
+        if (middle == null) return false;
+        NBTTagCompound data = data(middle);
+        if (!TerrainHeights.isPlaced(data) && !data.getBoolean(ANIMALS)) return false;
         for (int x = chunkX - 1; x <= chunkX + 1; x++) {
             for (int z = chunkZ - 1; z <= chunkZ + 1; z++) {
                 Chunk chunk = this.loaded(x, z);
@@ -195,10 +197,17 @@ public final class SurfaceDecoration {
         return true;
     }
 
-    private void addAnimals(int chunkX, int chunkZ) {
+    private void settle(int chunkX, int chunkZ) {
         Chunk chunk = this.loaded(chunkX, chunkZ);
-        data(chunk).removeTag(ANIMALS);
+        NBTTagCompound data = data(chunk);
+        boolean animals = data.getBoolean(ANIMALS);
+        TerrainHeights.forget(data);
+        data.removeTag(ANIMALS);
         chunk.setChunkModified();
+        if (animals) this.addAnimals(chunkX, chunkZ);
+    }
+
+    private void addAnimals(int chunkX, int chunkZ) {
         if (!this.world.getGameRules()
             .getGameRuleBooleanValue("doMobSpawning")) return;
         int minX = chunkX << 4;

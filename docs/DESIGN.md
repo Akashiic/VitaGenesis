@@ -725,7 +725,7 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
   uma vila, ou não, como na 26.4. O sorteio é o do jogo (`FeatureRandom.setFeatureSeed`), partilhado pelas que têm o mesmo número;
   cada recipiente com loot gasta um `nextLong` (`WorldLevel.drawLoot`).
 - **Alturas.** O que segue o chão (ruas, cercas do posto) usa as alturas do terreno antes das features, que o chunk guarda até
-  receber as plantas (`TerrainColumns`).
+  os nove chunks em volta receberem as plantas (`TerrainColumns`): o gelo que um vizinho pronto pôs no mar não é chão.
 - **Árvores, fardos e canteiros das peças** (`StructureFeatures`, `PoolFeatures`) são as features do §8.11. Podem sair do chunk
   em que a peça está. Uma rua sob folhas vira terra.
 - **Água parada.** A água das peças de `jigsaw` fica como no arquivo até algo mudar ao lado; a das outras corre.
@@ -784,7 +784,7 @@ semente, ordem e sorteios da 26.4.1.
 **Quando.** Na 26.4 uma feature alcança os 3 × 3 chunks em volta; na 1.7.10 a população cai entre quatro. Um chunk novo guarda as
 alturas do terreno e espera até os nove estarem carregados, os que constroem dentro dele estarem populados e o subterrâneo dele estar
 pronto. Quase sempre isso acontece na própria população; senão ele entra numa fila de 5 ms por tick, e a espera sobrevive a um reinício.
-Nenhum chunk é carregado nem gerado por causa disso. Dados no chunk (Below Core, `vitagenesis`): `H` alturas (some quando decorado), `U`
+Nenhum chunk é carregado nem gerado por causa disso. Dados no chunk (Below Core, `vitagenesis`): `H` alturas (vira `HP` quando decorado, e some quando os nove em volta estão), `U`
 subterrâneo pronto, `X` o que outros mods proibiram.
 
 **Animais do chunk novo.** `ChunkAnimals` é o `spawnMobsForChunkGeneration` da 26.4.1: mesma semente, mesmos sorteios, listas e
