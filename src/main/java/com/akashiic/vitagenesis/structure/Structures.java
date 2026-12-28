@@ -263,6 +263,20 @@ public final class Structures {
     }
 
     /**
+     * Builds the mineshafts of a chunk on the ground of 26.4, before the rest of what is in the ground.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    public static void mineshafts(IDeepRegion region, Flow flow, long seed) {
+        World world = region.world();
+        OldStructures old = OLD.get(world.provider.dimensionId);
+        if (old != null && writer != null
+            && world.getWorldInfo()
+                .isMapFeaturesEnabled())
+            old.mineshafts(region, flow, writer, seed);
+    }
+
+    /**
      * Tells Et Futurum Chrono what it must not build itself in a world with the ground of 26.4. An older one would, so
      * then its own structures are the only ones.
      *

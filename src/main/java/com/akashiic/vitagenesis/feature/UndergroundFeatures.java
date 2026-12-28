@@ -149,6 +149,7 @@ final class UndergroundFeatures {
             this.run(LOCAL_MODIFICATIONS, lv, seed);
             ExternalFeatures.run(Step.LOCAL_MODIFICATIONS, below, context, external);
             // the structures of a step come before its features: a dungeon may open into a trial chamber
+            Structures.mineshafts(region, region::flow, seed);
             if (structures != null) structures.place(
                 StructureKind.TRIAL_CHAMBERS,
                 below,

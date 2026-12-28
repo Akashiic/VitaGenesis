@@ -117,6 +117,20 @@ final class StartPlans {
         random.nextInt();
     }
 
+    /** Saves what the pieces of a structure remember, if the server keeps anything of them. */
+    void save(StructureStart start, String name) {
+        MapGenStructureData data = (MapGenStructureData) this.world.perWorldStorage
+            .loadData(MapGenStructureData.class, name);
+        if (data != null) save(start, data);
+    }
+
+    private static void save(StructureStart start, MapGenStructureData data) {
+        int x = start.func_143019_e();
+        int z = start.func_143018_f();
+        data.func_143043_a(start.func_143021_a(x, z), x, z);
+        data.markDirty();
+    }
+
     /**
      * Builds what the structures have in an area, and saves what their pieces remember, unless the server keeps nothing
      * of them: Spigot, and so Crucible, never does of mineshafts.
@@ -139,11 +153,7 @@ final class StartPlans {
             if (!built)
                 data = (MapGenStructureData) this.world.perWorldStorage.loadData(MapGenStructureData.class, name);
             built = true;
-            if (data == null) continue;
-            int x = start.func_143019_e();
-            int z = start.func_143018_f();
-            data.func_143043_a(start.func_143021_a(x, z), x, z);
-            data.markDirty();
+            if (data != null) save(start, data);
         }
         return built;
     }
