@@ -49,6 +49,8 @@ final class NetherTest {
 
     private static final String CHECKSUM_FILE = "vitagenesis-selftest-nether-checksum.txt";
     private static final int RADIUS = 4;
+    /** Most of a fortress is within so many chunks of its start. */
+    private static final int FORTRESS_REACH = 7;
     private static final int SIZE = 2 * RADIUS + 1;
 
     private final StructureTest.Report report;
@@ -95,7 +97,7 @@ final class NetherTest {
         Map<String, Integer> blocks = new TreeMap<>();
         List<int[]> centres = new ArrayList<>();
         for (byte biome = 0; biome < NetherBiomes.COUNT; biome++) {
-            int[] centre = find(reference.biomes(), biome, centres);
+            int[] centre = find(world, generator, reference.biomes(), biome, centres);
             centres.add(centre);
             long start = System.nanoTime();
             SelfTest.load(world, centre, RADIUS);
@@ -221,8 +223,13 @@ final class NetherTest {
         return Block.blockRegistry.getNameForObject(block) + ":" + chunk.getBlockMetadata(x, y, z);
     }
 
-    /** The chunk nearest to the origin whose corners are in a biome, with an area of its own. */
-    private static int[] find(NetherBiomes biomes, byte biome, List<int[]> others) {
+    /**
+     * The chunk nearest to the origin whose corners are in a biome, with an area of its own. No fortress is so near
+     * that
+     * nothing could be compared there.
+     */
+    private static int[] find(WorldServer world, NetherGenerator generator, NetherBiomes biomes, byte biome,
+        List<int[]> others) {
         for (int r = 0; r < 400; r++) {
             for (int x = -r; x <= r; x++) {
                 for (int z = -r; z <= r; z += Math.abs(x) == r ? 1 : 2 * r) {
@@ -235,11 +242,20 @@ final class NetherTest {
                     if (!free) continue;
                     if (biomes.cell(cx, cz) == biome && biomes.cell(cx + 3, cz + 3) == biome
                         && biomes.cell(cx + 3, cz) == biome
-                        && biomes.cell(cx, cz + 3) == biome) return new int[] { x, z };
+                        && biomes.cell(cx, cz + 3) == biome
+                        && !isNearFortress(world, generator, x, z)) return new int[] { x, z };
                 }
             }
         }
         throw new IllegalStateException("No biome " + biome + " near the origin");
+    }
+
+    /** By the place where the nearest one starts, which does not depend on the chunks that are there. */
+    private static boolean isNearFortress(WorldServer world, NetherGenerator generator, int chunkX, int chunkZ) {
+        ChunkPosition nearest = generator.genNetherBridge.func_151545_a(world, chunkX << 4, 64, chunkZ << 4);
+        return nearest != null
+            && Math.max(Math.abs((nearest.chunkPosX >> 4) - chunkX), Math.abs((nearest.chunkPosZ >> 4) - chunkZ))
+                < FORTRESS_REACH;
     }
 
     private void area(WorldServer world, NetherGenerator generator, NetherTerrainGenerator reference, int[] centre,

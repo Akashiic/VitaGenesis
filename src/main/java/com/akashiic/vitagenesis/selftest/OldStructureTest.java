@@ -102,7 +102,7 @@ final class OldStructureTest {
         int found = 0;
         int filled = 0;
         for (int x = at[0] - 11; x <= at[0] + 11; x++) for (int z = at[2] - 11; z <= at[2] + 11; z++) {
-            for (int y = at[1] - 5; y <= at[1]; y++) {
+            for (int y = at[1] - 32; y <= at[1] + 32; y++) {
                 if (this.world.getBlock(x, y, z) != BuriedLoot.suspiciousSand()) continue;
                 found++;
                 NBTTagCompound saved = new NBTTagCompound();
