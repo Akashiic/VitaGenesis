@@ -293,7 +293,20 @@ final class GroundStructures {
         OverworldBiome biome = this.ground.biome(x, y, z);
         BiomeGenBase other = this.ground.other(x, z, biome);
         return other == null ? this.biomes(structure)
-            .contains(biome.id) : listed(structure, other);
+            .contains(biome.id)
+            : listed(structure, other) || suits(structure, other) && this.biomes(structure)
+                .contains(biome.id);
+    }
+
+    /**
+     * Whether a structure stays where a biome of another mod took the place of its own one. The rare ones that nothing
+     * else makes up for do if the biome is of the same sort, and what lies under the ground does in any.
+     */
+    private static boolean suits(String structure, BiomeGenBase other) {
+        if (structure.equals(StructureKind.TRAIL_RUINS.id)) return true;
+        if (structure.equals(StructureKind.MANSION.id))
+            return BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.FOREST);
+        return structure.equals(OldStructures.HUT) && BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.SWAMP);
     }
 
     /** Whether a structure is where 26.4 has a biome, whatever other mods have in its place. */

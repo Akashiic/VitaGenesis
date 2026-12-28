@@ -714,7 +714,9 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
 - **Empate de biomas.** Quando dois biomas estão à mesma distância, a busca da 26.4 fica com o último que achou.
   O lugar das fortalezas depende disso (`OverworldGround.biome` com `last`).
 - **Biomas de outros mods** não têm as estruturas do bioma que substituem; valem as listas da configuração. As que ficam
-  no fundo (minas, cidade, câmaras) não olham para eles.
+  no fundo (minas, cidade, câmaras, ruínas de trilha) não olham para eles. Mansões e cabanas de bruxa são raras e só têm
+  um tipo de bioma: ficam se o bioma do outro mod também for floresta ou pântano (`BiomeDictionary`). Sem isso, no TEOF
+  3 de 5 mansões sumiam e os mapas levavam a 9 mil blocos.
 - **Outro mod** que troque o gerador de um tipo fica com ele, também na divisa; o log avisa.
 
 **Paridade.** `GroundStructuresParityTest` compara com o gerador da 26.4.1 (`tools/parity/GroundReference.java`), em 3
