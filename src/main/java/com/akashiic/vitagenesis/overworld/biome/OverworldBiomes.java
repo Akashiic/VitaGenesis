@@ -157,6 +157,11 @@ public final class OverworldBiomes {
             return (this.present & mask) != 0L;
         }
 
+        /** The biomes that some of its blocks can have, one bit for each ordinal. */
+        public long present() {
+            return this.present;
+        }
+
         public OverworldBiome at(int x, int y, int z) {
             return OverworldBiome.of(this.cells[this.cell(x, y, z)]);
         }

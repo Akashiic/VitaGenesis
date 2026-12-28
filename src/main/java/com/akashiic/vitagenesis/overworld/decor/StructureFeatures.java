@@ -10,9 +10,11 @@ import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
+import net.minecraft.init.Blocks;
 import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.IDeepRegion;
+import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.overworld.WorldBiomes;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
@@ -57,6 +59,10 @@ public final class StructureFeatures {
             SurfaceBlocks.Placed placed = SurfaceBlocks.placed(state);
             if (placed.block == null || by <= region.minY()) return;
             region.setBlock(bx, by, bz, placed.block, placed.meta);
+            // a road does not last under leaves
+            if (CaveBlocks.grassPath != null && placed.block.getMaterial()
+                .isSolid() && region.getBlock(bx, by - 1, bz) == CaveBlocks.grassPath)
+                region.setBlock(bx, by - 1, bz, Blocks.dirt, 0);
             if (placed.inWater) OceanLife.fillWater(region.world(), bx, by, bz);
             if (placed.block.hasTileEntity(placed.meta)) tiles.add(new int[] { bx, by, bz });
         });

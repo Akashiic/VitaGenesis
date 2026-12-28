@@ -61,6 +61,7 @@ public final class CaveBlocks {
     public static Block bone;
     public static Block powderSnow;
     public static Block mud;
+    public static Block grassPath;
     public static Block coarseDirt;
 
     public static Block mossBlock;
@@ -135,6 +136,7 @@ public final class CaveBlocks {
         bone = efr("bone");
         powderSnow = efr("powder_snow");
         mud = efr("mud");
+        grassPath = efr("grass_path");
         coarseDirt = efr("coarse_dirt");
         mossBlock = efr("moss_block");
         mossCarpet = efr("moss_carpet");

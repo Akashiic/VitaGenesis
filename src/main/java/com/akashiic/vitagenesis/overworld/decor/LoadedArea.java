@@ -14,7 +14,9 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.WorldBiomes;
+import com.akashiic.vitagenesis.overworld.OverworldGenerator;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
+import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.feature.State;
 import com.akashiic.vitagenesis.overworld.feature.SurfaceArea;
@@ -30,7 +32,6 @@ final class LoadedArea implements SurfaceArea.Source {
     static final int SIZE = 2 * RADIUS + 1;
     private static final int HEIGHT = 256;
     /** The bottom of the world in 26.4, whatever Below Core has. */
-    private static final int DEEP = -64;
     private static final int UNKNOWN_RAIN_HEIGHT = -999;
 
     private final WorldServer world;
@@ -42,7 +43,10 @@ final class LoadedArea implements SurfaceArea.Source {
     private final int[][] heights = new int[SIZE * SIZE][];
     /** By chunk, the sections that a client that has the chunk needs again. */
     private final int[] changed = new int[SIZE * SIZE];
+    /** By column, what the world says at the surface; null for a biome of another mod. */
     private final OverworldBiome[] biomes = new OverworldBiome[48 * 48];
+    /** By chunk, the biomes at all heights, or null for old ground. */
+    private final OverworldBiomes.Area[] areas = new OverworldBiomes.Area[SIZE * SIZE];
     /** Where the new block lets other light through, or gives other light, as x, y and z. */
     final List<int[]> relit = new ArrayList<>();
     /** The blocks that need more than their place in the storage. */
@@ -63,6 +67,7 @@ final class LoadedArea implements SurfaceArea.Source {
         this.withTiles.clear();
         this.inWater.clear();
         IChunkProvider provider = this.world.getChunkProvider();
+        OverworldGenerator generator = OverworldGeneration.generator(this.world);
         for (int i = 0; i < this.chunks.length; i++) {
             int cx = this.minChunkX + i / SIZE;
             int cz = this.minChunkZ + i % SIZE;
@@ -72,6 +77,8 @@ final class LoadedArea implements SurfaceArea.Source {
             this.writable[i] = chunk != null && !this.oldTerrain.isOld(cx, cz);
             this.heights[i] = chunk == null ? null : TerrainHeights.of(chunk);
             this.changed[i] = 0;
+            boolean inner = i / SIZE > 0 && i / SIZE < SIZE - 1 && i % SIZE > 0 && i % SIZE < SIZE - 1;
+            this.areas[i] = inner && generator != null ? generator.biomes(cx, cz) : null;
         }
         for (int i = 0; i < this.biomes.length; i++) {
             int x = i / 48;
@@ -87,12 +94,14 @@ final class LoadedArea implements SurfaceArea.Source {
         Arrays.fill(this.chunks, null);
         Arrays.fill(this.sections, null);
         Arrays.fill(this.heights, null);
+        Arrays.fill(this.areas, null);
     }
 
     /** The ordinals of the biomes of 26.4 in the 3 x 3 chunks, one bit each. */
     long presentBiomes() {
         long present = 0L;
         for (OverworldBiome biome : this.biomes) if (biome != null) present |= 1L << biome.ordinal();
+        for (OverworldBiomes.Area area : this.areas) if (area != null) present |= area.present();
         return present;
     }
 
@@ -147,15 +156,12 @@ final class LoadedArea implements SurfaceArea.Source {
         return y + 1;
     }
 
+    /** On top of a tree or at the foot of a cliff the biome may be another one than on the ground. */
     @Override
     public OverworldBiome biome(int x, int y, int z) {
-        if (y < 0) {
-            // an iceberg asks at the bottom of the world, where a cave may have a biome of its own
-            OverworldBiome deep = OverworldGeneration.ground(this.world)
-                .biome(x, DEEP, z);
-            if (deep.isCave()) return deep;
-        }
-        return this.biomes[(x - (this.minChunkX + 1 << 4)) * 48 + z - (this.minChunkZ + 1 << 4)];
+        OverworldBiome surface = this.biomes[(x - (this.minChunkX + 1 << 4)) * 48 + z - (this.minChunkZ + 1 << 4)];
+        OverworldBiomes.Area area = this.areas[this.index(x, z)];
+        return surface == null || area == null ? surface : area.at(x, y, z);
     }
 
     /** Whether the blocks next to a column can be asked for without loading a chunk. */

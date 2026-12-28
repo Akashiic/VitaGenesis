@@ -685,7 +685,8 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
 | `OverworldGround` | o que as estruturas perguntam ao gerador sem criar chunk: bioma, altura do chão (`BaseHeights`, o `getBaseHeight` do jogo) e se um chunk é antigo |
 | `GroundStructures` | qual estrutura começa num chunk, com que peças e a que altura (`ChunkGenerator.tryGenerateStructure`) |
 | `GroundBeard` | o `Beardifier`: `beard_thin`, `beard_box`, `bury` e `encapsulate` na densidade do terreno |
-| `Strongholds`, `Mineshafts`, `Temples` | os geradores da 1.7.10 nos lugares da 26.4, com os sorteios dela; estendem as classes e usam os dados salvos que outros mods procuram |
+| `Strongholds`, `Mineshafts`, `Temples` | os geradores da 26.4 nas classes da 1.7.10, com os dados salvos que outros mods procuram |
+| `SurfaceStructures.Building`, `DecorationLevel` | constroem a parte de um chunk na hora de cada passo da decoração |
 | `GroundVillages` | as vilas da 1.7.10 que ficam com parte dos lugares (`villageShare`) |
 | `StartPlans` | os planos desses geradores, sem nada no caminho de um chunk antigo |
 
@@ -693,11 +694,22 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
   estrutura cuja caixa toque um chunk antigo não nasce, então nenhuma fica pela metade e nenhum chunk antigo muda. As
   da 1.7.10 que já existem em chunks antigos continuam no lado novo, como antes. As do fundo nascem também embaixo de
   chunks antigos, com o plano antigo ao lado deles.
-- **Abaixo de 0.** Fortalezas e minas descem até −64. O jogo só escreve de Y 0 para cima ao popular; o resto vai na
-  decoração do Below Core (`OldStructures.below`), chunk por chunk.
-- **Peças da 1.7.10.** As plantas são as da 26.4, com duas correções: a 1.7.10 faz curva à esquerda onde sorteia
-  curva à direita, e corredores de um bloco que a 26.4 não tem. A primeira direção é contada de outro lado
-  (`PieceRandom`). Os blocos de cada peça são os da 1.7.10.
+- **Construídas na decoração.** Nada é escrito quando o chunk nasce. No `decorate` do Below Core cada chunk recebe a sua
+  parte de cada estrutura, do piso ao céu, na ordem do jogo: lagos e geodos, tesouros, minas e ruínas de trilha, câmaras, masmorras,
+  as da superfície pelo número delas no passo (`GameData.number`), minérios, cidades antigas e o resto. Assim um lago corta
+  uma vila, ou não, como na 26.4. O sorteio é o do jogo (`FeatureRandom.setFeatureSeed`), partilhado pelas que têm o mesmo número;
+  cada recipiente com loot gasta um `nextLong` (`WorldLevel.drawLoot`).
+- **Alturas.** O que segue o chão (ruas, cercas do posto) usa as alturas do terreno antes das features, que o chunk guarda até
+  receber as plantas (`TerrainColumns`).
+- **Árvores, fardos e canteiros das peças** (`StructureFeatures`, `PoolFeatures`) são as features do §8.11. Podem sair do chunk
+  em que a peça está. Uma rua sob folhas vira terra.
+- **Água parada.** A água das peças de `jigsaw` fica como no arquivo até algo mudar ao lado; a das outras corre.
+- **Areia e cascalho suspeitos** (`Processors.cap`): a escolha depende da semente do mundo e do canto da peça, não do chunk.
+- **Plantas de outros mods** que nasceram antes, na população da 1.7.10, saem de dentro das salas
+  (`StructureLevel.leave`: só troncos, folhas e plantas que a 26.4 não tem).
+- **Peças desenhadas pelo jogo** (`MineshaftPiece`, `StrongholdPiece`, `TemplePiece`, `Monument`) são portes das da 26.4, com
+  os blocos dela. Os baús de minas, fortalezas, pirâmides e templos usam `ChestGenHooks`, para ficar com o loot de outros mods.
+- **Et Futurum Chrono.** `OverworldAPI` 3 avisa que portais, naufrágios e monumentos vêm daqui; atualizar os dois mods juntos.
 - **Empate de biomas.** Quando dois biomas estão à mesma distância, a busca da 26.4 fica com o último que achou.
   O lugar das fortalezas depende disso (`OverworldGround.biome` com `last`).
 - **Biomas de outros mods** não têm as estruturas do bioma que substituem; valem as listas da configuração. As que ficam
@@ -715,9 +727,13 @@ de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, s
 blocos de areia suspeita (`archaeology/desert_pyramid`, pelas categorias de loot do Chrono). Num lugar conferido contra o
 servidor oficial, 4373 de 4388 blocos são iguais; os outros 15 são sorteio (areia, areia suspeita e arenito do teto).
 
-**Diferenças que ficam.** Um em cada cinco lugares de vila é da 1.7.10 por padrão (`villageShare`). Naufrágios, portais em ruínas da superfície
-e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
-abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
+**Comparado com o servidor oficial**, semente 42, bloco a bloco dentro das peças (sem contar o que cresce depois): ruínas de
+trilha, tesouro, acampamento nevado e o de bétulas idênticos; mansão com 37 de 106789 blocos diferentes; vilas com 0,02% a 0,5%.
+Duas cópias da própria 26.4 diferem mais do que isso onde uma feature encosta em outro chunk (sculk, dripstone, árvores), porque lá
+o resultado depende da ordem em que os chunks nascem.
+
+**Diferenças que ficam.** Um em cada cinco lugares de vila é da 1.7.10 por padrão (`villageShare`). Um lago não nasce se cortaria uma
+construção que já está lá; na 26.4 ele corta.
 
 ### 8.11 Árvores e plantas da superfície (porte da 26.4.1)
 
