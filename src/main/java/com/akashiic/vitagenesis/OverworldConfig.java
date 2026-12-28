@@ -10,8 +10,8 @@ import com.gtnewhorizon.gtnhlib.config.Config;
 public class OverworldConfig {
 
     @Config.Comment({
-        "Generate the ground, biomes, water, caves and ore veins of 26.4 in dimension 0. Only in worlds of the default",
-        "type, and with the dimension in layer.dimensions and in Below Core: the ground above and below 0 is one. The",
+        "Generate the ground, biomes, water, caves and ore veins of 26.4 in dimension 0. Only in worlds of the types",
+        "default, large biomes and amplified, and with the dimension in layer.dimensions and in Below Core: the ground above and below 0 is one. The",
         "caves settings do not change what the ground of these chunks is. Biomes that 1.7.10 does not have need Et",
         "Futurum Chrono; without it, the most similar old biome takes their place. What is under the ground is of",
         "26.4 too, with the switches of the features settings, and so are the trees and plants, except where a block is",

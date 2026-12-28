@@ -3,7 +3,6 @@ package com.akashiic.vitagenesis.feature;
 import java.util.Random;
 
 import net.minecraft.block.Block;
-import net.minecraft.block.material.Material;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.vitagenesis.CaveBlocks;
@@ -56,12 +55,11 @@ final class FaceGrowth {
             int wx = x + Geode.DX[d];
             int wy = y + Geode.DY[d];
             int wz = z + Geode.DZ[d];
-            if (!this.holds(this.lv.block(wx, wy, wz))) continue;
+            if (!this.holds(this.lv.block(wx, wy, wz), this.lv.meta(wx, wy, wz))) continue;
             int faces = this.grid.kind(x, y, z) == SculkSpread.Grid.VEIN ? this.grid.faces(x, y, z) : 0;
             if ((faces & 1 << d) != 0 || !this.grid.sturdy(wx, wy, wz, d ^ 1)) return false;
             faces |= 1 << d;
-            // these blocks of 1.7.10 cannot stand in water
-            if (!this.lv.water(x, y, z)) this.grid.vein(x, y, z, faces);
+            this.grid.vein(x, y, z, faces);
             if (this.random.nextFloat() < (this.lichen ? LICHEN_SPREAD : 1.0F)) {
                 for (int to : shuffled(this.random, new int[] { 0, 1, 2, 3, 4, 5 }, -1)) {
                     if (to >> 1 != d >> 1 && (faces & 1 << to) == 0
@@ -73,8 +71,8 @@ final class FaceGrowth {
         return false;
     }
 
-    private boolean holds(Block wall) {
-        return CaveBlocks.isBaseStone(wall) || wall == CaveBlocks.calcite
+    private boolean holds(Block wall, int meta) {
+        return CaveBlocks.isBaseStone(wall, meta) || wall == CaveBlocks.calcite
             || wall == CaveBlocks.dripstoneBlock
             || this.lichen && (wall == CaveBlocks.sulfur || wall == CaveBlocks.cinnabar);
     }
@@ -110,7 +108,7 @@ final class FaceGrowth {
         public int kind(int x, int y, int z) {
             Block block = this.lv.block(x, y, z);
             if (block == CaveBlocks.glowLichen) return VEIN;
-            return block.getMaterial() == Material.air && this.lv.writable(x, y, z) ? AIR : OTHER;
+            return this.lv.open(x, y, z, CaveBlocks.glowLichen) && this.lv.writable(x, y, z) ? AIR : OTHER;
         }
 
         @Override
@@ -126,7 +124,8 @@ final class FaceGrowth {
         @Override
         public void vein(int x, int y, int z, int faces) {
             int side = Integer.numberOfTrailingZeros(faces);
-            if (this.lv.block(x, y, z) == CaveBlocks.glowLichen || this.lv.set(x, y, z, CaveBlocks.glowLichen, side))
+            if (this.lv.block(x, y, z) == CaveBlocks.glowLichen
+                || this.lv.setInWater(x, y, z, CaveBlocks.glowLichen, side))
                 TileData.setInt(this.lv.tile(x, y, z), "State", faces);
         }
 

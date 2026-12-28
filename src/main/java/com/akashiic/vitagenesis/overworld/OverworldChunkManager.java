@@ -12,8 +12,8 @@ import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiomes;
 import com.akashiic.vitagenesis.overworld.blend.Blender;
 import com.akashiic.vitagenesis.overworld.noise.OverworldNoises;
+import com.akashiic.vitagenesis.overworld.noise.WorldShape;
 import com.akashiic.vitagenesis.overworld.terrain.ColumnCache;
-import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 
 /**
  * The biomes of the overworld for the rest of the game, which knows one per column: the one at the surface. For a chunk
@@ -24,8 +24,6 @@ import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 public final class OverworldChunkManager extends WorldChunkManager {
 
     private static final int CACHE = 256;
-    /** No cave biome is that high above the ground. */
-    private static final int HIGH = OverworldChunk.TOP - 1;
 
     final OverworldNoises noises;
     final OverworldBiomes biomes;
@@ -37,8 +35,8 @@ public final class OverworldChunkManager extends WorldChunkManager {
     private final ModBiomes.Land land = this::findLand;
     private final AtomicReferenceArray<ChunkBiomes> cache = new AtomicReferenceArray<>(CACHE);
 
-    OverworldChunkManager(long seed) {
-        this.noises = new OverworldNoises(seed);
+    OverworldChunkManager(long seed, WorldShape shape) {
+        this.noises = new OverworldNoises(seed, shape);
         this.biomes = new OverworldBiomes(seed, this.noises);
         this.modBiomes = new ModBiomes(seed);
         this.columns = new ColumnCache(this.noises);
@@ -50,7 +48,7 @@ public final class OverworldChunkManager extends WorldChunkManager {
         int old = area.oldAt(x, y, z);
         if (old >= 0 && BiomeGenBase.getBiomeGenArray()[old] != null) return BiomeGenBase.getBiomeGenArray()[old];
         OverworldBiome biome = area.at(x, y, z);
-        if (biome.isCave()) biome = area.at(x, HIGH, z);
+        if (biome.isCave()) biome = area.surface(x, z);
         return this.choose(x, z, biome);
     }
 
@@ -105,7 +103,7 @@ public final class OverworldChunkManager extends WorldChunkManager {
     private BiomeGenBase cell(int cellX, int cellZ) {
         OverworldBiome biome;
         synchronized (this.columns) {
-            biome = this.biomes.cell(this.columns, cellX, HIGH >> 2, cellZ);
+            biome = this.biomes.surface(this.columns, cellX, cellZ);
         }
         return this.choose((cellX << 2) + 2, (cellZ << 2) + 2, biome);
     }

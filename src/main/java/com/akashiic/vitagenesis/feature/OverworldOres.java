@@ -93,6 +93,13 @@ final class OverworldOres {
             return this.min + r.nextInt(range - half + 1) + r.nextInt(half + 1);
         }
 
+        /**
+         * Whether it starts above 0 only. A large one still goes on below, where no ore of {@link Ores} is the same.
+         */
+        boolean isOfAbove() {
+            return this.min >= 0;
+        }
+
         /** @param from the lowest height that it may change */
         void place(Level lv, Random r, int from) {
             if (this.rarity > 0 && r.nextFloat() >= 1.0F / this.rarity) return;

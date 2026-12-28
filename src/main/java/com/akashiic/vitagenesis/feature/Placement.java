@@ -72,9 +72,22 @@ final class Placement {
      * block stays the 1.18 one (the same rule Below Core uses for its ores). Fractions are rounded stochastically.
      */
     static int scaledCount(Random r, int count, int minY, int top) {
-        double scaled = count * (double) (top - minY + 1) / (top + 64 + 1);
-        int whole = (int) scaled;
-        return whole + (r.nextDouble() < scaled - whole ? 1 : 0);
+        return stochastic(r, count * growth(minY, 0, top));
+    }
+
+    static int stochastic(Random r, double count) {
+        int whole = (int) count;
+        return whole + (r.nextDouble() < count - whole ? 1 : 0);
+    }
+
+    /**
+     * How much higher the range of a feature is than with a floor of -64, for those that are rare or few: as many times
+     * more often they are placed.
+     *
+     * @param above from how far above the floor
+     */
+    static double growth(int minY, int above, int top) {
+        return (top - minY - above + 1) / (double) (top + 64 - above + 1);
     }
 
     interface Test {

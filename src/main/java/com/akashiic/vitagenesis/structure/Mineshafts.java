@@ -4,7 +4,9 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.WeakHashMap;
 
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
@@ -16,11 +18,14 @@ import net.minecraft.world.gen.structure.StructureMineshaftStart;
 import net.minecraft.world.gen.structure.StructureStart;
 import net.minecraftforge.common.BiomeDictionary;
 
+import com.akashiic.bellow.api.IDeepRegion;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.noise.LegacyRandom;
+import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 
 /**
  * The mineshafts on the ground of 26.4: its places, and its plans made of the pieces of 1.7.10, or of Et Futurum Chrono
- * in the badlands.
+ * in the badlands. {@link MineshaftPiece} builds them with the blocks of 26.4.
  */
 final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
 
@@ -31,7 +36,13 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
     /** The height the pieces are made at. */
     private static final int MADE_AT = 50;
 
+    /** Their places among the structures of their step. */
+    private static final int INDEX = 1;
+    private static final int INDEX_MESA = 2;
+    private static final int STEP = 3;
+
     private final StartPlans plans;
+    private final Map<StructureStart, List<MineshaftPiece>> pieces = new WeakHashMap<>();
     private final boolean mesa;
     /** Null for the places of 1.7.10. */
     private GroundStructures ground;
@@ -62,11 +73,7 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
     }
 
     private StructureStart plan(int chunkX, int chunkZ) {
-        if (!this.asked) {
-            this.asked = true;
-            this.ground = Structures.onGround(this.worldObj);
-        }
-        if (this.ground != null) return plan(
+        if (this.isOnGround()) return plan(
             this.worldObj,
             this.worldObj.getSeed(),
             chunkX,
@@ -198,8 +205,54 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
         return this.plans.at(chunkX, chunkZ);
     }
 
+    /** Those on the ground of 26.4 are built with the features of a chunk, see {@link #decorate}. */
+    private boolean isOnGround() {
+        if (!this.asked) {
+            this.asked = true;
+            this.ground = Structures.onGround(this.worldObj);
+        }
+        return this.ground != null;
+    }
+
+    /**
+     * Builds what the mineshafts have in the chunk of a decoration.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    void decorate(IDeepRegion region, Structures.Flow flow, BlockWriter writer, long seed) {
+        int chunkX = region.centerChunkX();
+        int chunkZ = region.centerChunkZ();
+        if (!this.isOnGround() || this.ground.ground.isOld(chunkX, chunkZ)) return;
+        super.hasStructureAt(0, 0, 0);
+        int minX = chunkX << 4;
+        int minZ = chunkZ << 4;
+        List<StructureStart> near = this.plans.near(this.structureMap, chunkX, chunkZ);
+        if (near.isEmpty()) return;
+        DecorationLevel level = new DecorationLevel(writer, region, flow).only(chunkX, chunkZ)
+            .dry();
+        int[] floors = new int[256];
+        for (int i = 0; i < 256; i++) floors[i] = level.floor(minX + (i >> 4), minZ + (i & 15));
+        MineshaftPiece.DarkTest dark = (x, y, z) -> this.ground.ground.biome(x, y, z) == OverworldBiome.DEEP_DARK;
+        FeatureRandom random = new FeatureRandom();
+        for (boolean badlands : new boolean[] { false, true }) {
+            random.setFeatureSeed(seed, badlands ? INDEX_MESA : INDEX, STEP);
+            for (StructureStart start : near) {
+                if (isInBadlands(start) != badlands) continue;
+                boolean news = false;
+                for (MineshaftPiece piece : this.pieces.computeIfAbsent(
+                    start,
+                    s -> MineshaftPiece
+                        .of(s.getComponents(), badlands ? MineshaftPiece.Wood.DARK_OAK : MineshaftPiece.Wood.OAK)))
+                    if (piece.box.intersects(minX, minZ, minX + 15, minZ + 15))
+                        news |= piece.build(level, floors, dark, random);
+                if (news) this.plans.save(start, this.func_143025_a());
+            }
+        }
+    }
+
     @Override
     public boolean generateStructuresInChunk(World world, Random random, int chunkX, int chunkZ) {
+        if (this.isOnGround()) return false;
         int x = (chunkX << 4) + 8;
         int z = (chunkZ << 4) + 8;
         super.hasStructureAt(0, 0, 0);
@@ -208,6 +261,7 @@ final class Mineshafts extends MapGenMineshaft implements OldStructures.Deep {
 
     @Override
     public void build(StructureBoundingBox area, Random random) {
+        if (this.isOnGround()) return;
         super.hasStructureAt(0, 0, 0);
         this.buildIn(area, random);
     }

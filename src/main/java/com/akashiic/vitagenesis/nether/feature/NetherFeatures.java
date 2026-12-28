@@ -70,6 +70,12 @@ public final class NetherFeatures {
      * @param denied those that are not to be placed, e.g. {@link #SPRINGS}
      */
     public void decorate(FeatureArea area, NetherBiomes.Area biomes, int chunkX, int chunkZ, int denied) {
+        this.decorate(area, biomes, chunkX, chunkZ, denied, () -> {});
+    }
+
+    /** @param fortresses what builds them, which 26.4 does after the deltas and before the ores */
+    public void decorate(FeatureArea area, NetherBiomes.Area biomes, int chunkX, int chunkZ, int denied,
+        Runnable fortresses) {
         this.area = area;
         this.biomes = biomes;
         this.present = biomes.all();
@@ -90,6 +96,7 @@ public final class NetherFeatures {
         if (this.starts(step, 1, DELTAS)) this.columns(4, false);
         if (this.starts(step, 2, DELTAS)) this.columns(2, true);
 
+        fortresses.run();
         step = UNDERGROUND_DECORATION;
         if (this.starts(step, 0, DELTAS)) this.blobs(75, BASALT);
         if (this.starts(step, 1, DELTAS)) this.blobs(25, BLACKSTONE);

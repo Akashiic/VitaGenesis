@@ -7,6 +7,8 @@ import java.util.function.LongFunction;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.world.World;
+import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces.DesertPyramid;
 import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces.JunglePyramid;
 import net.minecraft.world.gen.structure.ComponentScatteredFeaturePieces.SwampHut;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
@@ -27,12 +29,15 @@ public final class ExplorationMaps {
     private static final String API = "ganymedes01.etfuturum.api.ExplorationMapAPI";
     private static final String VILLAGE = "village_";
     private static final String CAMP = "abandoned_camp_";
+    private static final String BEACHED = "shipwreck_beached";
     /**
      * No cave biome is that high, so this is the biome at the surface. It is found without the height of the ground.
      */
     private static final int HIGH = 319;
-    /** Blocks between the corner of a chunk and the middle of the first piece of a village or a camp. */
-    private static final int FIRST_PIECE = 8;
+    /** Most blocks between the corner of a chunk and the middle of the first piece of a structure. */
+    private static final int FIRST_PIECE = 12;
+    /** Blocks along the sides of the smallest area of a biome. */
+    private static final int BIOME = 4;
     /** What {@code exploration_map} has where a loot table says nothing. */
     private static final int ZOOM = 2;
     private static final int RADIUS = 50;
@@ -127,10 +132,17 @@ public final class ExplorationMaps {
         }
     }
 
+    /** Whether a world can have a structure with one of the names of 26.4. */
+    public static boolean has(World world, CaveFeatures features, String structure) {
+        return Structures.isOpen() && Structures.wantedIn(world)
+            && new ExplorationMaps(world, features).search(structure) != null;
+    }
+
     /** As {@link #find(String, int[], int, boolean)}, in a world of the running server. */
     public static int[] find(World world, CaveFeatures features, String destination, int[] from, int radius,
         boolean skipKnown) {
-        return Structures.isOpen() ? new ExplorationMaps(world, features).find(destination, from, radius, skipKnown)
+        return Structures.isOpen() && Structures.wantedIn(world)
+            ? new ExplorationMaps(world, features).find(destination, from, radius, skipKnown)
             : null;
     }
 
@@ -167,6 +179,8 @@ public final class ExplorationMaps {
         switch (name) {
             case "treasure":
                 return StructureKind.BURIED_TREASURE.id;
+            case "ocean_monument":
+                return StructureKind.MONUMENT.id;
             case "woodland_mansion":
                 return StructureKind.MANSION.id;
             case "buried_trial_chambers":
@@ -209,11 +223,11 @@ public final class ExplorationMaps {
         GroundStructures ground = Structures.onGround(this.world);
         switch (structure) {
             case OldStructures.PYRAMID:
-                return temple(structure, Temples.PYRAMIDS, DesertPyramid.class, old, ground);
+                return this.temple(structure, Temples.PYRAMIDS, DesertPyramid.class, old, ground);
             case OldStructures.JUNGLE_TEMPLE:
-                return temple(structure, Temples.JUNGLE_TEMPLES, JunglePyramid.class, old, ground);
+                return this.temple(structure, Temples.JUNGLE_TEMPLES, JunglePyramid.class, old, ground);
             case OldStructures.HUT:
-                return temple(structure, Temples.HUTS, SwampHut.class, old, ground);
+                return this.temple(structure, Temples.HUTS, SwampHut.class, old, ground);
             case OldStructures.MINESHAFT:
                 return new Search(structure, Mineshafts.EVERYWHERE, old::mineshaft);
             default:
@@ -221,13 +235,16 @@ public final class ExplorationMaps {
         }
         if (structure.startsWith(VILLAGE)) {
             Places villages = this.variants(StructureKind.VILLAGE, structure, surface, ground);
-            return new Search(structure, grid(StructureKind.VILLAGE, ground), (x, z) -> {
-                if (!isPossible(structure, x, z, ground)) return null;
-                Box box = villages == null ? null : villages.at(x, z);
-                if (box != null) return box;
-                // the other places have those of 1.7.10
-                return ground == null || !allows(structure, x, z, ground) ? null : box(old.village(x, z));
-            });
+            return new Search(
+                structure,
+                surface == null ? StructureKind.VILLAGE.grid : surface.grid(StructureKind.VILLAGE),
+                (x, z) -> {
+                    if (!isPossible(structure, x, z, ground)) return null;
+                    Box box = villages == null ? null : villages.at(x, z);
+                    if (box != null) return box;
+                    // the other places have those of 1.7.10
+                    return ground == null || !allows(structure, x, z, ground) ? null : box(old.village(x, z));
+                });
         }
         if (structure.startsWith(CAMP)) {
             Places camps = this.variants(StructureKind.ABANDONED_CAMP, structure, surface, ground);
@@ -249,18 +266,37 @@ public final class ExplorationMaps {
                             ? surface.located(kind, x, z)
                             : null);
         }
-        StructureKind kind = StructureKind.of(structure);
+        StructureKind kind = ground == null ? StructureKind.of(structure) : kind(structure);
         if (kind == null || !Structures.enabled(kind)) return null;
         if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) {
             DeepStructures deep = this.features == null ? null : Structures.deep(this.world, this.features);
             return deep == null ? null : new Search(structure, kind.grid, (x, z) -> deep.located(kind, x, z));
         }
         if (surface == null || !surface.has(kind)) return null;
-        boolean anywhere = ground == null || kind == StructureKind.BURIED_TREASURE;
+        if (ground == null || kind == StructureKind.BURIED_TREASURE)
+            return new Search(structure, kind.grid, (x, z) -> surface.located(kind, x, z));
+        if (kind == StructureKind.RUINED_PORTAL || kind == StructureKind.SHIPWRECK) return new Search(
+            structure,
+            kind.grid,
+            (x, z) -> isPossible(structure, x, z, ground) && structure.equals(surface.name(kind, x, z))
+                ? surface.located(kind, x, z)
+                : null);
+        boolean plansBiome = kind == StructureKind.MANSION || kind == StructureKind.PILLAGER_OUTPOST
+            || kind == StructureKind.TRAIL_RUINS;
         return new Search(
             structure,
             kind.grid,
-            (x, z) -> anywhere || allows(structure, x, z, ground) ? surface.located(kind, x, z) : null);
+            (x, z) -> (plansBiome ? isPossible(structure, x, z, ground) : allows(structure, x, z, ground))
+                ? surface.located(kind, x, z)
+                : null);
+    }
+
+    /** Each biome has ruined portals with a name of their own, and beaches shipwrecks. */
+    private static StructureKind kind(String structure) {
+        StructureKind kind = StructureKind.of(structure);
+        if (kind != null) return kind;
+        if (structure.startsWith(StructureKind.RUINED_PORTAL.id + "_")) return StructureKind.RUINED_PORTAL;
+        return structure.equals(BEACHED) ? StructureKind.SHIPWRECK : null;
     }
 
     private static StructureGrid grid(StructureKind kind, GroundStructures ground) {
@@ -273,13 +309,30 @@ public final class ExplorationMaps {
         return new Box(b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ);
     }
 
-    private static Search temple(String structure, StructureGrid grid, Class<?> piece, OldStructures old,
+    private Search temple(String structure, StructureGrid grid, Class<?> piece, OldStructures old,
         GroundStructures ground) {
         // 1.7.10 has one grid for all of them
+        if (ground == null)
+            return this.world.provider.dimensionId != 0 ? null
+                : new Search(
+                    structure,
+                    Temples.PYRAMIDS.of(this.world),
+                    (x, z) -> piece == this.oldTemple(x, z)
+                        ? new Box(x << 4, 0, z << 4, (x << 4) + 15, HIGH, (z << 4) + 15)
+                        : null);
         return new Search(
             structure,
-            ground == null ? Temples.PYRAMIDS : grid,
-            (x, z) -> ground == null || allows(structure, x, z, ground) ? box(old.temple(piece, x, z)) : null);
+            grid,
+            (x, z) -> allows(structure, x, z, ground) ? box(old.temple(piece, x, z)) : null);
+    }
+
+    /** What 1.7.10 builds in a chunk that is a place of its grid, by the biome in the middle, or null. */
+    private Class<?> oldTemple(int chunkX, int chunkZ) {
+        BiomeGenBase biome = this.world.getWorldChunkManager()
+            .getBiomeGenAt((chunkX << 4) + 8, (chunkZ << 4) + 8);
+        if (biome == BiomeGenBase.desert || biome == BiomeGenBase.desertHills) return DesertPyramid.class;
+        if (biome == BiomeGenBase.jungle || biome == BiomeGenBase.jungleHills) return JunglePyramid.class;
+        return biome == BiomeGenBase.swampland ? SwampHut.class : null;
     }
 
     /** Those of a kind that are of one of its files, or null if the world has none. */
@@ -301,11 +354,14 @@ public final class ExplorationMaps {
         return ground.allows(structure, (chunkX << 4) + 8, HIGH, (chunkZ << 4) + 8);
     }
 
-    /** Whether the first piece of a village or a camp can be in the right biome, before it is planned. */
+    /**
+     * Whether a structure can be in the right biome, before it is planned. The plan looks at the biome where its first
+     * piece is, which is not always the middle of the chunk.
+     */
     private static boolean isPossible(String structure, int chunkX, int chunkZ, GroundStructures ground) {
         if (ground == null) return true;
-        for (int x = -FIRST_PIECE; x <= FIRST_PIECE; x += FIRST_PIECE)
-            for (int z = -FIRST_PIECE; z <= FIRST_PIECE; z += FIRST_PIECE)
+        for (int x = -FIRST_PIECE; x <= FIRST_PIECE; x += BIOME)
+            for (int z = -FIRST_PIECE; z <= FIRST_PIECE; z += BIOME)
                 if (ground.allows(structure, (chunkX << 4) + x, HIGH, (chunkZ << 4) + z)) return true;
         return false;
     }

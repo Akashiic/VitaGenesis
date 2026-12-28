@@ -24,8 +24,9 @@ final class GlowLichen {
 
     private GlowLichen() {}
 
-    private static boolean canBePlacedOn(Block b) {
-        return CaveBlocks.isBaseStone(b) || b != null && (b == CaveBlocks.calcite || b == CaveBlocks.dripstoneBlock);
+    private static boolean canBePlacedOn(Level lv, int x, int y, int z) {
+        Block b = lv.block(x, y, z);
+        return lv.baseStone(x, y, z) || b != null && (b == CaveBlocks.calcite || b == CaveBlocks.dripstoneBlock);
     }
 
     static void place(Level lv, Random r, int x, int y, int z) {
@@ -69,11 +70,11 @@ final class GlowLichen {
 
     private static boolean grow(Level lv, Random r, int x, int y, int z, int[] dirs) {
         for (int d : dirs) {
-            if (!canBePlacedOn(lv.block(x + Geode.DX[d], y + Geode.DY[d], z + Geode.DZ[d]))) continue;
+            if (!canBePlacedOn(lv, x + Geode.DX[d], y + Geode.DY[d], z + Geode.DZ[d])) continue;
             int faces = 1 << d;
             if (r.nextFloat() < 0.5F) {
                 int other = dirs[r.nextInt(dirs.length)];
-                if (canBePlacedOn(lv.block(x + Geode.DX[other], y + Geode.DY[other], z + Geode.DZ[other]))) {
+                if (canBePlacedOn(lv, x + Geode.DX[other], y + Geode.DY[other], z + Geode.DZ[other])) {
                     faces |= 1 << other;
                 }
             }

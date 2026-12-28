@@ -7,11 +7,11 @@ import java.util.Map;
 import java.util.Random;
 
 import net.minecraft.world.World;
-import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.terrain.DeepCaves;
 import com.google.gson.JsonObject;
@@ -31,6 +31,7 @@ public final class DeepStructures {
     private static final int CHAMBERS_MIN_Y = -40;
     private static final int CHAMBERS_MAX_Y = -30;
     private static final int CHAMBERS_PADDING = 10;
+    private static final int MAX_Y = 255;
     private static final int CACHE = 256;
     private static final StructureKind[] KINDS = { StructureKind.ANCIENT_CITY, StructureKind.TRIAL_CHAMBERS };
 
@@ -92,8 +93,7 @@ public final class DeepStructures {
 
     /** Next to old chunks the structure that is or will be below them, and else the one of 26.4. */
     private Start planOnGround(GroundStructures ground, StructureKind kind, int chunkX, int chunkZ, int ceiling) {
-        List<? extends Piece> pieces = ground.plan(kind, chunkX, chunkZ);
-        Start start = pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
+        Start start = ground.plan(kind, chunkX, chunkZ);
         if (!near(ground.ground, chunkX, chunkZ)) return start;
         Start old = this.plan(kind, chunkX, chunkZ, ceiling);
         return touches(ground.ground, start) || touches(ground.ground, old) ? old : start;
@@ -118,23 +118,6 @@ public final class DeepStructures {
     void shape(GroundBeard beard, int chunkX, int chunkZ, int ceiling) {
         for (StructureKind kind : KINDS) for (Start start : this.near(kind, chunkX, chunkZ, GroundBeard.REACH, ceiling))
             beard.add(start, GroundStructures.adaptation(kind));
-    }
-
-    /** Writes what is above 0 into a chunk with the ground of 26.4 that was made just now. */
-    void placeAbove(Chunk chunk, int ceiling) {
-        GroundStructures ground = this.onGround();
-        if (ground == null || ground.ground.isOld(chunk.xPosition, chunk.zPosition)) return;
-        ChunkLevel level = null;
-        for (StructureKind kind : KINDS)
-            for (Start start : this.near(kind, chunk.xPosition, chunk.zPosition, 0, ceiling)) {
-                if (start.box.maxY < 0) continue;
-                if (level == null) level = new ChunkLevel(this.writer, this.world, chunk);
-                start.place(
-                    level,
-                    level.area,
-                    StructureGrid.random(this.seed ^ start.chunkX, chunk.xPosition, chunk.zPosition));
-            }
-        if (level != null) level.finish();
     }
 
     private Start plan(StructureKind kind, int chunkX, int chunkZ, int ceiling) {
@@ -195,12 +178,33 @@ public final class DeepStructures {
         int cx = region.centerChunkX();
         int cz = region.centerChunkZ();
         RegionLevel level = null;
-        GroundStructures ground = this.onGround();
-        // the rest went into the chunk with its ground
-        int top = ground == null || ground.ground.isOld(cx, cz) ? ceiling : -1;
         for (Start s : this.near(kind, cx, cz, 0, ceiling)) {
-            if (level == null) level = new RegionLevel(this.writer, region, top);
+            if (level == null)
+                level = new RegionLevel(this.writer, region, ceiling, kind != StructureKind.TRIAL_CHAMBERS);
             s.place(level, level.area, random);
+        }
+    }
+
+    /**
+     * The same with the random numbers of 26.4, for its ground.
+     *
+     * @param region with all heights
+     */
+    public void place(StructureKind kind, IDeepRegion region, int ceiling, long decorationSeed) {
+        int cx = region.centerChunkX();
+        int cz = region.centerChunkZ();
+        List<Start> starts = this.near(kind, cx, cz, 0, ceiling);
+        if (starts.isEmpty()) return;
+        RegionLevel level = new RegionLevel(this.writer, region, MAX_Y, kind != StructureKind.TRIAL_CHAMBERS);
+        FeatureRandom random = new FeatureRandom();
+        for (Start start : starts) {
+            random.setFeatureSeed(decorationSeed, this.data.number(start.structure), kind.step());
+            int[] reference = start.reference();
+            for (Piece piece : start.pieces) {
+                if (!piece.box.intersectsChunk(cx, cz)) continue;
+                piece.place(level, reference, random);
+                level.drawLoot(random);
+            }
         }
     }
 

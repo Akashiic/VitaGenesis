@@ -81,13 +81,21 @@ public final class OverworldNoises {
     public final FloatNoise icebergPillar;
     public final FloatNoise icebergPillarRoof;
 
+    public final WorldShape shape;
+
     public OverworldNoises(long seed) {
+        this(seed, WorldShape.NORMAL);
+    }
+
+    public OverworldNoises(long seed, WorldShape shape) {
+        this.shape = shape;
+        boolean large = shape == WorldShape.LARGE_BIOMES;
         this.random = new XoroshiroRandom(seed).forkPositional();
         this.offset = this.noise("offset", -3, 0.9381732587751005D, 1, 1, 1, 0);
-        this.temperature = this.noise("temperature", -10, 1.2453007926713473D, 1.5D, 0, 1, 0, 0, 0);
-        this.vegetation = this.noise("vegetation", -8, 0.9494731054427978D, 1, 1, 0, 0, 0, 0);
-        this.continents = this.noise("continentalness", -9, 0.8880832896205223D, 1, 1, 2, 2, 2, 1, 1, 1, 1);
-        this.erosion = this.noise("erosion", -9, 1.063180125160734D, 1, 1, 0, 1, 1);
+        this.temperature = this.climate("temperature", large, -10, 1.2453007926713473D, 1.5D, 0, 1, 0, 0, 0);
+        this.vegetation = this.climate("vegetation", large, -8, 0.9494731054427978D, 1, 1, 0, 0, 0, 0);
+        this.continents = this.climate("continentalness", large, -9, 0.8880832896205223D, 1, 1, 2, 2, 2, 1, 1, 1, 1);
+        this.erosion = this.climate("erosion", large, -9, 1.063180125160734D, 1, 1, 0, 1, 1);
         this.ridges = this.noise("ridge", -7, 0.9147152149950137D, 1, 2, 1, 0, 0, 0);
 
         XoroshiroRandom terrain = this.random.fromHashOf("minecraft:terrain");
@@ -147,6 +155,12 @@ public final class OverworldNoises {
 
     private FloatNoise noise(String name, int baseOctave, double baseAmplitude, double... modifiers) {
         return new FloatNoise(this.random.fromHashOf("minecraft:" + name), baseOctave, baseAmplitude, modifiers);
+    }
+
+    /** The large one is another noise, two octaves lower. */
+    private FloatNoise climate(String name, boolean large, int baseOctave, double baseAmplitude, double... modifiers) {
+        return large ? this.noise(name + "_large", baseOctave - 2, baseAmplitude, modifiers)
+            : this.noise(name, baseOctave, baseAmplitude, modifiers);
     }
 
     private FloatNoise single(String name, int octave) {

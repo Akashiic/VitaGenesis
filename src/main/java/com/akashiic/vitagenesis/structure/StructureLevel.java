@@ -6,6 +6,9 @@ import java.util.Random;
 /** The part of a world a structure is written to: one chunk, or a map in the unit tests. */
 interface StructureLevel {
 
+    /** Of the world. */
+    long seed();
+
     /** Whether the position belongs to the part being written; everything else is written by another call. */
     boolean contains(int x, int y, int z);
 
@@ -35,4 +38,7 @@ interface StructureLevel {
 
     /** A feature that a structure places at one of its jigsaws. */
     void feature(String feature, int x, int y, int z, Random random);
+
+    /** The file of a structure is open here, and what the ground has stays. */
+    default void leave(int x, int y, int z) {}
 }

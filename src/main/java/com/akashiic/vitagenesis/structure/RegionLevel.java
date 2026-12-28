@@ -5,6 +5,7 @@ import java.util.Random;
 
 import net.minecraft.block.Block;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.feature.SculkPatches;
@@ -15,13 +16,25 @@ final class RegionLevel extends WorldLevel {
     private static final String SCULK_PATCH = "sculk_patch_ancient_city";
 
     private final IDeepRegion region;
+    private final boolean waterlogging;
 
-    RegionLevel(BlockWriter writer, IDeepRegion region, int ceiling) {
+    RegionLevel(BlockWriter writer, IDeepRegion region, int ceiling, boolean waterlogging) {
         super(
             writer,
             Box.chunk(region.centerChunkX(), region.centerChunkZ(), region.minY() + 1, ceiling),
             region.seed());
         this.region = region;
+        this.waterlogging = waterlogging;
+    }
+
+    @Override
+    Chunk chunk(int x, int z) {
+        return this.region.chunkAt(x, z);
+    }
+
+    @Override
+    boolean waterlogging() {
+        return this.waterlogging;
     }
 
     @Override

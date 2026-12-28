@@ -1,9 +1,14 @@
 package com.akashiic.vitagenesis.overworld.decor;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 import net.minecraft.world.WorldServer;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
+import com.akashiic.vitagenesis.ColumnHeights;
 import com.akashiic.vitagenesis.LightQueue;
 
 /**
@@ -24,6 +29,7 @@ final class AreaLight {
     private final LoadedArea area;
     private final LightQueue darker = new LightQueue();
     private final LightQueue brighter = new LightQueue();
+    private final Set<Chunk> withNewHeights = Collections.newSetFromMap(new IdentityHashMap<>());
     private int minX;
     private int minZ;
     private boolean sky;
@@ -71,11 +77,14 @@ final class AreaLight {
             if (height > old) this.ensureSection(x, height - 1, z);
             chunk.heightMap[column] = height;
             chunk.heightMapMinimum = Math.min(chunk.heightMapMinimum, height);
+            this.withNewHeights.add(chunk);
             for (int y = old; y < height; y++) this.take(x, y, z);
             for (int y = height; y < old; y++) {
                 if (this.set(x, y, z, FULL)) this.brighter.add(this.pack(x, y, z, FULL));
             }
         }
+        this.withNewHeights.forEach(ColumnHeights::changed);
+        this.withNewHeights.clear();
     }
 
     private void ensureSection(int x, int y, int z) {

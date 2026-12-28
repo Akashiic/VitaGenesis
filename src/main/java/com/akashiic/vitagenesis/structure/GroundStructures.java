@@ -1,6 +1,7 @@
 package com.akashiic.vitagenesis.structure;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -8,9 +9,11 @@ import java.util.Random;
 import java.util.Set;
 
 import net.minecraft.world.biome.BiomeGenBase;
+import net.minecraftforge.common.BiomeDictionary;
 
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
+import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -57,7 +60,15 @@ final class GroundStructures {
     }
 
     /** @return null if there is none at a place of its grid */
-    List<? extends Piece> plan(StructureKind kind, int chunkX, int chunkZ) {
+    Start plan(StructureKind kind, int chunkX, int chunkZ) {
+        String set = set(kind);
+        if (set != null) return this.oneOf(kind, set, chunkX, chunkZ);
+        List<? extends Piece> pieces = this.pieces(kind, kind.id, chunkX, chunkZ);
+        return pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
+    }
+
+    /** @param structure the file in {@code worldgen/structure} */
+    private List<? extends Piece> pieces(StructureKind kind, String structure, int chunkX, int chunkZ) {
         switch (kind) {
             case ANCIENT_CITY:
                 return this.jigsaw(kind.id, chunkX, chunkZ, random -> CITY_Y, LIMITS);
@@ -72,13 +83,12 @@ final class GroundStructures {
                 return StructureGrid.rare(this.seed, chunkX, chunkZ, OUTPOST_ONE_OF)
                     && !this.nearVillages(chunkX, chunkZ) ? this.jigsaw(kind.id, chunkX, chunkZ, 0) : null;
             case VILLAGE:
-                return this.oneOf("villages", chunkX, chunkZ, name -> this.jigsaw(name, chunkX, chunkZ, 0));
             case ABANDONED_CAMP:
-                return this.oneOf("abandoned_camp", chunkX, chunkZ, name -> this.jigsaw(name, chunkX, chunkZ, 0));
+                return this.jigsaw(structure, chunkX, chunkZ, 0);
             case TRAIL_RUINS:
                 return this.jigsaw(kind.id, chunkX, chunkZ, TRAIL_RUINS_Y);
             case OCEAN_RUIN:
-                return this.oneOf("ocean_ruins", chunkX, chunkZ, name -> this.oceanRuin(name, chunkX, chunkZ));
+                return this.oceanRuin(structure, chunkX, chunkZ);
             case MANSION:
                 return this.mansion(chunkX, chunkZ);
             case IGLOO:
@@ -88,22 +98,42 @@ final class GroundStructures {
                     chunkZ << 4,
                     this.ground::surface,
                     StructureGrid.random(this.seed, chunkX, chunkZ)) : null;
+            case RUINED_PORTAL:
+                return this.portal(structure, chunkX, chunkZ);
+            case MONUMENT:
+                return this.isMonumentPlace(chunkX, chunkZ)
+                    ? Collections
+                        .singletonList(new Monument(chunkX, chunkZ, StructureGrid.random(this.seed, chunkX, chunkZ)))
+                    : null;
+            case SHIPWRECK:
+                return this.shipwreck(structure, chunkX, chunkZ);
             default:
                 throw new IllegalArgumentException(kind.id);
         }
     }
 
-    private interface Maker {
-
-        List<? extends Piece> make(String structure);
+    /** The file in {@code worldgen/structure_set} for the kinds that have several structures, or null. */
+    private static String set(StructureKind kind) {
+        switch (kind) {
+            case VILLAGE:
+                return "villages";
+            case ABANDONED_CAMP:
+                return "abandoned_camp";
+            case OCEAN_RUIN:
+                return "ocean_ruins";
+            case RUINED_PORTAL:
+                return "ruined_portals";
+            case SHIPWRECK:
+                return "shipwrecks";
+            default:
+                return null;
+        }
     }
 
     /**
      * The structures of a set take the place in turns until one of them can be there, drawn by their weights.
-     *
-     * @param set the file in {@code worldgen/structure_set}
      */
-    private List<? extends Piece> oneOf(String set, int chunkX, int chunkZ, Maker maker) {
+    private Start oneOf(StructureKind kind, String set, int chunkX, int chunkZ) {
         List<JsonObject> left = new ArrayList<>();
         int total = 0;
         for (JsonElement entry : this.data.object("worldgen/structure_set/" + set)
@@ -117,11 +147,11 @@ final class GroundStructures {
             int i = 0;
             while ((drawn -= weight(left.get(i))) >= 0) i++;
             JsonObject entry = left.remove(i);
-            List<? extends Piece> pieces = maker.make(
-                ModernState.plain(
-                    entry.get("structure")
-                        .getAsString()));
-            if (pieces != null && !pieces.isEmpty()) return pieces;
+            String structure = ModernState.plain(
+                entry.get("structure")
+                    .getAsString());
+            List<? extends Piece> pieces = this.pieces(kind, structure, chunkX, chunkZ);
+            if (pieces != null && !pieces.isEmpty()) return new Start(kind, structure, chunkX, chunkZ, pieces);
             total -= weight(entry);
         }
         return null;
@@ -171,6 +201,59 @@ final class GroundStructures {
             StructureGrid.random(this.seed, chunkX, chunkZ));
     }
 
+    private List<? extends Piece> portal(String structure, int chunkX, int chunkZ) {
+        // of the one in the Nether, too, only its turn counts
+        RuinedPortal portal = structure.equals(StructureKind.RUINED_PORTAL_NETHER.id) ? null
+            : RuinedPortal.plan(
+                this.data,
+                structure,
+                chunkX,
+                chunkZ,
+                this.ground,
+                StructureGrid.random(this.seed, chunkX, chunkZ));
+        return portal == null || !this.allows(structure, portal.x, portal.y, portal.z) ? null
+            : Collections.singletonList(portal);
+    }
+
+    /** In the middle of a deep ocean, with nothing but water around. */
+    private boolean isMonumentPlace(int chunkX, int chunkZ) {
+        int x = (chunkX << 4) + 8;
+        int z = (chunkZ << 4) + 8;
+        if (!this.allows(StructureKind.MONUMENT.id, x, this.ground.floor(x, z) - 1, z)) return false;
+        // the corners and the sea level first: they decide most of the others
+        int radius = Monument.SIZE / 2;
+        int sea = OverworldChunk.SEA_LEVEL;
+        for (int dx = -1; dx <= 1; dx += 2) for (int dz = -1; dz <= 1; dz += 2)
+            if (!this.isWater(x + 1 + dx * radius, sea, z + 1 + dz * radius)) return false;
+        for (int cy = sea - radius >> 2; cy <= sea + radius >> 2; cy++)
+            for (int cz = z + 1 - radius >> 2; cz <= z + 1 + radius >> 2; cz++)
+                for (int cx = x + 1 - radius >> 2; cx <= x + 1 + radius >> 2; cx++)
+                    if (!this.isWater(cx << 2, cy << 2, cz << 2)) return false;
+        return true;
+    }
+
+    private boolean isWater(int x, int y, int z) {
+        OverworldBiome biome = this.ground.biome(x, y, z);
+        BiomeGenBase other = this.ground.other(x, z, biome);
+        return other == null ? biome.name()
+            .endsWith("OCEAN")
+            || biome.name()
+                .endsWith("RIVER")
+            : BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.OCEAN)
+                || BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.RIVER);
+    }
+
+    private List<? extends Piece> shipwreck(String structure, int chunkX, int chunkZ) {
+        boolean beached = structure.endsWith("_beached");
+        int x = (chunkX << 4) + 8;
+        int z = (chunkZ << 4) + 8;
+        int y = beached ? this.ground.surface(x, z) : this.ground.floor(x, z);
+        return this.allows(structure, x, y - 1, z) ? Collections.singletonList(
+            Shipwreck
+                .plan(this.data, beached, chunkX, chunkZ, this.ground, StructureGrid.random(this.seed, chunkX, chunkZ)))
+            : null;
+    }
+
     private List<? extends Piece> mansion(int chunkX, int chunkZ) {
         int x = (chunkX << 4) + 7;
         int z = (chunkZ << 4) + 7;
@@ -210,7 +293,20 @@ final class GroundStructures {
         OverworldBiome biome = this.ground.biome(x, y, z);
         BiomeGenBase other = this.ground.other(x, z, biome);
         return other == null ? this.biomes(structure)
-            .contains(biome.id) : listed(structure, other.biomeName);
+            .contains(biome.id)
+            : listed(structure, other) || suits(structure, other) && this.biomes(structure)
+                .contains(biome.id);
+    }
+
+    /**
+     * Whether a structure stays where a biome of another mod took the place of its own one. The rare ones that nothing
+     * else makes up for do if the biome is of the same sort, and what lies under the ground does in any.
+     */
+    private static boolean suits(String structure, BiomeGenBase other) {
+        if (structure.equals(StructureKind.TRAIL_RUINS.id)) return true;
+        if (structure.equals(StructureKind.MANSION.id))
+            return BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.FOREST);
+        return structure.equals(OldStructures.HUT) && BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.SWAMP);
     }
 
     /** Whether a structure is where 26.4 has a biome, whatever other mods have in its place. */
@@ -234,7 +330,13 @@ final class GroundStructures {
     }
 
     /** Whether the configuration has a structure in a biome of another mod. */
-    private static boolean listed(String structure, String biome) {
+    private static boolean listed(String structure, BiomeGenBase other) {
+        String biome = other.biomeName;
+        if (structure.startsWith(StructureKind.RUINED_PORTAL.id)) return structure.equals(portal(other));
+        if (structure.equals(StructureKind.MONUMENT.id)) return false;
+        if (structure.startsWith(StructureKind.SHIPWRECK.id)) return structure.equals(
+            BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.OCEAN) ? "shipwreck"
+                : BiomeDictionary.isBiomeOfType(other, BiomeDictionary.Type.BEACH) ? "shipwreck_beached" : null);
         if (structure.startsWith("village_"))
             return structure.equals("village_" + StructureConfig.variant(StructureConfig.villageBiomes, biome));
         if (structure.startsWith("abandoned_camp_"))
@@ -244,6 +346,17 @@ final class GroundStructures {
         if (names != null) for (String name : names) if (name.equals(biome)) return true;
         // below the ground it does not matter which mod made the grass
         return kind == StructureKind.TRIAL_CHAMBERS;
+    }
+
+    /** The portals that suit a biome of another mod. */
+    private static String portal(BiomeGenBase biome) {
+        String id = StructureKind.RUINED_PORTAL.id;
+        if (BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.OCEAN)) return id + "_ocean";
+        if (BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.SWAMP)) return id + "_swamp";
+        if (BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.JUNGLE)) return id + "_jungle";
+        if (BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.SANDY)
+            && BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.HOT)) return id + "_desert";
+        return BiomeDictionary.isBiomeOfType(biome, BiomeDictionary.Type.MOUNTAIN) ? id + "_mountain" : id;
     }
 
     boolean isVillagePlace(int chunkX, int chunkZ) {

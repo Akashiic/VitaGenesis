@@ -1,10 +1,11 @@
 package com.akashiic.vitagenesis.overworld.terrain;
 
 import com.akashiic.vitagenesis.noise.FloatPerlin;
+import com.akashiic.vitagenesis.overworld.noise.WorldShape;
 
 /**
- * 26.4 {@code TerrainProvider}: what continents, erosion and ridges make of the ground. {@link #OFFSET} is its height,
- * {@link #FACTOR} how closely it keeps to that height and {@link #JAGGEDNESS} how pointed its peaks are.
+ * 26.4 {@code TerrainProvider}: what continents, erosion and ridges make of the ground. {@link #offset} is its height,
+ * {@link #factor} how closely it keeps to that height and {@link #jaggedness} how pointed its peaks are.
  */
 final class TerrainShape {
 
@@ -16,11 +17,25 @@ final class TerrainShape {
     static final int FOLDED_RIDGES = 3;
     static final int COORDINATES = 4;
 
-    static final Spline OFFSET = offset();
-    static final Spline FACTOR = factor();
-    static final Spline JAGGEDNESS = jaggedness();
+    private static final TerrainShape NORMAL = new TerrainShape(offset(), factor(v -> v), jaggedness());
+    private static final TerrainShape AMPLIFIED = new TerrainShape(
+        NORMAL.offset.withValues(v -> v < 0.0F ? v : v * 2.0F),
+        factor(v -> 1.25F - 6.25F / (v + 5.0F)),
+        NORMAL.jaggedness.withValues(v -> v * 2.0F));
 
-    private TerrainShape() {}
+    final Spline offset;
+    final Spline factor;
+    final Spline jaggedness;
+
+    private TerrainShape(Spline offset, Spline factor, Spline jaggedness) {
+        this.offset = offset;
+        this.factor = factor;
+        this.jaggedness = jaggedness;
+    }
+
+    static TerrainShape of(WorldShape shape) {
+        return shape == WorldShape.AMPLIFIED ? AMPLIFIED : NORMAL;
+    }
 
     static float fold(float ridges) {
         return (Math.abs(Math.abs(ridges) + -0.6666667F) + -0.33333334F) * -3.0F;
@@ -45,13 +60,14 @@ final class TerrainShape {
             .build();
     }
 
-    private static Spline factor() {
+    /** @param inland changes the values away from the coast, the only ones that are amplified */
+    private static Spline factor(Spline.ValueChange inland) {
         return Spline.over(CONTINENTS)
             .point(-0.19F, 3.95F)
             .point(-0.15F, erosionFactor(6.25F, true))
-            .point(-0.1F, erosionFactor(5.47F, true))
-            .point(0.03F, erosionFactor(5.08F, true))
-            .point(0.06F, erosionFactor(4.69F, false))
+            .point(-0.1F, erosionFactor(5.47F, true).withValues(inland))
+            .point(0.03F, erosionFactor(5.08F, true).withValues(inland))
+            .point(0.06F, erosionFactor(4.69F, false).withValues(inland))
             .build();
     }
 

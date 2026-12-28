@@ -3,6 +3,7 @@ package com.akashiic.vitagenesis.structure;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,9 +26,11 @@ import net.minecraft.world.gen.structure.MapGenVillage;
 import net.minecraft.world.gen.structure.StructureBoundingBox;
 import net.minecraft.world.gen.structure.StructureComponent;
 
+import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.TileData;
+import com.akashiic.vitagenesis.nether.noise.FeatureRandom;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.surface.OceanLife;
 import com.google.gson.JsonObject;
@@ -41,6 +44,8 @@ final class SurfaceStructures {
 
     /** Blocks around an outpost over which the ground is sloped towards it. */
     static final int SLOPE = 6;
+    /** How far the ground may be from the height of a piece, by the distance: steeper outwards, not cut off. */
+    private static final int[] STEEPNESS = { 0, 1, 2, 3, 5, 8, 12 };
     private static final int MANSION_MIN_Y = 60;
     private static final int OUTPOST_ONE_OF = 5;
     private static final int BASTION_Y = 33;
@@ -63,6 +68,8 @@ final class SurfaceStructures {
     private final BlockWriter writer;
     private final StructureData decisions;
     private final StructureKind[] kinds;
+    /** Where 1.7.10 has villages, which leave some of their places to new ones. */
+    private final StructureGrid oldVillages;
     /** The plans that were asked last. One that is forgotten is made again, and is the same. */
     private final Map<String, Start> starts = new LinkedHashMap<String, Start>(64, 0.75F, true) {
 
@@ -89,12 +96,13 @@ final class SurfaceStructures {
         this.data = data;
         this.writer = writer;
         this.kinds = kinds;
+        this.oldVillages = StructureKind.VILLAGE.grid.of(world);
         this.decisions = StructureData.of(world);
     }
 
     boolean has(StructureKind kind) {
         return Arrays.asList(this.kinds)
-            .contains(kind);
+            .contains(kind) && (!kind.isDecoration() || this.onGround() != null);
     }
 
     /** What decides about the structures if the ground of the world is that of 26.4, or null. */
@@ -106,22 +114,23 @@ final class SurfaceStructures {
         return this.onGround;
     }
 
-    private StructureGrid grid(StructureKind kind) {
-        return this.onGround() == null ? kind.grid : GroundStructures.grid(kind);
+    StructureGrid grid(StructureKind kind) {
+        if (this.onGround() != null) return GroundStructures.grid(kind);
+        return kind == StructureKind.VILLAGE ? this.oldVillages : kind.grid;
     }
 
-    /** A chunk that the generator of the world has just made. */
+    /** A chunk that the generator of the world has just made. On the ground of 26.4 all come with its features. */
     void generate(Chunk chunk) {
+        if (this.onGround() != null) return;
         ChunkLevel level = null;
         for (StructureKind kind : this.kinds) {
             // the generator of the world builds the fortresses
-            if (!Structures.enabled(kind) || kind == StructureKind.FORTRESS) continue;
+            if (!Structures.enabled(kind) || kind == StructureKind.FORTRESS || kind.isDecoration()) continue;
             if (this.small(kind)) {
                 level = this.small(kind, chunk, level);
                 continue;
             }
-            // the ground of 26.4 was made for the structures, any other has to be changed
-            int margin = this.onGround() == null ? margin(kind) : 0;
+            int margin = margin(kind);
             List<int[]> near = new ArrayList<>();
             this.grid(kind)
                 .near(this.seed, chunk.xPosition, chunk.zPosition, kind.reach, (x, z) -> near.add(new int[] { x, z }));
@@ -134,6 +143,118 @@ final class SurfaceStructures {
             }
         }
         if (level != null) level.finish();
+    }
+
+    /**
+     * What is built with the features of a chunk on the ground of 26.4.
+     *
+     * @param seed of the decoration of the chunk
+     * @param step the {@code GenerationStep.Decoration}
+     */
+    Building building(IDeepRegion region, Structures.Flow flow, long seed, int step) {
+        Building building = new Building(region, flow, seed, step);
+        if (this.onGround() == null || this.onGround().ground.isOld(building.chunkX, building.chunkZ)) return building;
+        for (StructureKind kind : this.kinds)
+            if (kind.step() == step && Structures.enabled(kind)) this.addTo(building, kind);
+        building.parts.sort(Comparator.comparingInt(part -> part.number));
+        return building;
+    }
+
+    private void addTo(Building building, StructureKind kind) {
+        int chunkX = building.chunkX;
+        int chunkZ = building.chunkZ;
+        if (kind == StructureKind.BURIED_TREASURE) {
+            if (!this.smallPossible(kind, chunkX, chunkZ)) return;
+            Piece chest = SmallStructures.treasure(building.level(), chunkX, chunkZ);
+            if (chest != null) building.add(new Start(kind, chunkX, chunkZ, Collections.singletonList(chest)));
+            return;
+        }
+        this.grid(kind)
+            .near(this.seed, chunkX, chunkZ, kind.reach, (x, z) -> {
+                Start start = this.start(kind, x, z, null);
+                if (start == null) return;
+                Piece first = start.pieces.get(0);
+                if (kind.isDecoration() ? ((Decoration) first).belongsTo(chunkX, chunkZ)
+                    : start.box.intersectsChunk(chunkX, chunkZ)) building.add(start);
+            });
+    }
+
+    /** The structures of one step that a chunk has a part of, to be built in the order of their numbers. */
+    final class Building {
+
+        private final class Part {
+
+            final Start start;
+            final int number;
+
+            Part(Start start) {
+                this.start = start;
+                this.number = SurfaceStructures.this.data.number(start.structure);
+            }
+        }
+
+        private final IDeepRegion region;
+        private final Structures.Flow flow;
+        private final long seed;
+        private final int step;
+        final int chunkX;
+        final int chunkZ;
+        final List<Part> parts = new ArrayList<>();
+        /** Those with the same number go on with the random numbers of the one before. */
+        private final FeatureRandom random = new FeatureRandom();
+        private int number = -1;
+        private int next;
+
+        private Building(IDeepRegion region, Structures.Flow flow, long seed, int step) {
+            this.region = region;
+            this.flow = flow;
+            this.seed = seed;
+            this.step = step;
+            this.chunkX = region.centerChunkX();
+            this.chunkZ = region.centerChunkZ();
+        }
+
+        private DecorationLevel level() {
+            return new DecorationLevel(SurfaceStructures.this.writer, this.region, this.flow);
+        }
+
+        private void add(Start start) {
+            this.parts.add(new Part(start));
+        }
+
+        /** Builds those that are left with a number up to this one. */
+        void upTo(int last) {
+            for (; this.next < this.parts.size() && this.parts.get(this.next).number <= last; this.next++) {
+                Part part = this.parts.get(this.next);
+                if (part.number != this.number) this.random.setFeatureSeed(this.seed, part.number, this.step);
+                this.number = part.number;
+                this.build(part.start);
+            }
+        }
+
+        private void build(Start start) {
+            StructureData known = SurfaceStructures.this.decisions;
+            Box box = start.box;
+            if (start.kind.isDecoration())
+                box = ((Decoration) start.pieces.get(0)).build(this.level(), this.chunkX, this.chunkZ, this.random);
+            else this.write(start);
+            if (!box.equals(known.box(start.kind, start.chunkX, start.chunkZ)))
+                known.decide(start.kind, start.chunkX, start.chunkZ, box);
+        }
+
+        /** The part in the chunk alone, but the trees and the like of a piece may leave it. */
+        private void write(Start start) {
+            DecorationLevel level = this.level()
+                .only(this.chunkX, this.chunkZ);
+            if (start.pieces.get(0) instanceof PoolPiece) level.still();
+            int[] reference = start.reference();
+            for (Piece piece : start.pieces) {
+                if (!piece.box.intersectsChunk(this.chunkX, this.chunkZ)) continue;
+                piece.place(level, reference, this.random);
+                level.drawLoot(this.random);
+            }
+            if (start.kind == StructureKind.MANSION) foundation(start, level);
+        }
     }
 
     /** Whether a structure never leaves its chunk. The fossils do in the terrain of 26.4, which is shaped for them. */
@@ -195,7 +316,7 @@ final class SurfaceStructures {
 
     private void place(Start start, ChunkLevel level, Chunk chunk) {
         level.measure();
-        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER && this.onGround() == null) {
+        if (margin(start.kind) > 0 && start.kind != StructureKind.RUINED_PORTAL_NETHER) {
             if (start.kind == StructureKind.TRAIL_RUINS) level.bury(start);
             else this.slope(start, level);
             level.measure();
@@ -223,12 +344,12 @@ final class SurfaceStructures {
                 nearest = distance;
                 height = ground;
             }
-            if (nearest <= SLOPE) level.slope(x, z, height, nearest);
+            if (nearest <= SLOPE) level.slope(x, z, height, STEEPNESS[nearest]);
         }
     }
 
     /** Cobblestone from the lowest floor of a mansion down to the ground. */
-    private static void foundation(Start start, ChunkLevel level) {
+    private static void foundation(Start start, WorldLevel level) {
         int bottom = start.box.minY;
         ModernState cobblestone = ModernState.parse("cobblestone");
         for (int i = 0; i < 256; i++) {
@@ -236,7 +357,7 @@ final class SurfaceStructures {
             int z = level.area.minZ + (i >> 4);
             if (level.block(x, bottom, z)
                 .getMaterial() == Material.air || !start.inside(x, bottom, z)) continue;
-            for (int y = bottom - 1; y > 1; y--) {
+            for (int y = bottom - 1; y > level.area.minY; y--) {
                 Material m = level.block(x, y, z)
                     .getMaterial();
                 if (m != Material.air && !m.isLiquid()) break;
@@ -246,6 +367,7 @@ final class SurfaceStructures {
     }
 
     private Start start(StructureKind kind, int chunkX, int chunkZ, Chunk current) {
+        if (kind.isDecoration() && this.onGround() == null) return null;
         String key = kind.id + " " + chunkX + " " + chunkZ;
         if (this.starts.containsKey(key)) return this.starts.get(key);
         if (this.onGround() != null) {
@@ -286,9 +408,11 @@ final class SurfaceStructures {
         // one that stands in old chunks stays known, but what is missing of it was planned for another ground
         if (known != null && this.touchesOld(known)) return null;
         Start start = this.plan(kind, chunkX, chunkZ);
-        if (start != null
-            && this.touchesOld(start.box.grown(GroundStructures.adaptation(kind) == null ? 0 : GroundBeard.REACH)))
-            start = null;
+        int around = kind == StructureKind.RUINED_PORTAL ? NetherPortal.SPREAD
+            : GroundStructures.adaptation(kind) == null ? 0 : GroundBeard.REACH;
+        if (start != null && this.touchesOld(start.box.grown(around))) start = null;
+        // the height of one that is built is known better than that of its plan
+        if (start != null && known != null && kind.isDecoration()) return start;
         Box box = start == null ? null : start.box;
         if (!Objects.equals(known, box)) this.decisions.decide(kind, chunkX, chunkZ, box);
         return start;
@@ -345,13 +469,10 @@ final class SurfaceStructures {
     }
 
     private Start plan(StructureKind kind, int chunkX, int chunkZ) {
+        if (this.onGround() != null) return kind == StructureKind.VILLAGE && !this.newVillage(chunkX, chunkZ) ? null
+            : this.onGround()
+                .plan(kind, chunkX, chunkZ);
         List<? extends Piece> pieces;
-        if (this.onGround() != null) {
-            pieces = kind == StructureKind.VILLAGE && !this.newVillage(chunkX, chunkZ) ? null
-                : this.onGround()
-                    .plan(kind, chunkX, chunkZ);
-            return pieces == null || pieces.isEmpty() ? null : new Start(kind, chunkX, chunkZ, pieces);
-        }
         switch (kind) {
             case MANSION:
                 pieces = this.mansion(chunkX, chunkZ);
@@ -575,7 +696,8 @@ final class SurfaceStructures {
     }
 
     /**
-     * Whether a village place belongs to a village of the current version: by chance, and always where 1.7.10 has none.
+     * Whether a village place belongs to a village of the current version: by chance, and always where 1.7.10 has none
+     * or lays out too few houses.
      * Asked while the terrain is made, so it must not ask for the terrain.
      */
     boolean newVillage(int chunkX, int chunkZ) {
@@ -584,7 +706,9 @@ final class SurfaceStructures {
             .isStart(this.seed, chunkX, chunkZ)) return false;
         if (this.onGround() == null && this.villageStyle(chunkX, chunkZ) == null) return false;
         return StructureGrid.kept(this.seed + VILLAGE_SHARE_SALT, chunkX, chunkZ, (float) StructureConfig.villageShare)
-            || !this.oldVillage(chunkX, chunkZ);
+            || !this.oldVillage(chunkX, chunkZ)
+            || this.onGround() != null && !Structures.old(this.world)
+                .villageHasHouses(chunkX, chunkZ);
     }
 
     private boolean oldVillage(int chunkX, int chunkZ) {
@@ -648,7 +772,7 @@ final class SurfaceStructures {
     /** Whether a village may start within {@link #DISTANCE} chunks. */
     private boolean village(int chunkX, int chunkZ) {
         boolean[] found = { false };
-        StructureKind.VILLAGE.grid.near(
+        this.oldVillages.near(
             this.seed,
             chunkX,
             chunkZ,
@@ -705,8 +829,9 @@ final class SurfaceStructures {
 
     /** Calls the visitor for the places of a kind around a chunk, also for those that old chunks had. */
     private void near(StructureKind kind, int chunkX, int chunkZ, int reach, StructureGrid.Visitor visitor) {
-        kind.grid.near(this.seed, chunkX, chunkZ, reach, visitor);
-        if (this.grid(kind) != kind.grid) this.grid(kind)
+        StructureGrid old = kind == StructureKind.VILLAGE ? this.oldVillages : kind.grid;
+        old.near(this.seed, chunkX, chunkZ, reach, visitor);
+        if (this.grid(kind) != old) this.grid(kind)
             .near(this.seed, chunkX, chunkZ, reach, visitor);
     }
 
@@ -781,6 +906,12 @@ final class SurfaceStructures {
         return start == null ? null : start.pieces.get(0).box;
     }
 
+    /** The name that 26.4 has for the structure of a kind that starts in a chunk, or null. */
+    String name(StructureKind kind, int chunkX, int chunkZ) {
+        Start start = this.start(kind, chunkX, chunkZ, null);
+        return start == null ? null : start.structure;
+    }
+
     /** The file of a village or a camp in the biome of a chunk, where the ground is not that of 26.4, or null. */
     String file(StructureKind kind, int chunkX, int chunkZ) {
         String variant = this.variant(
@@ -798,6 +929,7 @@ final class SurfaceStructures {
 
     /** The space of the structure of a kind that starts at a place of its grid, or null. */
     Box located(StructureKind kind, int chunkX, int chunkZ) {
+        if (kind.isDecoration() && this.onGround() == null) return null;
         if (this.decisions.decided(kind, chunkX, chunkZ) && this.onGround() == null)
             return this.decisions.box(kind, chunkX, chunkZ);
         Start start;

@@ -79,9 +79,17 @@ final class ModBiomes {
         int all = type == BiomeType.DESERT ? DESERT_WEIGHT : 0;
         for (BiomeEntry entry : entries) all += entry.itemWeight;
         for (BiomeEntry entry : entries) {
-            // where two have the same id only one can be in the world
             BiomeGenBase biome = BiomeGenBase.getBiomeGenArray()[entry.biome.biomeID];
             if (entry.itemWeight <= 0 || biome == null || WorldBiomes.official(biome.biomeID) != null) continue;
+            // the other one with its id may be made for another dimension
+            if (biome != entry.biome && !listed(biome)) {
+                VitaGenesis.LOG.warn(
+                    "{} is not in the world: {} has its biome id too ({}). Give one of them another in its config.",
+                    entry.biome.biomeName,
+                    biome.biomeName,
+                    biome.biomeID);
+                continue;
+            }
             found.add(new Choice(biome, entry.itemWeight / (float) all * OverworldConfig.modBiomeShare));
         }
         if (dragon != null) {
@@ -99,6 +107,16 @@ final class ModBiomes {
         for (Choice choice : found) choice.end = end += choice.part;
         if (!found.isEmpty()) VitaGenesis.LOG.info("Biomes of other mods in {} land: {}", type, found);
         return found.toArray(new Choice[0]);
+    }
+
+    /** Whether a biome is made for the overworld. */
+    private static boolean listed(BiomeGenBase biome) {
+        for (BiomeType type : BiomeType.values()) {
+            List<BiomeEntry> entries = BiomeManager.getBiomes(type);
+            if (entries == null) continue;
+            for (BiomeEntry entry : entries) if (entry.biome == biome) return true;
+        }
+        return false;
     }
 
     /** Which climate of 1.7.10 a biome belongs to, or null if no other biome can take its place. */

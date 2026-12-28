@@ -22,7 +22,10 @@ final class UnderwaterMagma {
                 for (int k = -1; k <= 1; k++) {
                     int px = x + (lv.exact() ? k : i);
                     int pz = z + (lv.exact() ? i : k);
-                    if (r.nextFloat() < 0.5F && valid(lv, px, py, pz)) lv.set(px, py, pz, CaveBlocks.magma, 0);
+                    if (r.nextFloat() < 0.5F && valid(lv, px, py, pz)
+                        && lv.set(px, py, pz, CaveBlocks.magma, 0)
+                        && lv.exact()
+                        && lv.water(px, py + 1, pz)) lv.ground.flow(px, py, pz);
                 }
             }
         }

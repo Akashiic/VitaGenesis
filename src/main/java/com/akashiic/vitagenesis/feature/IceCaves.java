@@ -47,7 +47,7 @@ final class IceCaves {
     /** {@code #ice_crevasse_replaceables}. */
     static boolean carvable(Level lv, int x, int y, int z) {
         Block b = lv.block(x, y, z);
-        return b == Blocks.packed_ice || b == CaveBlocks.calcite || CaveBlocks.isBaseStone(b);
+        return b == Blocks.packed_ice || b == CaveBlocks.calcite || CaveBlocks.isBaseStone(b, lv.meta(x, y, z));
     }
 
     private static final class Column {

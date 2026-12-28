@@ -156,6 +156,11 @@ class EndCityParityTest {
         Box area;
 
         @Override
+        public long seed() {
+            return 0L;
+        }
+
+        @Override
         public boolean contains(int x, int y, int z) {
             return this.area.contains(x, y, z);
         }

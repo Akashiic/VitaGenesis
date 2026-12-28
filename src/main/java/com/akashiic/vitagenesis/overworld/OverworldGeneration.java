@@ -16,12 +16,16 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.ChunkEvent;
 import net.minecraftforge.event.world.WorldEvent;
 
+import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.OverworldConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
+import com.akashiic.vitagenesis.feature.FluidActivation;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
 import com.akashiic.vitagenesis.overworld.decor.SurfaceBlocks;
+import com.akashiic.vitagenesis.overworld.noise.WorldShape;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 import com.akashiic.vitagenesis.structure.OverworldGround;
+import com.akashiic.vitagenesis.structure.Structures;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -46,6 +50,8 @@ public final class OverworldGeneration {
     private static World building;
 
     private final Shapers shapers;
+    /** The new world that is still to get its bonus chest, or null. */
+    private WorldServer bonusChest;
 
     private OverworldGeneration(Shapers shapers) {
         this.shapers = shapers;
@@ -77,14 +83,29 @@ public final class OverworldGeneration {
     public void onTick(TickEvent.WorldTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         OverworldGenerator generator = generator(event.world);
-        if (generator != null) generator.decoration()
+        if (generator == null) return;
+        if (event.world == this.bonusChest) {
+            this.bonusChest = null;
+            OverworldSpawn.addBonusChest((WorldServer) event.world);
+        }
+        generator.decoration()
             .tick();
     }
 
-    /** A new world looks for its spawn before it is loaded, and generates chunks for it. */
+    /** A new world looks for its spawn before it is loaded. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onCreateSpawn(WorldEvent.CreateSpawnPosition event) {
         this.replace(event.world);
+    }
+
+    /** After the mods that have a spawn of their own. */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public void onFindSpawn(WorldEvent.CreateSpawnPosition event) {
+        OverworldGenerator generator = generator(event.world);
+        if (generator == null) return;
+        OverworldSpawn.set((WorldServer) event.world, generator);
+        if (event.settings.isBonusChestEnabled()) this.bonusChest = (WorldServer) event.world;
+        event.setCanceled(true);
     }
 
     /** Before the other mods see the world. */
@@ -98,7 +119,8 @@ public final class OverworldGeneration {
         IChunkProvider provider = unwrap(world.theChunkProviderServer.currentChunkProvider);
         WorldType type = world.getWorldInfo()
             .getTerrainType();
-        if (type != WorldType.DEFAULT) {
+        WorldShape shape = WorldShape.of(type);
+        if (shape == null) {
             off("the type of the world is " + type.getWorldTypeName());
         } else if (provider == null || provider.getClass() != ChunkProviderGenerate.class
             || world.provider.worldChunkMgr.getClass() != WorldChunkManager.class) {
@@ -107,7 +129,7 @@ public final class OverworldGeneration {
                 off("dimension 0 is not in layer.dimensions, or has no deep layer in Below Core");
             } else {
                 WorldBiomes.resolve();
-                OverworldChunkManager manager = new OverworldChunkManager(world.getSeed());
+                OverworldChunkManager manager = new OverworldChunkManager(world.getSeed(), shape);
                 world.provider.worldChunkMgr = manager;
                 building = world;
                 try {
@@ -140,12 +162,16 @@ public final class OverworldGeneration {
         }
     }
 
-    /** Et Futurum Chrono has generators for the old ground: deepslate, stones, geodes, dripstone and others. */
+    /**
+     * Et Futurum Chrono has generators for the old ground: deepslate, stones, geodes, dripstone and others, and some
+     * structures.
+     */
     private static void announce(World world) {
         try {
-            Class.forName("ganymedes01.etfuturum.api.OverworldAPI")
-                .getMethod("setGenerated", World.class, boolean.class)
+            Class<?> api = Class.forName("ganymedes01.etfuturum.api.OverworldAPI");
+            api.getMethod("setGenerated", World.class, boolean.class)
                 .invoke(null, world, !OverworldConfig.oldOres);
+            Structures.replace(api, world);
         } catch (ReflectiveOperationException | LinkageError e) {
             VitaGenesis.LOG.warn(
                 "This Et Futurum does not know about the ground of 26.4 (or there is none): what it generates itself, "
@@ -225,6 +251,7 @@ public final class OverworldGeneration {
             int y = position >> 8;
             int z = chunk.zPosition << 4 | position & 15;
             Block block = world.getBlock(x, y, z);
+            if (block == CaveBlocks.magma) FluidActivation.startBubbles(world, x, y, z);
             if (block != Blocks.water && block != Blocks.lava) continue;
             block.onNeighborBlockChange(world, x, y, z, Blocks.air);
         }

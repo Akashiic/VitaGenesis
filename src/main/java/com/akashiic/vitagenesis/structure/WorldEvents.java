@@ -25,6 +25,7 @@ import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveBiomes;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
+import com.akashiic.vitagenesis.overworld.OverworldGenerator;
 import com.akashiic.vitagenesis.surface.NewChunks;
 
 import cpw.mods.fml.common.FMLCommonHandler;
@@ -110,10 +111,13 @@ public final class WorldEvents {
             && Structures.enabled(StructureKind.FORTRESS)) event.newGen = new Fortresses();
     }
 
-    /** No lakes in structures. */
+    /** No lakes of 1.7.10 in structures. Those of 26.4 look for themselves. */
     @SubscribeEvent
     public void populate(PopulateChunkEvent.Populate event) {
         if (event.type != EventType.LAKE && event.type != EventType.LAVA) return;
+        // an answer here would count as that of another mod
+        OverworldGenerator generator = OverworldGeneration.generator(event.world);
+        if (generator != null && !generator.isOld(event.chunkX, event.chunkZ)) return;
         int x = (event.chunkX << 4) + 8;
         int z = (event.chunkZ << 4) + 8;
         // a lake may reach 8 blocks further

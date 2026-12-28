@@ -492,6 +492,7 @@ que não são redistribuídos: o servidor baixa o jar da Mojang uma vez, confere
 | acampamento com a mesma rampa; leito de rio erguido acima do mar ganha o chão do bioma | idem |
 | ruínas de trilha: o vão em volta das peças é preenchido com pedra e terra | idem, para o `bury` |
 | vilas novas e antigas dividem a mesma grade, sorteio por lugar (`SharedVillages` no lugar do `MapGenVillage`) | as casas de outros mods só existem nas vilas antigas |
+| `StructureGrid.of(World)` sorteia os lugares das vilas e dos templos da 1.7.10 com a classe do `World.rand` | o Crucible troca o `java.util.Random` por outro, e a mesma semente dá outros lugares; em terreno da 26.4 os sorteios são sempre os do `java.util.Random` |
 | o sorteio não pergunta pelo terreno | é feito enquanto o próprio terreno é gerado |
 | aldeão nasce sem emprego e com profissão sorteada | com os empregos do Chrono ele pega o bloco de trabalho da vila; sem eles, fica com a profissão |
 | árvores, plantas e montes sorteados pela posição (`Features`) | cada chunk escreve a sua parte da mesma árvore |
@@ -502,6 +503,12 @@ Diferenças da 26.4: o spawner de desafio do Chrono tem uma configuração só, 
 modo sinistro; na 1.7.10 o cubo de enxofre é do tipo monstro e não aparece no pacífico; os biomas da superfície são
 os da 1.7.10; as árvores grandes, as de cerejeira e
 de carvalho pálido e o bambu dos acampamentos não são plantados.
+
+**Loot.** `Loot` sorteia as tabelas da 26.4 como ela: rolagens inteiras com a mesma chance para cada número, modificadores do
+item e do grupo (a poção de respiração do tesouro enterrado). `Enchanting` escolhe os encantamentos com os custos, pesos,
+itens e exclusões da 26.4, sem os da 1.7.10: enxadas também são encantadas, e o loot traz remendo, passos gelados e
+maldições, que nenhuma mesa dá. Encantamentos de outros mods não entram nessas tabelas. Conferido sorteando as 73 tabelas
+20 mil vezes no jogo contra um cálculo à parte com os arquivos oficiais: nenhuma diferença além do acaso.
 
 **Mapas de exploração.** O item, o desenho e as trocas são do Chrono (`ExplorationMapAPI`). `Loot` cria o mapa sem destino, com o
 que a função `exploration_map` pede, e o Chrono pergunta a `ExplorationMaps` quando alguém abre o baú ou o cartógrafo
@@ -535,6 +542,7 @@ gerador do mundo faz e que são descartados.
 | escolha | motivo |
 |---|---|
 | `Fortresses` estende o `MapGenNetherBridge` e usa as peças da 1.7.10 | a planta não mudou desde então: com o sorteio da 26.4 sai a mesma; o `Fortress.dat` e as consultas de outros mods seguem valendo |
+| a fortaleza é construída na decoração, chunk por chunk, entre os deltas e os minérios (`NetherDecoration.Fortresses`) | é a ordem da 26.4; antes, na população, os pilares ficavam prontos antes das colunas de basalto e as atravessavam |
 | as consultas da fortaleza olham só as células da grade perto da posição | são feitas a cada mob que tenta nascer; a 1.7.10 percorre todas as fortalezas já geradas |
 | fortaleza começada antes do VitaGenesis continua, e nada novo nasce por cima | nada de meia estrutura |
 | o portal é montado inteiro de uma vez num nível virtual e cada chunk escreve a sua parte | os sorteios dele dependem dos blocos que encontra |
@@ -554,7 +562,7 @@ e `/locate`.
 
 ### 8.7 Superfície da 26.4 (porte da 26.4.1)
 
-Pacote `overworld`, ligado por padrão desde 2026-12-27, depois dos testes no TEOF com Crucible (`overworld.enabled`). Vale para a dimensão 0, em mundo do tipo padrão, com o
+Pacote `overworld`, ligado por padrão desde 2026-12-27, depois dos testes no TEOF com Crucible (`overworld.enabled`). Vale para a dimensão 0, em mundo dos tipos padrão, biomas grandes e amplificado, com o
 gerador e o `WorldChunkManager` originais, e só para chunks novos. Um chunk novo é gerado inteiro de uma vez, do piso ao
 Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
 
@@ -571,10 +579,18 @@ Y 255: não há selo nem emenda no Y 0, e as cavernas atravessam.
 sementes). Com piso mais baixo, tudo de Y 0 para cima continua igual, o que fica preso ao fundo (lava, piso, veios de
 ferro) acompanha o piso, e carvers a mais preenchem o que passa de −64.
 
+**Tipos de mundo** (`WorldShape`, 2026-12-28). Biomas grandes: clima, continentes e erosão usam os ruídos `_large` da
+26.4, quatro vezes mais largos. Amplificado: as curvas de relevo da 26.4 com os valores mudados (as da costa ficam); lá as
+montanhas somem perto do Y 320, e aqui perto do Y 256, porque um chunk da 1.7.10 não vai além. Nelas o topo do mundo ainda
+é bioma de caverna, por isso o bioma da coluna vem de `Area.surface`. Nas mesmas sementes, o chão é o do servidor da
+26.4.1 (`WorldShapeTest`). Num mundo plano o VitaGenesis não faz nada na dimensão 0 (`LayerConfig.covers`): nem camada
+profunda, nem plantas, nem estruturas.
+
 **Biomas de outros mods.** Regiões de uns 400 blocos sorteiam um bioma das listas do `BiomeManager` do clima, pelo peso, e
 ele toma o lugar do bioma da 26.4 daquele clima, com o relevo da 26.4 e a superfície dele próprio (`genTerrainBlocks`).
 Montanhas, praias, rios e oceanos ficam sem eles. O deserto e a savana não estão na lista do Forge (o jogo os soma em
-`GenLayerBiome`), então o peso deles entra à parte.
+`GenLayerBiome`), então o peso deles entra à parte. Quando dois biomas têm o mesmo número, vale o que o jogo guardou, e só
+se ele também estiver numa das listas: senão um bioma de outra dimensão nasceria no mundo normal (aviso no log).
 
 As Luminous Cliffs, a margem delas e o Rainbow Stream (ChromatiCraft) não estão nas listas: o DragonAPI os põe nas camadas
 de bioma da 1.7.10. `DragonBiomes` pergunta a ele por reflexão, uma vez, e os coloca do mesmo jeito: o rio dentro da
@@ -599,6 +615,15 @@ grava os lugares das minas, então `StartPlans` aceita a falta desse arquivo.
 **Limites conhecidos.** Para um chunk que ainda não existe, o `OverworldChunkManager` só sabe a altura aproximada do chão;
 na divisa de dois biomas, menos de 1% das colunas pode sair com outro. O Below Core não tem luz do céu abaixo de 0:
 uma caverna aberta para o céu fica escura dali para baixo.
+
+**Ponto de nascimento.** Num mundo novo, `OverworldSpawn` repete a busca da 26.4.1: `SpawnClimate`
+(`NoiseSpawnFinder`) escolhe, só pelo clima, um lugar perto do meio do mundo que seja terra firme e não seja vale, e o
+primeiro chunk em espiral (raio 5) com uma coluna seca recebe o ponto. O terreno é só calculado, nenhum chunk é gerado.
+A 1.7.10 gera chunks nessa busca, dentro do construtor do mundo, quando o servidor ainda não conhece mundo nenhum; no
+TEOF, a torre de dados do ChromatiCraft com um livro do am2playground no baú derrubava o servidor ali. Diferença da
+26.4.1: árvores e estruturas não contam como chão. O baú de bônus sai no primeiro tick do mundo. Um mod que
+cancele `CreateSpawnPosition` continua escolhendo o ponto dele. `SpawnClimateTest` compara dez sementes com a oficial
+(`tools/parity/SpawnReference.java`).
 
 ### 8.8 Passagem do terreno antigo para o novo (porte da 26.4.1)
 
@@ -654,10 +679,15 @@ lagos de lava, nascentes, líquen, magma submerso, sculk e as cavernas de goteja
   `OverworldAPI.setGenerated` (versão 2) e deixa de gerar faixa de deepslate, tufo, geodos, dripstone, líquen, fósseis, cobre
   e blobs nesse mundo; com o Et Futurum Requiem esse aviso não existe e a faixa de deepslate dele continua por cima.
 - **Minérios de outros mods** continuam vindo deles, e os de `layer.ores` abaixo de 0 continuam vindo daqui.
+- **Rubi do OreSpawn** (`LavaOres`): o mod só o põe debaixo de lava entre Y 6 e 50, e o mar de lava do Y 10 não existe
+  mais. Sem ele aqui, debaixo da lava do fundo, não haveria nenhum no mundo novo.
 - **`overworld.oldOres`.** Os minérios e blobs da 1.7.10 e do Et Futurum ficam de Y 0 para cima, e abaixo ficam os da
   camada profunda. O resto do subterrâneo é igual.
 - **Outros pisos.** Os sorteios da 26.4 abaixo de 0 só valem com piso −64, sem multiplicador de minérios. Nos outros casos
-  a lista de `layer` cuida do que é abaixo de 0 e esta tabela só escreve de Y 0 para cima.
+  a lista de `layer` cuida do que é abaixo de 0 e esta tabela só escreve de Y 0 para cima, fora o que só nasce
+  acima de 0 (granito, diorito, andesito, terra, carvão): as manchas dele continuam abaixo, como na 26.4. O que se sorteia do fundo para cima
+  cai mais vezes, na medida da altura a mais, também o que é raro (salas de monstros, geodos, fósseis de baixo): a densidade
+  por bloco é a da 26.4 em qualquer piso.
 - **Luz.** As fontes acima de 0 ficam anotadas nos dados do chunk e são acesas no `onLit` (§9).
 
 **Paridade.** `UndergroundParityTest` roda cada uma das 72 features sozinha, em até 12 chunks de 3 sementes, sobre o terreno
@@ -685,7 +715,8 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
 | `OverworldGround` | o que as estruturas perguntam ao gerador sem criar chunk: bioma, altura do chão (`BaseHeights`, o `getBaseHeight` do jogo) e se um chunk é antigo |
 | `GroundStructures` | qual estrutura começa num chunk, com que peças e a que altura (`ChunkGenerator.tryGenerateStructure`) |
 | `GroundBeard` | o `Beardifier`: `beard_thin`, `beard_box`, `bury` e `encapsulate` na densidade do terreno |
-| `Strongholds`, `Mineshafts`, `Temples` | os geradores da 1.7.10 nos lugares da 26.4, com os sorteios dela; estendem as classes e usam os dados salvos que outros mods procuram |
+| `Strongholds`, `Mineshafts`, `Temples` | os geradores da 26.4 nas classes da 1.7.10, com os dados salvos que outros mods procuram |
+| `SurfaceStructures.Building`, `DecorationLevel` | constroem a parte de um chunk na hora de cada passo da decoração |
 | `GroundVillages` | as vilas da 1.7.10 que ficam com parte dos lugares (`villageShare`) |
 | `StartPlans` | os planos desses geradores, sem nada no caminho de um chunk antigo |
 
@@ -693,15 +724,28 @@ Num chunk novo do §8.7 as estruturas ficam onde a 26.4.1 as põe com a mesma se
   estrutura cuja caixa toque um chunk antigo não nasce, então nenhuma fica pela metade e nenhum chunk antigo muda. As
   da 1.7.10 que já existem em chunks antigos continuam no lado novo, como antes. As do fundo nascem também embaixo de
   chunks antigos, com o plano antigo ao lado deles.
-- **Abaixo de 0.** Fortalezas e minas descem até −64. O jogo só escreve de Y 0 para cima ao popular; o resto vai na
-  decoração do Below Core (`OldStructures.below`), chunk por chunk.
-- **Peças da 1.7.10.** As plantas são as da 26.4, com duas correções: a 1.7.10 faz curva à esquerda onde sorteia
-  curva à direita, e corredores de um bloco que a 26.4 não tem. A primeira direção é contada de outro lado
-  (`PieceRandom`). Os blocos de cada peça são os da 1.7.10.
+- **Construídas na decoração.** Nada é escrito quando o chunk nasce. No `decorate` do Below Core cada chunk recebe a sua
+  parte de cada estrutura, do piso ao céu, na ordem do jogo: lagos e geodos, tesouros, minas e ruínas de trilha, câmaras, masmorras,
+  as da superfície pelo número delas no passo (`GameData.number`), minérios, cidades antigas e o resto. Assim um lago corta
+  uma vila, ou não, como na 26.4. O sorteio é o do jogo (`FeatureRandom.setFeatureSeed`), partilhado pelas que têm o mesmo número;
+  cada recipiente com loot gasta um `nextLong` (`WorldLevel.drawLoot`).
+- **Alturas.** O que segue o chão (ruas, cercas do posto) usa as alturas do terreno antes das features, que o chunk guarda até
+  os nove chunks em volta receberem as plantas (`TerrainColumns`): o gelo que um vizinho pronto pôs no mar não é chão.
+- **Árvores, fardos e canteiros das peças** (`StructureFeatures`, `PoolFeatures`) são as features do §8.11. Podem sair do chunk
+  em que a peça está. Uma rua sob folhas vira terra.
+- **Água parada.** A água das peças de `jigsaw` fica como no arquivo até algo mudar ao lado; a das outras corre.
+- **Areia e cascalho suspeitos** (`Processors.cap`): a escolha depende da semente do mundo e do canto da peça, não do chunk.
+- **Plantas de outros mods** que nasceram antes, na população da 1.7.10, saem de dentro das salas
+  (`StructureLevel.leave`: só troncos, folhas e plantas que a 26.4 não tem).
+- **Peças desenhadas pelo jogo** (`MineshaftPiece`, `StrongholdPiece`, `TemplePiece`, `Monument`) são portes das da 26.4, com
+  os blocos dela. Os baús de minas, fortalezas, pirâmides e templos usam `ChestGenHooks`, para ficar com o loot de outros mods.
+- **Et Futurum Chrono.** `OverworldAPI` 3 avisa que portais, naufrágios e monumentos vêm daqui; atualizar os dois mods juntos.
 - **Empate de biomas.** Quando dois biomas estão à mesma distância, a busca da 26.4 fica com o último que achou.
   O lugar das fortalezas depende disso (`OverworldGround.biome` com `last`).
 - **Biomas de outros mods** não têm as estruturas do bioma que substituem; valem as listas da configuração. As que ficam
-  no fundo (minas, cidade, câmaras) não olham para eles.
+  no fundo (minas, cidade, câmaras, ruínas de trilha) não olham para eles. Mansões e cabanas de bruxa são raras e só têm
+  um tipo de bioma: ficam se o bioma do outro mod também for floresta ou pântano (`BiomeDictionary`). Sem isso, no TEOF
+  3 de 5 mansões sumiam e os mapas levavam a 9 mil blocos.
 - **Outro mod** que troque o gerador de um tipo fica com ele, também na divisa; o log avisa.
 
 **Paridade.** `GroundStructuresParityTest` compara com o gerador da 26.4.1 (`tools/parity/GroundReference.java`), em 3
@@ -715,9 +759,13 @@ de estruturas. Sem os arquivos do jogo (`tools/parity/parity.sh`), como no CI, s
 blocos de areia suspeita (`archaeology/desert_pyramid`, pelas categorias de loot do Chrono). Num lugar conferido contra o
 servidor oficial, 4373 de 4388 blocos são iguais; os outros 15 são sorteio (areia, areia suspeita e arenito do teto).
 
-**Diferenças que ficam.** Um em cada cinco lugares de vila é da 1.7.10 por padrão (`villageShare`). Naufrágios, portais em ruínas da superfície
-e monumentos continuam nos lugares do Chrono e da 1.7.10. Minas e fortalezas são construídas em duas partes, acima e
-abaixo de 0, então uma peça que cruze Y 0 pode ter outro sorteio de teias, trilhos ou tijolos em cada lado.
+**Comparado com o servidor oficial**, semente 42, bloco a bloco dentro das peças (sem contar o que cresce depois): ruínas de
+trilha, tesouro, acampamento nevado e o de bétulas idênticos; mansão com 37 de 106789 blocos diferentes; vilas com 0,02% a 0,5%.
+Duas cópias da própria 26.4 diferem mais do que isso onde uma feature encosta em outro chunk (sculk, dripstone, árvores), porque lá
+o resultado depende da ordem em que os chunks nascem.
+
+**Diferenças que ficam.** Um em cada cinco lugares de vila é da 1.7.10 por padrão (`villageShare`). Um lago não nasce se cortaria uma
+construção que já está lá; na 26.4 ele corta.
 
 ### 8.11 Árvores e plantas da superfície (porte da 26.4.1)
 
@@ -734,13 +782,22 @@ semente, ordem e sorteios da 26.4.1.
 | `SurfaceBlocks` | cada estado da 26.4 para bloco e metadata (`LegacyBlocks`), e o caminho de volta |
 | `SurfaceDecoration`, `LoadedArea` | quando decorar, e a escrita direto nas seções |
 | `AreaLight` | a luz do céu e dos blocos em volta de tudo que mudou, de uma vez |
+| `ColumnHeights` | avisa o Below Core quando a altura de uma coluna muda: com camadas fora de 0..255 ele guarda alturas próprias, e o `heightMap` do chunk é só uma cópia. Sem o aviso, a conferência de luz do jogo clareia o chão debaixo das árvores novas. A API não tem uma chamada para isso; a classe usa o `generateSkylightMap` |
+| `ChunkAnimals`, `AnimalPlacer` | os animais que vêm com o chunk |
 | `OfficialDecorator` | o que sobra da decoração da 1.7.10: minérios e eventos |
 
 **Quando.** Na 26.4 uma feature alcança os 3 × 3 chunks em volta; na 1.7.10 a população cai entre quatro. Um chunk novo guarda as
 alturas do terreno e espera até os nove estarem carregados, os que constroem dentro dele estarem populados e o subterrâneo dele estar
 pronto. Quase sempre isso acontece na própria população; senão ele entra numa fila de 5 ms por tick, e a espera sobrevive a um reinício.
-Nenhum chunk é carregado nem gerado por causa disso. Dados no chunk (Below Core, `vitagenesis`): `H` alturas (some quando decorado), `U`
+Nenhum chunk é carregado nem gerado por causa disso. Dados no chunk (Below Core, `vitagenesis`): `H` alturas (vira `HP` quando decorado, e some quando os nove em volta estão), `U`
 subterrâneo pronto, `X` o que outros mods proibiram.
+
+**Animais do chunk novo.** `ChunkAnimals` é o `spawnMobsForChunkGeneration` da 26.4.1: mesma semente, mesmos sorteios, listas e
+regras (bloco de baixo, luz, espaço). A 1.7.10 só pede chão firme, por isso nascia o triplo de animais, também em pedra e areia. O chunk
+os recebe quando os 3 × 3 chunks em volta já têm as features, senão uma árvore do vizinho cresceria em cima deles; até lá ele
+espera com a marca `A`, também salvo. Os animais de outros mods, que a lista do bioma traz, continuam nascendo pela regra da 1.7.10 e na mesma
+quantidade. Medido em 84 áreas de 8 × 8 chunks de 3 sementes: 538 animais contra 521 no oficial, nos mesmos chunks; o resto são animais que
+andaram e árvores que a ordem dos chunks muda.
 
 **Outros mods.** `DecorateBiomeEvent` e `PopulateChunkEvent` continuam sendo disparados. Quem nega um tipo (árvores, flores, …) tira as
 features daquele grupo no chunk. Bioma de outro mod é decorado por ele mesmo. Bloco que o porte não conhece nunca é trocado.

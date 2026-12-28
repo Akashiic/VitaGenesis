@@ -47,8 +47,11 @@ public final class NetherGenerator extends ChunkProviderHell {
             ? nether.terrain()
             : new NetherTerrainGenerator(world.getSeed());
         this.terrain = new ShapedTerrain(world, plain);
-        this.decoration = new NetherDecoration(world, plain.biomes());
         this.genNetherBridge = NetherStructures.fortresses(world, this.terrain);
+        this.decoration = new NetherDecoration(
+            world,
+            plain.biomes(),
+            NetherStructures.builder(world, this.genNetherBridge));
     }
 
     /** The terrain without structures and decoration, for the self test. */
@@ -106,7 +109,6 @@ public final class NetherGenerator extends ChunkProviderHell {
         MinecraftForge.EVENT_BUS
             .post(new PopulateChunkEvent.Pre(provider, this.world, this.random, chunkX, chunkZ, false));
         try {
-            this.genNetherBridge.generateStructuresInChunk(this.world, this.random, chunkX, chunkZ);
             denied = NetherEvents.post(provider, this.world, this.random, chunkX, chunkZ);
         } finally {
             MinecraftForge.EVENT_BUS

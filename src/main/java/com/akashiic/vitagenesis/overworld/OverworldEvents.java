@@ -1,7 +1,9 @@
 package com.akashiic.vitagenesis.overworld;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.world.World;
@@ -41,8 +43,12 @@ public final class OverworldEvents {
             OreGenEvent.GenerateMinable.EventType.LAPIS,
             OreGenEvent.GenerateMinable.EventType.REDSTONE));
 
-    /** What other mods turned down. Asked for by every chunk, so it is known from the first one populated on. */
-    private static final Set<String> DENIED = new HashSet<>();
+    /**
+     * How often other mods were asked about something, and how often they turned it down. One that does not want it in
+     * a
+     * few places, such as those where it builds, has nothing against it elsewhere.
+     */
+    private static final Map<String, int[]> ANSWERS = new HashMap<>();
 
     private OverworldEvents() {}
 
@@ -53,25 +59,34 @@ public final class OverworldEvents {
     }
 
     public static boolean mayHaveLavaLakes() {
-        return !DENIED.contains(LAKES);
+        return !isDenied(LAKES);
     }
 
     public static boolean mayHaveMonsterRooms() {
-        return !DENIED.contains(DUNGEONS);
+        return !isDenied(DUNGEONS);
     }
 
     public static boolean mayHaveSprings() {
-        return !DENIED.contains(SPRINGS);
+        return !isDenied(SPRINGS);
     }
 
     /** @param ore a name of {@link OreGenEvent.GenerateMinable.EventType}, or of an ore that 1.7.10 does not have */
     public static boolean mayHave(String ore) {
-        return !DENIED.contains(ore);
+        return !isDenied(ore);
+    }
+
+    private static boolean isDenied(String what) {
+        int[] answers = ANSWERS.get(what);
+        return answers != null && answers[1] * 2 > answers[0];
     }
 
     private static void deny(Event event, String what) {
-        if (event.getResult() == Event.Result.DENY && DENIED.add(what)) {
-            VitaGenesis.LOG.info("Another mod turns down {}: the ground of 26.4 does without it too", what);
+        int[] answers = ANSWERS.computeIfAbsent(what, w -> new int[2]);
+        answers[0]++;
+        if (event.getResult() == Event.Result.DENY && ++answers[1] == 1) {
+            VitaGenesis.LOG.info(
+                "Another mod turns down {}: if it does so for most chunks, the ground of 26.4 does without it too",
+                what);
         }
         event.setResult(Event.Result.DENY);
     }

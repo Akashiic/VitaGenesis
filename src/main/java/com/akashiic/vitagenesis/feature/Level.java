@@ -9,6 +9,7 @@ import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
+import com.akashiic.vitagenesis.HeldWater;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldChunk;
 
 /**
@@ -77,6 +78,16 @@ final class Level {
             .getMaterial() == Material.water;
     }
 
+    /** A block of water that a block could keep when it takes its place. */
+    private boolean source(int x, int y, int z) {
+        return this.water(x, y, z) && this.meta(x, y, z) == 0;
+    }
+
+    /** Whether there is room for a block that can hold water: air, or a source if it really can. */
+    boolean open(int x, int y, int z, Block block) {
+        return this.air(x, y, z) || this.source(x, y, z) && HeldWater.canHold(block);
+    }
+
     boolean lava(int x, int y, int z) {
         return this.block(x, y, z)
             .getMaterial() == Material.lava;
@@ -102,7 +113,7 @@ final class Level {
     }
 
     boolean baseStone(int x, int y, int z) {
-        return CaveBlocks.isBaseStone(this.block(x, y, z));
+        return CaveBlocks.isBaseStone(this.block(x, y, z), this.meta(x, y, z));
     }
 
     /** 1.18 {@code isFaceSturdy}: the face of the block at the position that points to {@code side}. */
@@ -135,12 +146,25 @@ final class Level {
             || old == Blocks.end_portal_frame
             || old.hasTileEntity(this.region.getMeta(x, y, z))) return false;
         if (block.hasTileEntity(meta) && !this.tileSafe(x, z)) return false;
+        if (HeldWater.isFull(this.region.chunkAt(x, z), x, y, z))
+            HeldWater.set(this.region.chunkAt(x, z), x, y, z, false);
         return this.region.setBlock(x, y, z, block, meta);
     }
 
-    /** Takes a block with a tile entity away. */
+    /** As {@link #set}, but the block keeps the water that is there. Nothing changes if it cannot. */
+    boolean setInWater(int x, int y, int z, Block block, int meta) {
+        boolean water = this.water(x, y, z);
+        if (water && !this.open(x, y, z, block) || !this.set(x, y, z, block, meta)) return false;
+        if (water) HeldWater.set(this.region.chunkAt(x, z), x, y, z, true);
+        return true;
+    }
+
+    /** Takes a block with a tile entity away; the water that it held stays. */
     void clear(int x, int y, int z) {
-        if (this.writable(x, y, z) && this.tileSafe(x, z)) this.region.setBlock(x, y, z, Blocks.air, 0);
+        if (!this.writable(x, y, z) || !this.tileSafe(x, z)) return;
+        boolean water = HeldWater.isFull(this.region.chunkAt(x, z), x, y, z);
+        if (water) HeldWater.set(this.region.chunkAt(x, z), x, y, z, false);
+        this.region.setBlock(x, y, z, water ? Blocks.water : Blocks.air, 0);
     }
 
     TileEntity tile(int x, int y, int z) {

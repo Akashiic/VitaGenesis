@@ -2,6 +2,7 @@ package com.akashiic.vitagenesis.structure;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -18,11 +19,13 @@ import net.minecraft.world.chunk.Chunk;
 
 import com.akashiic.bellow.api.BellowAPI;
 import com.akashiic.bellow.api.IDeepChunk;
+import com.akashiic.bellow.api.IDeepRegion;
 import com.akashiic.vitagenesis.CaveBlocks;
 import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 
@@ -46,6 +49,23 @@ public final class Structures {
     private static final Map<Integer, EndTerrain> END_TERRAIN = new HashMap<>();
 
     private static final Map<Integer, OldStructures> OLD = new HashMap<>();
+
+    /** Gets the fluids that are placed, and the magma under water. */
+    public interface Flow {
+
+        void at(int x, int y, int z);
+    }
+
+    /** Whether Et Futurum Chrono cannot be kept from building the structures of {@link StructureKind#isDecoration}. */
+    private static boolean chronoBuilds;
+
+    /** The steps of the decoration of 26.4 that have structures. */
+    static final int UNDERGROUND = 3;
+    static final int SURFACE_STEP = 4;
+    static final int DEEP_STEP = 7;
+    /** Numbers of structures of 26.4 whose pieces are drawn by the code of the game, see {@link GameData#number}. */
+    private static final int MINESHAFT = 1;
+    private static final int LAST = Integer.MAX_VALUE;
 
     private Structures() {}
 
@@ -142,11 +162,27 @@ public final class Structures {
             case RUINED_PORTAL_NETHER:
                 return StructureConfig.netherRuinedPortals && CaveBlocks.blackstone != null
                     && exists("crying_obsidian");
+            case RUINED_PORTAL:
+                return !chronoBuilds && StructureConfig.ruinedPortals
+                    && CaveBlocks.magma != null
+                    && exists("crying_obsidian");
+            case SHIPWRECK:
+                return !chronoBuilds && StructureConfig.shipwrecks;
+            case MONUMENT:
+                return !chronoBuilds && StructureConfig.monuments
+                    && exists("prismarine_block")
+                    && exists("sea_lantern");
             case END_CITY:
                 return StructureConfig.endCities && exists("purpur_block");
             default:
                 return false;
         }
+    }
+
+    /** The choice made with the world ("generate structures"); as in 26.4 it holds in every dimension. */
+    static boolean wantedIn(World world) {
+        return world.getWorldInfo()
+            .isMapFeaturesEnabled();
     }
 
     private static boolean exists(String block) {
@@ -161,7 +197,7 @@ public final class Structures {
 
     /** The structures below 0 of a world, or null if there are none. */
     public static DeepStructures deep(World world, CaveFeatures features) {
-        if (data == null) return null;
+        if (data == null || !wantedIn(world)) return null;
         int dimension = world.provider.dimensionId;
         if (!DEEP.containsKey(dimension)) {
             int minY = BellowAPI.getMinY(world);
@@ -178,11 +214,11 @@ public final class Structures {
 
     /** The structures above 0 of a world, or null if it is not one of the configured dimensions. */
     static SurfaceStructures surface(World world) {
-        if (data == null || !(world instanceof WorldServer)) return null;
+        if (data == null || !(world instanceof WorldServer) || !wantedIn(world)) return null;
         int dimension = world.provider.dimensionId;
         if (!SURFACE.containsKey(dimension)) {
             List<StructureKind> kinds = new ArrayList<>();
-            if (contains(StructureConfig.surfaceDimensions, dimension)) {
+            if (contains(StructureConfig.surfaceDimensions, dimension) && !LayerConfig.isFlat(world)) {
                 kinds.add(StructureKind.MANSION);
                 kinds.add(StructureKind.PILLAGER_OUTPOST);
                 kinds.add(StructureKind.VILLAGE);
@@ -191,6 +227,9 @@ public final class Structures {
                 kinds.add(StructureKind.OCEAN_RUIN);
                 kinds.add(StructureKind.IGLOO);
                 kinds.add(StructureKind.BURIED_TREASURE);
+                kinds.add(StructureKind.RUINED_PORTAL);
+                kinds.add(StructureKind.SHIPWRECK);
+                kinds.add(StructureKind.MONUMENT);
             }
             if (contains(StructureConfig.netherDimensions, dimension)) {
                 kinds.add(StructureKind.FORTRESS);
@@ -222,8 +261,89 @@ public final class Structures {
         if (chunk.isTerrainPopulated || ((IDeepChunk) chunk).bellow$isFromDisk()) return;
         SurfaceStructures surface = surface(chunk.worldObj);
         if (surface != null) surface.generate(chunk);
-        DeepStructures deep = DEEP.get(chunk.worldObj.provider.dimensionId);
-        if (deep != null) deep.placeAbove(chunk, ceiling());
+    }
+
+    /**
+     * Builds the structures of a chunk that come after what is in the ground and before the ores, on the ground of 26.4
+     * and in its order. Some of them, and the trees of others, write into 3 x 3 chunks.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    public static void decorate(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        SurfaceStructures surface = surface(region.world());
+        SurfaceStructures.Building others = surface == null ? null : surface.building(region, flow, seed, SURFACE_STEP);
+        if (old != null) {
+            if (others != null) others.upTo(Temples.Kind.DESERT_PYRAMID.index);
+            old.temples(Temples.Kind.DESERT_PYRAMID, region, flow, writer, seed);
+            if (others != null) others.upTo(Temples.Kind.JUNGLE_TEMPLE.index);
+            old.temples(Temples.Kind.JUNGLE_TEMPLE, region, flow, writer, seed);
+            if (others != null) others.upTo(Strongholds.INDEX);
+            old.strongholds(region, flow, writer, seed);
+            old.temples(Temples.Kind.SWAMP_HUT, region, flow, writer, seed);
+        }
+        if (others != null) others.upTo(LAST);
+    }
+
+    /**
+     * Builds the structures in the ground of a chunk on the ground of 26.4, before the rest of what is there and but
+     * for the trial chambers, which come after them.
+     *
+     * @param seed of the decoration of the chunk
+     */
+    public static void underground(IDeepRegion region, Flow flow, long seed) {
+        OldStructures old = features(region);
+        SurfaceStructures surface = surface(region.world());
+        SurfaceStructures.Building others = surface == null ? null : surface.building(region, flow, seed, UNDERGROUND);
+        if (others != null) others.upTo(MINESHAFT);
+        if (old != null) old.mineshafts(region, flow, writer, seed);
+        if (others != null) others.upTo(LAST);
+    }
+
+    /** Those of 1.7.10 that are built with the features of a chunk, or null. */
+    private static OldStructures features(IDeepRegion region) {
+        World world = region.world();
+        return writer != null && wantedIn(world) ? OLD.get(world.provider.dimensionId) : null;
+    }
+
+    /**
+     * Tells Et Futurum Chrono what it must not build itself in a world with the ground of 26.4. An older one would, so
+     * then its own structures are the only ones.
+     *
+     * @param api its {@code OverworldAPI}
+     */
+    public static void replace(Class<?> api, World world) throws ReflectiveOperationException {
+        Set<String> ids = new HashSet<>();
+        try {
+            Method method = api.getMethod("setStructures", World.class, Set.class);
+            for (StructureKind kind : StructureKind.values())
+                if (kind.isDecoration() && enabled(kind)) ids.add(kind.id);
+            method.invoke(null, world, ids);
+        } catch (NoSuchMethodException e) {
+            chronoBuilds = true;
+            VitaGenesis.LOG.warn(
+                "Ruined portals, shipwrecks and ocean monuments stay at the places of Et Futurum Chrono: "
+                    + "for those of 26.4 it needs OverworldAPI 3");
+        }
+    }
+
+    /** Tells Et Futurum Chrono about an ocean monument, where its guardians spawn. */
+    static void monument(World world, int chunkX, int chunkZ, int x, int y, int z) {
+        try {
+            Class.forName("ganymedes01.etfuturum.api.OverworldAPI")
+                .getMethod("addMonument", World.class, int.class, int.class, int.class, int.class, int.class)
+                .invoke(null, world, chunkX, chunkZ, x, y, z);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            VitaGenesis.LOG.warn("No guardians will spawn in the ocean monument at {}, {}", x, z, e);
+        }
+    }
+
+    /** Whether a world has a kind of structure in new chunks. */
+    public static boolean isIn(World world, StructureKind kind) {
+        if (!enabled(kind) || !wantedIn(world)) return false;
+        if (kind == StructureKind.ANCIENT_CITY || kind == StructureKind.TRIAL_CHAMBERS) return true;
+        SurfaceStructures surface = surface(world);
+        return surface != null && surface.has(kind);
     }
 
     static void terrain(World world, NetherTerrain terrain) {
@@ -363,7 +483,7 @@ public final class Structures {
 
     /** The nearest structure of 1.7.10 of a world for which {@link #hasNewPlaces}: {x, y, z}, or null. */
     public static int[] locateOld(World world, String id, int x, int z) {
-        return old(world).locate(world, id, x, z);
+        return wantedIn(world) ? old(world).locate(world, id, x, z) : null;
     }
 
     /** The nearest structure of a kind within so many cells of its grid: {x, y, z}, or null. */

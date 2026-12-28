@@ -13,6 +13,7 @@ import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 import net.minecraft.world.gen.feature.WorldGenSpikes;
 
 import com.akashiic.vitagenesis.ChunkResend;
+import com.akashiic.vitagenesis.ColumnHeights;
 import com.akashiic.vitagenesis.end.feature.EndArea;
 
 import cpw.mods.fml.common.Loader;
@@ -38,6 +39,7 @@ final class LoadedEnd implements EndArea {
     private final Chunk[] chunks = new Chunk[SIZE * SIZE];
     /** By chunk, the sections that a client that has the chunk needs again. */
     private final int[] changed = new int[SIZE * SIZE];
+    private final boolean[] newHeights = new boolean[SIZE * SIZE];
     private int minChunkX;
     private int minChunkZ;
     private boolean shining;
@@ -53,12 +55,14 @@ final class LoadedEnd implements EndArea {
         for (int i = 0; i < this.chunks.length; i++) {
             this.chunks[i] = this.world.getChunkFromChunkCoords(this.minChunkX + i / SIZE, this.minChunkZ + i % SIZE);
             this.changed[i] = 0;
+            this.newHeights[i] = false;
         }
     }
 
     /** Saves the chunks that changed and sends them, and forgets all, so that they can be unloaded. */
     void release() {
         for (int i = 0; i < this.chunks.length; i++) {
+            if (this.newHeights[i]) ColumnHeights.changed(this.chunks[i]);
             if (this.changed[i] != 0) ChunkResend.sections(this.world, this.chunks[i], this.changed[i]);
         }
         Arrays.fill(this.chunks, null);
@@ -101,7 +105,7 @@ final class LoadedEnd implements EndArea {
         }
         section.func_150818_a(x & 15, y & 15, z & 15, block);
         section.setExtBlockMetadata(x & 15, y & 15, z & 15, code == CHORUS_FLOWER ? DEAD_FLOWER : 0);
-        this.updateHeight(chunk, x & 15, y, z & 15, block);
+        this.newHeights[i] |= this.updateHeight(chunk, x & 15, y, z & 15, block);
         this.changed[i] |= 1 << (y >> 4);
     }
 
@@ -117,14 +121,17 @@ final class LoadedEnd implements EndArea {
         };
     }
 
-    private void updateHeight(Chunk chunk, int x, int y, int z, Block block) {
+    /** @return whether the column sees the sky from another height now */
+    private boolean updateHeight(Chunk chunk, int x, int y, int z, Block block) {
         int column = z << 4 | x;
         chunk.precipitationHeightMap[column] = UNKNOWN_RAIN_HEIGHT;
-        int height = chunk.heightMap[column];
+        int old = chunk.heightMap[column];
+        int height = old;
         if (block.getLightOpacity() > 0) height = Math.max(height, y + 1);
         else if (y == height - 1) while (height > 0 && chunk.func_150808_b(x, height - 1, z) == 0) height--;
         chunk.heightMap[column] = height;
         chunk.heightMapMinimum = Math.min(chunk.heightMapMinimum, height);
+        return height != old;
     }
 
     @Override

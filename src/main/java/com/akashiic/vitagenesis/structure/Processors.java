@@ -10,6 +10,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Predicate;
 
+import com.akashiic.vitagenesis.noise.LegacyRandom;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -71,6 +72,9 @@ final class Processors {
         }
     }
 
+    /** What blocks of the same shape have in common. */
+    private static final String[] SHAPES = { "facing", "half", "type", "shape", "waterlogged", "north", "east", "south",
+        "west", "up" };
     private static final String[] FACINGS = { "north", "east", "south", "west" };
     private static final Map<String, String> BLACKSTONE = new HashMap<>();
 
@@ -97,7 +101,7 @@ final class Processors {
     private static final Processors NETHER_PORTAL = new Processors(
         Arrays.asList(
             Processors::portalRules,
-            Processors::age,
+            age(0.0F),
             (level, b) -> !level.isProtected(b.x, b.y, b.z),
             Processors::submerge,
             Processors::blacken),
@@ -122,6 +126,20 @@ final class Processors {
         return NETHER_PORTAL;
     }
 
+    /** Those of the ruined portals in the overworld. */
+    static Processors portal(boolean cold, boolean underWater, float mossiness) {
+        ModernState magma = ModernState.parse("magma_block");
+        Processor rules = (level, b) -> {
+            if (b.state.is("lava") && (underWater || cold))
+                b.state = underWater ? magma : ModernState.parse("netherrack");
+            else if (!cold || !b.state.is("netherrack")) return portalRules(level, b);
+            return true;
+        };
+        return new Processors(
+            Arrays.asList(rules, age(mossiness), (level, b) -> !level.isProtected(b.x, b.y, b.z), Processors::submerge),
+            Collections.emptyList());
+    }
+
     private static boolean portalRules(StructureLevel level, Block b) {
         float draw = new Random(Mth.seed(b.x, b.y, b.z)).nextFloat();
         if (b.state.is("gold_block") && draw < 0.3F) b.state = ModernState.parse("air");
@@ -130,28 +148,54 @@ final class Processors {
         return true;
     }
 
-    /** {@code BlockAgeProcessor} without moss. */
-    private static boolean age(StructureLevel level, Block b) {
-        Random random = new Random(Mth.seed(b.x, b.y, b.z));
-        String id = b.state.id;
+    /** {@code BlockAgeProcessor}. */
+    private static Processor age(float mossiness) {
+        return (level, b) -> {
+            ModernState aged = aged(b.state, new Random(Mth.seed(b.x, b.y, b.z)), mossiness);
+            if (aged != null) b.state = aged;
+            return true;
+        };
+    }
+
+    /** @return null if the block stays as it is */
+    private static ModernState aged(ModernState state, Random random, float mossiness) {
+        String id = state.id;
         if (id.equals("stone_bricks") || id.equals("stone") || id.equals("chiseled_stone_bricks")) {
-            if (random.nextFloat() >= 0.5F) return true;
-            ModernState stairs = ModernState.parse("stone_brick_stairs")
-                .with("facing", FACINGS[random.nextInt(4)])
-                .with("half", random.nextInt(2) == 0 ? "top" : "bottom");
-            // the mossy ones that never are
-            random.nextInt(4);
-            random.nextInt(2);
-            random.nextFloat();
-            b.state = random.nextInt(2) == 0 ? ModernState.parse("cracked_stone_bricks") : stairs;
-        } else if (id.endsWith("_stairs")) {
-            if (random.nextFloat() >= 0.5F) return true;
-            random.nextFloat();
-            b.state = ModernState.parse(random.nextInt(2) == 0 ? "stone_slab" : "stone_brick_slab");
-        } else if (id.equals("obsidian") && random.nextFloat() < 0.15F) {
-            b.state = ModernState.parse("crying_obsidian");
+            if (random.nextFloat() >= 0.5F) return null;
+            ModernState stairs = stairs("stone_brick_stairs", random);
+            ModernState mossy = stairs("mossy_stone_brick_stairs", random);
+            if (random.nextFloat() < mossiness)
+                return random.nextInt(2) == 0 ? ModernState.parse("mossy_stone_bricks") : mossy;
+            return random.nextInt(2) == 0 ? ModernState.parse("cracked_stone_bricks") : stairs;
         }
-        return true;
+        if (id.endsWith("_stairs")) {
+            if (random.nextFloat() >= 0.5F) return null;
+            if (random.nextFloat() < mossiness)
+                return random.nextInt(2) == 0 ? as("mossy_stone_brick_stairs", state, SHAPES)
+                    : ModernState.parse("mossy_stone_brick_slab");
+            return ModernState.parse(random.nextInt(2) == 0 ? "stone_slab" : "stone_brick_slab");
+        }
+        if (id.endsWith("_slab"))
+            return random.nextFloat() < mossiness ? as("mossy_stone_brick_slab", state, SHAPES) : null;
+        if (id.endsWith("_wall"))
+            return random.nextFloat() < mossiness ? as("mossy_stone_brick_wall", state, SHAPES) : null;
+        return id.equals("obsidian") && random.nextFloat() < 0.15F ? ModernState.parse("crying_obsidian") : null;
+    }
+
+    private static ModernState stairs(String id, Random random) {
+        return ModernState.parse(id)
+            .with("facing", FACINGS[random.nextInt(4)])
+            .with("half", random.nextInt(2) == 0 ? "top" : "bottom");
+    }
+
+    /** Another block with the same shape. */
+    private static ModernState as(String id, ModernState shape, String... properties) {
+        ModernState state = ModernState.parse(id);
+        for (String property : properties) {
+            String value = shape.get(property, null);
+            if (value != null) state = state.with(property, value);
+        }
+        return state;
     }
 
     /** {@code LavaSubmergedBlockProcessor}: only whole blocks displace lava. */
@@ -171,12 +215,7 @@ final class Processors {
     private static boolean blacken(StructureLevel level, Block b) {
         String to = BLACKSTONE.get(b.state.id);
         if (to == null) return true;
-        ModernState state = ModernState.parse(to);
-        for (String property : new String[] { "facing", "half", "type" }) {
-            String value = b.state.get(property, null);
-            if (value != null) state = state.with(property, value);
-        }
-        b.state = state;
+        b.state = as(to, b.state, SHAPES[0], SHAPES[1], SHAPES[2]);
         return true;
     }
 
@@ -187,15 +226,20 @@ final class Processors {
     /**
      * Applies the caps to all blocks of a piece that are left after {@link #process}. They must be the same in the same
      * order whichever part of the piece is written.
+     *
+     * @param seed of the place of the piece: every cap starts over with it
      */
-    void cap(List<Block> blocks, Random random) {
+    void cap(List<Block> blocks, long seed) {
         for (Cap cap : this.caps) {
-            List<Block> matching = new ArrayList<>();
-            for (Block b : blocks) if (b.loot == null && cap.input.test(b.state)) matching.add(b);
-            for (int i = 0; i < cap.limit && !matching.isEmpty(); i++) {
-                Block b = matching.remove(random.nextInt(matching.size()));
+            List<Block> shuffled = new ArrayList<>(blocks);
+            Rotation.shuffle(shuffled, new LegacyRandom(seed));
+            int left = cap.limit;
+            for (Block b : shuffled) {
+                if (left == 0) break;
+                if (!cap.input.test(b.state)) continue;
                 b.state = cap.output;
                 b.loot = cap.loot;
+                left--;
             }
         }
     }

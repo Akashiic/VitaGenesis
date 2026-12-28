@@ -28,6 +28,32 @@ class StructuresTest {
         }
     }
 
+    /** As that of Crucible. */
+    public static final class OwnRandom extends Random {
+
+        @Override
+        protected int next(int bits) {
+            return super.next(bits) ^ 1;
+        }
+    }
+
+    @Test
+    void theRandomOfTheWorldDecidesWhichNumbersAreDrawn() {
+        Random own = new OwnRandom();
+        own.setSeed(SEED);
+        Random same = StructureGrid.seeded(new OwnRandom(), SEED);
+        Random usual = new Random(SEED);
+        Random vanilla = StructureGrid.seeded(new Random(), SEED);
+        // a class that can't be made from here
+        Random other = StructureGrid.seeded(new Random() {}, SEED);
+        for (int i = 0; i < 20; i++) {
+            assertEquals(own.nextInt(24), same.nextInt(24));
+            int expected = usual.nextInt(24);
+            assertEquals(expected, vanilla.nextInt(24));
+            assertEquals(expected, other.nextInt(24));
+        }
+    }
+
     /** Every chunk a structure reaches has to find it, whichever chunk is generated first. */
     @Test
     void nearFindsTheStartsWithinReach() {
@@ -64,7 +90,7 @@ class StructuresTest {
             List<Processors.Block> blocks = new ArrayList<>();
             for (int i = 0; i < 40; i++) blocks
                 .add(new Processors.Block(i, 0, 0, i % 2 == 0 ? gravel : ModernState.parse("bricks"), new int[3]));
-            processors.cap(blocks, new Random(7));
+            processors.cap(blocks, 7L);
             StringBuilder changed = new StringBuilder();
             int count = 0;
             for (Processors.Block b : blocks) if (b.loot != null) {

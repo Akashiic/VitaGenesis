@@ -99,6 +99,7 @@ public class VitaGenesis {
                     + "): update Below Core");
         }
         CaveBlocks.resolve();
+        HeldWater.resolve();
         DeepLayer.resolve();
         SurfacePlants.resolve();
         OceanLife.resolve();

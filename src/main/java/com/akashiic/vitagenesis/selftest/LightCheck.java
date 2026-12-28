@@ -83,7 +83,8 @@ final class LightCheck {
 
     /** The game itself leaves some behind, where it changes a block next to the trees later. */
     boolean isGood() {
-        return this.skyTooBright <= this.places / 100000 && this.blocksTooBright == 0;
+        return this.skyTooBright <= this.places / 100000 && this.skyTooDark <= this.places / 1000
+            && this.blocksTooBright == 0;
     }
 
     @Override
