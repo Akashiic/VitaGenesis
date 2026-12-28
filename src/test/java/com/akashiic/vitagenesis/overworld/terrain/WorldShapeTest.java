@@ -24,7 +24,7 @@ class WorldShapeTest {
 
     private static final long SEED = 42L;
 
-    /** The highest ground of columns of a server of 26.4.1, every 5 blocks along x, then z. */
+    /** The highest ground of columns of a server of 26.4.1, every 5 blocks along x, then z, away from structures. */
     @Test
     void theGroundIsAsHighAsThatOfTheGame() throws IOException {
         List<String> lines;
@@ -35,7 +35,7 @@ class WorldShapeTest {
             lines = reader.lines()
                 .collect(Collectors.toList());
         }
-        assertTrue(lines.size() >= 12);
+        assertTrue(lines.size() >= 11);
         byte[] blocks = new byte[OverworldChunk.size(OverworldChunk.MIN_Y)];
         for (String line : lines) {
             String[] words = line.split(" ");
