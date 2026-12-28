@@ -775,7 +775,29 @@ final class SurfaceStructures {
         return best;
     }
 
-    private Box located(StructureKind kind, int chunkX, int chunkZ) {
+    /** The space of the first piece of a structure on the ground of 26.4, or null if it is only known where it is. */
+    Box first(StructureKind kind, int chunkX, int chunkZ) {
+        Start start = this.start(kind, chunkX, chunkZ, null);
+        return start == null ? null : start.pieces.get(0).box;
+    }
+
+    /** The file of a village or a camp in the biome of a chunk, where the ground is not that of 26.4, or null. */
+    String file(StructureKind kind, int chunkX, int chunkZ) {
+        String variant = this.variant(
+            kind,
+            chunkX,
+            chunkZ,
+            kind == StructureKind.VILLAGE ? StructureConfig.villageBiomes : StructureConfig.campBiomes);
+        return variant == null ? null : kind.id + "_" + variant;
+    }
+
+    /** Whether a chunk is in one of the warmer oceans, or null if it is in none. */
+    Boolean isWarmOcean(int chunkX, int chunkZ) {
+        return OceanLife.warmOcean(this.world, (chunkX << 4) + 8, (chunkZ << 4) + 8);
+    }
+
+    /** The space of the structure of a kind that starts at a place of its grid, or null. */
+    Box located(StructureKind kind, int chunkX, int chunkZ) {
         if (this.decisions.decided(kind, chunkX, chunkZ) && this.onGround() == null)
             return this.decisions.box(kind, chunkX, chunkZ);
         Start start;

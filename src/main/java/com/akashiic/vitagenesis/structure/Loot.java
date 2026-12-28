@@ -40,12 +40,19 @@ final class Loot {
 
     private final GameData data;
     private final LegacyItems items;
+    /** What 26.4 calls the biome the loot is in, or null. */
+    private String biome;
     /** What was missing before: said once. */
     private final Set<String> missing = new HashSet<>();
 
     Loot(GameData data, LegacyItems items) {
         this.data = data;
         this.items = items;
+    }
+
+    /** @param biome what 26.4 calls the one that the next tables are rolled in, or null */
+    void enter(String biome) {
+        this.biome = biome;
     }
 
     /** The {@code Items} of a container that was filled as the game does it: spread over random slots. */
@@ -95,7 +102,7 @@ final class Loot {
             for (JsonElement pool : table.getAsJsonArray("pools")) for (JsonElement e : pool.getAsJsonObject()
                 .getAsJsonArray("entries")) {
                     JsonObject entry = e.getAsJsonObject();
-                    if (type(entry).equals("item")) names.add(
+                    if (type(entry).equals("item") && map(entry) == null) names.add(
                         entry.get("name")
                             .getAsString());
                 }
@@ -105,7 +112,7 @@ final class Loot {
         if (!table.has("pools")) return;
         for (JsonElement e : table.getAsJsonArray("pools")) {
             JsonObject pool = e.getAsJsonObject();
-            if (!conditions(pool, random)) continue;
+            if (!this.conditions(pool, random)) continue;
             int rolls = Math.round(number(pool.get("rolls"), random));
             for (int i = 0; i < rolls; i++) this.entry(pool.getAsJsonArray("entries"), random, result);
         }
@@ -116,7 +123,7 @@ final class Loot {
         int total = 0;
         for (JsonElement e : entries) {
             JsonObject entry = e.getAsJsonObject();
-            if (!conditions(entry, random)) continue;
+            if (!this.conditions(entry, random)) continue;
             possible.add(entry);
             total += weight(entry);
         }
@@ -128,9 +135,11 @@ final class Loot {
             List<ItemStack> stacks = new ArrayList<>();
             switch (type(entry)) {
                 case "item": {
-                    ItemStack stack = this.stack(
-                        entry.get("name")
-                            .getAsString());
+                    String name = entry.get("name")
+                        .getAsString();
+                    JsonObject map = map(entry);
+                    ItemStack stack = map == null ? this.stack(name)
+                        : ExplorationMaps.item(ModernState.plain(name), map, name(entry));
                     if (stack != null) stacks.add(stack);
                     break;
                 }
@@ -165,10 +174,45 @@ final class Loot {
                 .getAsString());
     }
 
-    private static boolean conditions(JsonObject json, Random random) {
-        for (JsonObject condition : objects(json.get("condition"))) if (type(condition).equals("random_chance")
-            && random.nextFloat() >= number(condition.get("chance"), random)) return false;
+    private boolean conditions(JsonObject json, Random random) {
+        for (JsonObject condition : objects(json.get("condition")))
+            if (!this.condition(condition, random)) return false;
         return true;
+    }
+
+    private boolean condition(JsonObject condition, Random random) {
+        switch (type(condition)) {
+            case "random_chance":
+                return random.nextFloat() < number(condition.get("chance"), random);
+            case "inverted":
+                return !this.condition(condition.getAsJsonObject("term"), random);
+            case "location_check":
+                JsonElement biomes = condition.getAsJsonObject("predicate")
+                    .get("biomes");
+                return biomes == null || this.data.members("worldgen/biome", biomes)
+                    .contains(this.biome);
+            default:
+                return true;
+        }
+    }
+
+    /** What makes an item a map to a structure, or null. */
+    private static JsonObject map(JsonObject entry) {
+        return modifier(entry, "exploration_map");
+    }
+
+    private static JsonObject modifier(JsonObject entry, String type) {
+        for (JsonObject modifier : objects(entry.get("modifier"))) if (type(modifier).equals(type)) return modifier;
+        return null;
+    }
+
+    /** The key of the name that an item gets, or null. */
+    private static String name(JsonObject entry) {
+        JsonObject modifier = modifier(entry, "set_name");
+        return modifier == null ? null
+            : modifier.getAsJsonObject("name")
+                .get("translate")
+                .getAsString();
     }
 
     /** One object or a list of them. */
@@ -216,7 +260,7 @@ final class Loot {
 
     private ItemStack modify(ItemStack stack, JsonObject entry, Random random) {
         for (JsonObject modifier : objects(entry.get("modifier"))) {
-            if (!conditions(modifier, random)) continue;
+            if (!this.conditions(modifier, random)) continue;
             switch (type(modifier)) {
                 case "set_count":
                     stack.stackSize = integer(modifier.get("count"), random);

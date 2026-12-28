@@ -13,6 +13,7 @@ import net.minecraft.init.Blocks;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.overworld.feature.State;
 import com.akashiic.vitagenesis.overworld.feature.StateList;
+import com.akashiic.vitagenesis.structure.BuriedLoot;
 import com.akashiic.vitagenesis.structure.LegacyBlocks;
 import com.akashiic.vitagenesis.structure.LegacyBlocks.Legacy;
 
@@ -32,6 +33,7 @@ public final class SurfaceBlocks {
     /** Null without the block. */
     static Block beeNest;
     static Block creakingHeart;
+    static Block suspiciousSand;
     /** By the number of the state; null where it was not asked for yet. */
     private static Placed[] placed = new Placed[0];
 
@@ -61,6 +63,7 @@ public final class SurfaceBlocks {
         placed = new Placed[0];
         beeNest = placed(State.of("bee_nest")).block;
         creakingHeart = placed(State.of("creaking_heart")).block;
+        suspiciousSand = BuriedLoot.suspiciousSand();
         LegacyBlocks best = new LegacyBlocks(name -> true);
         List<State> all = StateList.all();
         TreeSet<String> missing = new TreeSet<>();

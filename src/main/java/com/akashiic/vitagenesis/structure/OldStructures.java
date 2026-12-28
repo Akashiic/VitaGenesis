@@ -95,6 +95,27 @@ final class OldStructures {
         }
     }
 
+    /** The space of the one of the mineshafts in a chunk that is not in the badlands, or null. */
+    Box mineshaft(int chunkX, int chunkZ) {
+        StructureStart start = this.mineshafts == null ? null : this.mineshafts.at(chunkX, chunkZ);
+        if (start == null || Mineshafts.isInBadlands(start)) return null;
+        StructureBoundingBox box = start.getBoundingBox();
+        return new Box(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ);
+    }
+
+    /** @return null if no temple with such a piece starts in a chunk */
+    StructureStart temple(Class<?> piece, int chunkX, int chunkZ) {
+        StructureStart start = this.temples == null ? null : this.temples.at(chunkX, chunkZ);
+        return start == null || !piece.isInstance(
+            start.getComponents()
+                .get(0)) ? null : start;
+    }
+
+    /** @return null if no village of 1.7.10 starts in a chunk */
+    StructureStart village(int chunkX, int chunkZ) {
+        return this.villages == null ? null : this.villages.at(chunkX, chunkZ);
+    }
+
     private int[] mineshaft(boolean mesa, int chunkX, int chunkZ) {
         for (int r = 0; r <= CHUNKS; r++) for (int dx = -r; dx <= r; dx++)
             for (int dz = -r; dz <= r; dz += Math.abs(dx) == r ? 1 : Math.max(1, 2 * r)) {
@@ -105,12 +126,7 @@ final class OldStructures {
     }
 
     private int[] temple(World world, StructureGrid grid, Class<?> piece, int x, int z) {
-        return this.temples == null ? null : nearest(world, grid, x, z, (cx, cz) -> {
-            StructureStart start = this.temples.at(cx, cz);
-            return start == null || start.getComponents()
-                .get(0)
-                .getClass() != piece ? null : start;
-        });
+        return nearest(world, grid, x, z, (cx, cz) -> this.temple(piece, cx, cz));
     }
 
     private static int[] nearest(World world, StructureGrid grid, int x, int z, StartPlans.Planner plans) {

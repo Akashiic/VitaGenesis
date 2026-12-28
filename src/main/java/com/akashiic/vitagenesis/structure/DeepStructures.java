@@ -212,6 +212,12 @@ public final class DeepStructures {
         return null;
     }
 
+    /** The space of the structure of a kind that starts at a place of its grid, or null. */
+    Box located(StructureKind kind, int chunkX, int chunkZ) {
+        Start start = this.start(kind, chunkX, chunkZ, Structures.ceiling());
+        return start == null ? null : start.box;
+    }
+
     /** The nearest structure of a kind: {x, y, z} of its middle, or null. */
     int[] locate(StructureKind kind, int x, int z, int ceiling, int cells) {
         int[] best = null;

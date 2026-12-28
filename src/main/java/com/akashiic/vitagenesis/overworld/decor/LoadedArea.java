@@ -12,6 +12,7 @@ import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.chunk.storage.ExtendedBlockStorage;
 
 import com.akashiic.bellow.api.BellowAPI;
+import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.WorldBiomes;
 import com.akashiic.vitagenesis.overworld.biome.OverworldBiome;
 import com.akashiic.vitagenesis.overworld.blend.OldTerrain;
@@ -28,6 +29,8 @@ final class LoadedArea implements SurfaceArea.Source {
     static final int RADIUS = 2;
     static final int SIZE = 2 * RADIUS + 1;
     private static final int HEIGHT = 256;
+    /** The bottom of the world in 26.4, whatever Below Core has. */
+    private static final int DEEP = -64;
     private static final int UNKNOWN_RAIN_HEIGHT = -999;
 
     private final WorldServer world;
@@ -146,6 +149,12 @@ final class LoadedArea implements SurfaceArea.Source {
 
     @Override
     public OverworldBiome biome(int x, int y, int z) {
+        if (y < 0) {
+            // an iceberg asks at the bottom of the world, where a cave may have a biome of its own
+            OverworldBiome deep = OverworldGeneration.ground(this.world)
+                .biome(x, DEEP, z);
+            if (deep.isCave()) return deep;
+        }
         return this.biomes[(x - (this.minChunkX + 1 << 4)) * 48 + z - (this.minChunkZ + 1 << 4)];
     }
 

@@ -242,7 +242,10 @@ final class EndDecorationTest {
         int wrong = this.compare(chunk, GATEWAY_RADIUS);
         this.report.check(wrong == 0, wrong + " wrong blocks around the return gateway");
         // the light of new chunks comes after the tick of the world, some chunks at a time
+        // both halves of the tick: Opis fails on an end without its start
         for (int i = 0; i < LIGHT_TICKS; i++) {
+            FMLCommonHandler.instance()
+                .onPreWorldTick(this.world);
             FMLCommonHandler.instance()
                 .onPostWorldTick(this.world);
         }
