@@ -55,6 +55,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
  * <li>{@code reload}: a new JVM reads every area back and compares the checksum (blocks, metadata, block light) and the
  * "lit" marks.</li>
  * <li>{@code nether} and {@code nether-reload}: {@link NetherTest}, in a world of its own.</li>
+ * <li>{@code end} and {@code end-reload}: {@link EndTerrainTest}, in a world of its own.</li>
  * <li>{@code nether-structures}: the structures of the Nether in its new terrain, in another new world.</li>
  * <li>{@code overworld} and {@code overworld-reload}: {@link OverworldTest}, in a world of its own.</li>
  * <li>{@code overworld-structures}: {@link OldStructureTest} and those of {@link StructureTest} on the new surface;
@@ -163,6 +164,10 @@ public final class SelfTest {
             case "nether":
             case "nether-reload":
                 new NetherTest(this.report(), phase.equals("nether-reload")).run();
+                return;
+            case "end":
+            case "end-reload":
+                new EndTerrainTest(this.report(), phase.equals("end-reload")).run();
                 return;
             case "overworld":
             case "overworld-old-ores":
@@ -362,6 +367,7 @@ public final class SelfTest {
     public static void registerFeatures() {
         String phase = System.getProperty("vitagenesis.selftest.phase", "full");
         if (phase.startsWith("nether")) NetherTest.configure(phase.equals("nether-structures"));
+        if (phase.startsWith("end")) EndTerrainTest.configure();
         if (phase.startsWith("overworld"))
             OverworldTest.configure(!phase.endsWith("-old"), phase.equals("overworld-old-ores"));
         // the other phases are about the deep layer and the structures of a world with the ground of 1.7.10

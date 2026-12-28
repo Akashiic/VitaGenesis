@@ -227,6 +227,56 @@ exige os mesmos blocos no mundo, e confere a luz de cada bloco.
 **Custo** no servidor de teste (Java 21, 4 × 784 chunks), com a luz: 1,1 a 2,2 ms por chunk em média, p99 de 2,7 a
 5,8 ms, máximo de 13,4 ms. A luz é cerca de 70 %. Com terreno e população, um chunk novo custa de 2,9 a 4,0 ms.
 
+### 3.4 Terreno, biomas e decoração do End (porte da 26.4.1)
+
+Desligado por padrão (`end.enabled`) até o teste final com o modpack inteiro.
+O Et Futurum Chrono (`EndAPI`, por reflexão) registra os quatro biomas novos e entrega a dimensão. Se faltar o Chrono, um
+dos biomas ou `endDimensionProvider`, o End fica como era e o log diz por quê.
+
+| peça | o que é |
+|---|---|
+| `EndNoises` | o simplex antigo das ilhas (sorteio depois de 17 292 descartes) e o ruído 3D, da mesma semente |
+| `EndDensity`, `EndTerrainGenerator` | a densidade final interpolada e a pedra do End de um chunk; não conhece o mundo, serve a qualquer thread |
+| `EndBiomes` | `TheEndBiomeSource` (um bioma por chunk) e o `BiomeManager`, que entorta as bordas |
+| `EndGenerator` | o gerador; responde às cidades (§8.12) sem criar chunk |
+| `EndChunkManager` | o bioma por coluna, para o resto do jogo |
+| `EndChunks` | a marca dos chunks novos, gravada neles |
+| `EndFeatures` | as features na ordem e com os sorteios da 26.4.1; escreve por `EndArea` e não conhece o mundo |
+| `EndDecoration` | quando cada chunk ganha as features, e a fila dos que esperam |
+| `LoadedEnd` | o `EndArea` dos 3 × 3 chunks carregados |
+| `EndFight` | a `EndFightAPI` do Chrono, por reflexão: pilares e portais |
+| `EndLight` | a luz do que brilha num chunk novo: varas das cidades, portais de volta, o fogo dos pilares |
+
+- **Regra de ouro.** Um chunk novo do End é inteiro do VitaGenesis, e um que já existe não muda. Não há passagem do terreno
+  antigo para o novo: num End já explorado a divisa é um corte reto, por isso convém começar com um End vazio.
+- **A classe do gerador** no mundo continua `ChunkProviderEFREnd`, do Chrono, que repassa tudo. O Akashic ATM Family
+  procura por ela e pelo método `getIslandHeightValue` para pôr o unobtainium.
+- **Decoração.** As features da 26.4.1 alcançam os 3 × 3 chunks em volta, e a 1.7.10 povoa de 2 × 2. O chunk ganha as suas
+  quando os 3 × 3 estão carregados e povoados; até lá fica com a marca `vitagenesis:endBare`, também no disco. Nenhuma
+  feature carrega nem gera chunk. Quem espera por um chunk que volta do disco entra numa fila de até 5 ms por tick.
+- **O que uma feature não troca:** bloco de cidade ou de outro mod, e nada num chunk sem a marca do gerador. A coluna do
+  coro para ali; o portal de volta que cortaria uma cidade não nasce (na 26.4.1 ele corta a cidade).
+- **A ilha central** tem os dez pilares da semente, nos lugares da 26.4.1, postos pelo Chrono (`EndFightAPI.placeSpike`). O
+  dragão é da luta do Chrono; com ela desligada nasce o da 1.7.10. Os eventos de minério da 1.7.10 continuam, para os
+  outros mods.
+- **Waystone.** O mod Waystones põe a do End no fim de `WorldGenSpikes.generate`. O gerador chama esse método acima do topo
+  do mundo, onde nenhum bloco cabe, e descarta o cristal que sobra.
+- **A plataforma de chegada** nasce com o chunk dela, e a cada viagem o `Teleporter` da 1.7.10 a refaz no mesmo lugar.
+- **Mobs.** Os biomas novos têm a mesma lista do bioma do End, com o que outros mods puseram só nela.
+- **Luz.** O mundo só ilumina um bloco com tudo carregado a 17 blocos dele. O chunk com varas do End espera pelos 5 × 5 em
+  volta, também depois de reiniciar, e as seções são reenviadas a quem já as tem.
+
+**Paridade.** `tools/parity/EndReference.java` chama as classes do servidor 26.4.1, e `EndParityTest` compara 1 536 chunks
+inteiros (3 sementes, 8 lugares, também em coordenadas negativas), com ilhas, biomas, alturas e densidade: tudo igual.
+
+`EndFeaturesParityTest` faz o mesmo com a decoração: 150 áreas de 2 × 2 chunks (3 sementes, também a 3,7 milhões de blocos
+do centro), com ilhas pequenas, coro, portais e plataforma. Os pilares são do Chrono, e o self-test os compara com a lista
+que `tools/parity/EndDecorationReference.java` mostra.
+
+**Custo** no TEOF 7.9, medido com `netherbench` (semente 1): 2,51 ms por chunk com todos os mods, dos quais 0,77 do terreno;
+as ilhas do Chrono levam 2,32. A decoração soma 0,12 ms por chunk (p99 4,2, máximo 12,3: os pilares), medida no
+self-test com o mesmo pack no Crucible.
+
 ## 4. Cavernas por ruído
 
 `CaveNoise.base` é o ramo `underground` do roteador da 1.18: `cheese` (camadas, `cave_cheese`), entradas
@@ -708,7 +758,7 @@ A cidade, as pontes, as torres e o navio nascem onde e como a 26.4.1 os faz com 
 | `StructureVisits` | a conquista de entrar numa cidade: uma vez por segundo, se o jogador está na caixa de uma peça, chama `AdvancementAPI.award(jogador, "find_end_city")` do Chrono |
 | `ChaosIslands` | as ilhas do Draconic Evolution, onde nenhuma cidade nasce |
 
-- **Terreno.** O gerador do End entrega o seu `EndTerrain` por `EndStructures.terrain`, uma vez, antes do primeiro chunk. Sem ele
+- **Terreno.** O gerador do End (§3.4) entrega o seu `EndTerrain` por `EndStructures.terrain`, uma vez, antes do primeiro chunk. Sem ele
   (as ilhas do Chrono, ou o gerador de outro mod), a altura vem de chunks que o gerador do mundo faz e que são
   descartados, só a mais de 64 chunks do centro. No End da 1.7.10 sem ilhas externas nenhuma cidade nasce.
 - **Quando.** A cidade é escrita quando o chunk entra no mundo, antes da população; coral e ilhas pequenas vêm depois e só
@@ -723,7 +773,8 @@ semente do saque, shulkers e molduras, tudo igual. Sem os arquivos do jogo, como
 **Diferenças que ficam.**
 - No jogo oficial, um estandarte ou uma escada cuja parede fica num chunk que ainda não nasceu cai, e isso depende da ordem
   dos chunks. Aqui eles ficam sempre.
-- As varas do End não têm luz logo depois de geradas num gerador que não a calcule; a 1.7.10 a refaz perto dos jogadores.
+- Nas ilhas do Chrono as varas do End não têm luz logo depois de geradas; a 1.7.10 a refaz perto dos jogadores. No terreno
+  do §3.4 têm.
 - Os shulkers que nascem num vão de um bloco, sem espaço para abrir, se teleportam, como no jogo oficial (`canStayAt`).
 
 ## 9. Luz e fluidos
@@ -755,6 +806,7 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
 - ruído do Nether: os mesmos bits da 26.4.1 (§3.1); terreno e biomas: os mesmos blocos (§3.2); features: os mesmos blocos (§3.3);
 - estruturas do Nether: os mesmos lugares, peças e blocos da 26.4.1 (§8.6);
 - estruturas do relevo novo: os mesmos lugares e peças, e o mesmo chão em volta (§8.10);
+- terreno, biomas e decoração do End: os mesmos blocos (§3.4);
 - cidades do End: os mesmos lugares, peças, blocos e conteúdo (§8.12);
 - árvores e plantas da superfície: os mesmos blocos em cada bioma (§8.11);
 - terreno: piso, selo e lava profunda em −64 e −128, volume de cavernas por faixa de Y;
@@ -786,6 +838,11 @@ inclusive) e é deixado como está; o controle negativo do self-test (sem a marc
    biomas e exige os blocos e biomas do §3.2 com as features do §3.3 (fora das fortalezas), a luz de cada bloco,
    nenhum chunk carregado sem pedido, nada mudado num chunk que já existia, as criaturas das fortalezas e, numa JVM
    nova, tudo igual, com o chunk que esperava por um vizinho ganhando as features.
+6. `end` e `end-reload` (com o Et Futurum Chrono e `endDimensionProvider`): liga `end.enabled`, gera em volta de cada um dos
+   cinco biomas e exige os blocos, features e biomas do §3.4, os pilares com seus cristais, um portal de volta com destino e
+   luz, nenhum chunk carregado sem pedido, um chunk antigo sem mudança, os mobs da ilha central nas externas e, numa JVM
+   nova, tudo igual, com as features dos chunks que esperavam no disco. Também cresce uma flor do coro até ela morrer. `end-structures` confere as cidades nesse terreno, com a luz das varas do End, e outra vez
+   depois de reiniciar.
 
 | piso | volume de cavernas A / B / C / D | luz reacesa pelo motor vanilla | releitura |
 |---|---|---|---|

@@ -22,9 +22,13 @@ import net.minecraft.world.chunk.Chunk;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import com.akashiic.vitagenesis.StructureConfig;
+import com.akashiic.vitagenesis.end.EndGeneration;
+import com.akashiic.vitagenesis.end.EndLight;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
 import com.akashiic.vitagenesis.structure.StructureKind;
 import com.akashiic.vitagenesis.structure.Structures;
+
+import cpw.mods.fml.common.FMLCommonHandler;
 
 /**
  * The end cities, on whichever End there is: with the outer islands of Et Futurum, or of VitaGenesis. The second run on
@@ -126,10 +130,19 @@ public final class EndTest {
     }
 
     private void contents(int[] at) {
+        // the light of new chunks comes after the tick of the world, some chunks at a time
+        for (int i = 0; i < TICKS; i++) {
+            // Opis wants both
+            FMLCommonHandler.instance()
+                .onPreWorldTick(this.world);
+            FMLCommonHandler.instance()
+                .onPostWorldTick(this.world);
+        }
         Map<String, Integer> blocks = new TreeMap<>();
         int rods = 0;
         int magenta = 0;
         int dark = 0;
+        int waiting = 0;
         for (int cx = (at[0] >> 4) - RADIUS; cx <= (at[0] >> 4) + RADIUS; cx++)
             for (int cz = (at[2] >> 4) - RADIUS; cz <= (at[2] >> 4) + RADIUS; cz++) for (int i = 0; i < 65536; i++) {
                 int x = (cx << 4) + (i & 15);
@@ -148,14 +161,21 @@ public final class EndTest {
                 }
                 if (!name.equals(END_ROD)) continue;
                 rods++;
-                if (this.world.getSavedLightValue(EnumSkyBlock.Block, x, y, z) < 14) dark++;
+                if (EndLight.isDark(this.world.getChunkFromChunkCoords(cx, cz))) waiting++;
+                else if (this.world.getSavedLightValue(EnumSkyBlock.Block, x, y, z) < 14) dark++;
             }
         this.report.line("blocks of the city: " + blocks);
         this.report.check(blocks.containsKey(DRAGON_HEAD), "the ship has a dragon head");
         this.report.check(
             magenta > 0 && magenta == blocks.getOrDefault(BANNER, 0),
             "magenta banners with their two patterns: " + magenta);
-        this.report.line("end rods: " + rods + ", without light yet: " + dark);
+        String light = "end rods: " + rods
+            + ", without light: "
+            + dark
+            + ", at the edge of the loaded chunks: "
+            + waiting;
+        if (EndGeneration.isActive()) this.report.check(dark == 0 && waiting < rods, light);
+        else this.report.line(light);
         List<Entity> shulkers = this.shulkers(at);
         this.report.check(shulkers.size() > 3, "shulkers: " + shulkers.size());
         Map<Integer, String> before = places(shulkers);

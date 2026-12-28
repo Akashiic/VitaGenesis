@@ -7,14 +7,17 @@
 #   4. structures: in another new world, the nearest structure of every kind (downloads the game's files once)
 #   5. nether:    in another new world, chunks of the Nether of 26.4; nether-reload reads them back (Et Futurum Chrono only);
 #                 nether-structures: its fortress, bastion, portal and fossil, in one more new world
-#   6. overworld:  in another new world, the surface of 26.4; overworld-reload reads it back;
+#   6. end:       in another new world, the End of 26.4 (Et Futurum Chrono with endDimensionProvider only); end-reload
+#                 reads it back
+#   7. overworld:  in another new world, the surface of 26.4; overworld-reload reads it back;
 #                 overworld-structures looks at all structures on it in one more new world, twice for reading them back;
 #                 overworld-old-ores: the same surface with the ores of 1.7.10;
 #                 overworld-plants: its trees and plants at a place of each biome, in one more world;
 #                 (only by hand, on a pack: overworld-mods visits the biomes of other mods and lists the free ids;
 #                 overworld-light and overworld-light-old compare light and time of the new ground and that of 1.7.10)
 #                 overworld-old makes chunks of 1.7.10 in one more world and overworld-blend new ones around them
-#   7. end-structures: end cities and their ship on the outer islands of Et Futurum, twice for reading them back
+#   7. end-structures: end cities and their ship on the new outer islands, twice for reading them back
+#                 (with -Dvitagenesis.selftest.oldEnd=true in JAVA_TOOL_OPTIONS: on those of Et Futurum Chrono)
 # Usage: tools/selftest.sh [floor, default -64] [extra gradle args]
 # Needs a Below Core checkout built with ./gradlew build in ../BelowCore (or -Pbellow.dir=<path>).
 set -euo pipefail
@@ -37,7 +40,8 @@ set_bellow() {
   # the Nether gets a deep layer too: VitaGenesis must leave it alone (layer.dimensions is 0 by default)
   perl -0pi -e 's/I:dimensions <\s*[^>]*>/I:dimensions <\n        0\n        -1\n     >/' "$BELLOW_CFG"
 }
-# Et Futurum's moss/azalea and dripstone, and the outer islands of the End, are experiments, off by default: on for the test (the pack decides for itself)
+# Et Futurum's moss/azalea and dripstone, and the outer islands of the End, are experiments, off by default: on for the
+# test (the pack decides for itself)
 efr_experiments() {
   local f=$RUN/config/etfuturum/experiments.cfg
   [ -f "$f" ] && sed -i -e "s/B:enableMossAzalea=.*/B:enableMossAzalea=true/" -e "s/B:enableDripstone=.*/B:enableDripstone=true/" \
@@ -61,6 +65,9 @@ phase nether "$@"
 phase nether-reload "$@"
 rm -rf "$RUN/world"
 phase nether-structures "$@"
+rm -rf "$RUN/world"
+phase end "$@"
+phase end-reload "$@"
 rm -rf "$RUN/world"
 phase overworld "$@"
 phase overworld-reload "$@"

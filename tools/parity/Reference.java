@@ -107,6 +107,7 @@ public final class Reference {
         for (long seed : SEEDS) {
             reference.run(registries, seed);
             new OverworldReference(reference, registries, seed).run(CORNERS);
+            new EndReference(reference, registries, seed).run();
         }
         reference.write(Path.of(args[0]));
         out.println(reference.written + " cases");
