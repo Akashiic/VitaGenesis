@@ -682,7 +682,10 @@ lagos de lava, nascentes, líquen, magma submerso, sculk e as cavernas de goteja
 - **`overworld.oldOres`.** Os minérios e blobs da 1.7.10 e do Et Futurum ficam de Y 0 para cima, e abaixo ficam os da
   camada profunda. O resto do subterrâneo é igual.
 - **Outros pisos.** Os sorteios da 26.4 abaixo de 0 só valem com piso −64, sem multiplicador de minérios. Nos outros casos
-  a lista de `layer` cuida do que é abaixo de 0 e esta tabela só escreve de Y 0 para cima.
+  a lista de `layer` cuida do que é abaixo de 0 e esta tabela só escreve de Y 0 para cima, fora o que só nasce
+  acima de 0 (granito, diorito, andesito, terra, carvão): as manchas dele continuam abaixo, como na 26.4. O que se sorteia do fundo para cima
+  cai mais vezes, na medida da altura a mais, também o que é raro (salas de monstros, geodos, fósseis de baixo): a densidade
+  por bloco é a da 26.4 em qualquer piso.
 - **Luz.** As fontes acima de 0 ficam anotadas nos dados do chunk e são acesas no `onLit` (§9).
 
 **Paridade.** `UndergroundParityTest` roda cada uma das 72 features sozinha, em até 12 chunks de 3 sementes, sobre o terreno

@@ -218,6 +218,11 @@ final class UndergroundFeatures {
         return lv.minY == FLOOR ? count : Placement.scaledCount(r, count, lv.minY, top);
     }
 
+    /** How many monster rooms a chunk tries to place below 0. */
+    static int deepRooms(Level lv, Random r) {
+        return lv.minY == FLOOR ? 4 : Placement.stochastic(r, 4 * Placement.growth(lv.minY, 6, -1));
+    }
+
     /** Somewhere in the chunk, {@code count} times. */
     private static void inSquare(Level lv, Random r, int count, Heights heights, At at) {
         int bx = lv.region.centerChunkX() << 4;
@@ -312,7 +317,7 @@ final class UndergroundFeatures {
             -1L,
             () -> FeatureConfig.geodes && CaveBlocks.geodes,
             (lv, r) -> {
-                if (r.nextFloat() >= 1.0F / 24.0F) return;
+                if (r.nextFloat() >= 1.0F / 24.0F * Placement.growth(lv.minY, 6, 30)) return;
                 inSquare(
                     lv,
                     r,
@@ -339,7 +344,7 @@ final class UndergroundFeatures {
                 (x, y, z) -> { if (isIn(lv, x, y, z, FOSSILS)) Fossil.place(lv, r, x, y, z, Blocks.coal_ore); });
         });
         this.add("fossil_lower", UNDERGROUND_STRUCTURES, 1, FOSSILS, fossils, (lv, r) -> {
-            if (r.nextFloat() >= 1.0F / 64.0F) return;
+            if (r.nextFloat() >= 1.0F / 64.0F * Placement.growth(lv.minY, 0, -8)) return;
             inSquare(
                 lv,
                 r,
@@ -357,20 +362,14 @@ final class UndergroundFeatures {
             (lv, r) -> {
                 inSquare(lv, r, 10, () -> Placement.uniform(r, 0, TOP), (x, y, z) -> MonsterRoom.place(lv, r, x, y, z));
             });
-        this.add(
-            "monster_room_deep",
-            UNDERGROUND_STRUCTURES,
-            3,
-            -1L,
-            rooms,
-            (lv, r) -> {
-                inSquare(
-                    lv,
-                    r,
-                    4,
-                    () -> Placement.uniform(r, lv.minY + 6, -1),
-                    (x, y, z) -> MonsterRoom.place(lv, r, x, y, z));
-            });
+        this.add("monster_room_deep", UNDERGROUND_STRUCTURES, 3, -1L, rooms, (lv, r) -> {
+            inSquare(
+                lv,
+                r,
+                deepRooms(lv, r),
+                () -> Placement.uniform(r, lv.minY + 6, -1),
+                (x, y, z) -> MonsterRoom.place(lv, r, x, y, z));
+        });
     }
 
     private void ores() {
@@ -382,7 +381,7 @@ final class UndergroundFeatures {
                     ore.index,
                     ore.biomes,
                     () -> !OverworldConfig.oldOres && OverworldEvents.mayHave(ore.kind.name()),
-                    (lv, r) -> ore.place(lv, r, isOfficial(lv) ? lv.minY : 0)));
+                    (lv, r) -> ore.place(lv, r, isOfficial(lv) || LayerConfig.ores && ore.isOfAbove() ? lv.minY : 0)));
         }
         OverworldOres.Ore clay = OverworldOres.clay();
         this.add(
