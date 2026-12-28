@@ -485,7 +485,7 @@ public final class Structures {
 
     /** The nearest structure of 1.7.10 of a world for which {@link #hasNewPlaces}: {x, y, z}, or null. */
     public static int[] locateOld(World world, String id, int x, int z) {
-        return old(world).locate(world, id, x, z);
+        return wantedIn(world) ? old(world).locate(world, id, x, z) : null;
     }
 
     /** The nearest structure of a kind within so many cells of its grid: {x, y, z}, or null. */

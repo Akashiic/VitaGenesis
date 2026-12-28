@@ -246,19 +246,21 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
     @Override
     @SuppressWarnings("unchecked")
     public ChunkPosition func_151545_a(World world, int x, int y, int z) {
+        // the eyes of ender find nothing in a world without structures
+        if (!Structures.wantedIn(world)) return null;
         if (this.rings() == null) return super.func_151545_a(world, x, y, z);
         super.hasStructureAt(0, 0, 0);
         List<StructureStart> candidates = new ArrayList<>(this.structureMap.values());
         double nearest = Double.MAX_VALUE;
         ChunkPosition best = null;
         for (StructureStart start : candidates) {
-            ChunkPosition at = middle(start);
+            ChunkPosition at = this.goal(start);
             double distance = distance(at, x, z);
             if (distance >= nearest) continue;
             nearest = distance;
             best = at;
         }
-        // blocks between what a ring says and the middle of the stairs
+        // blocks between what a ring says and the place
         int off = (Rings.REACH + 1) * 24;
         boolean[] seen = new boolean[this.rings.count()];
         while (true) {
@@ -276,7 +278,7 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
             int[] place = this.rings.place(next);
             StructureStart start = this.plans.at(place[0], place[1]);
             if (start == null) continue;
-            ChunkPosition at = middle(start);
+            ChunkPosition at = this.goal(start);
             double d = distance(at, x, z);
             if (d >= nearest) continue;
             nearest = d;
@@ -284,9 +286,18 @@ final class Strongholds extends MapGenStronghold implements OldStructures.Deep {
         }
     }
 
-    private static ChunkPosition middle(StructureStart start) {
-        return ((StructureComponent) start.getComponents()
-            .get(0)).func_151553_a();
+    /**
+     * The eyes of ender of 1.7.10 lead to the portal, those of 26.4 to the corner of the chunk with the first stairs.
+     */
+    private ChunkPosition goal(StructureStart start) {
+        int chunkX = start.func_143019_e();
+        int chunkZ = start.func_143018_f();
+        StructureComponent stairs = (StructureComponent) start.getComponents()
+            .get(0);
+        if (this.plans.at(chunkX, chunkZ) == null) return stairs.func_151553_a();
+        // not the middle that the stairs tell: they forget their portal with a restart
+        StructureBoundingBox box = stairs.getBoundingBox();
+        return new ChunkPosition(chunkX << 4, (box.minY + box.maxY) / 2, chunkZ << 4);
     }
 
     private static double distance(ChunkPosition at, int x, int z) {
