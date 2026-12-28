@@ -86,19 +86,15 @@ final class VitaGenerator implements IDeepGenerator {
             + (OverworldConfig.enabled ? OverworldConfig.oldOres ? " overworld=oldOres" : " overworld" : "");
     }
 
-    /** Only {@link LayerConfig#dimensions}: other dimensions may have an underground of their own. */
+    /** Only {@link LayerConfig#covers}: other dimensions may have an underground of their own. */
     @Override
     public boolean appliesTo(WorldServer world) {
-        int dim = world.provider.dimensionId;
-        if (LayerConfig.dimensions != null) {
-            for (int d : LayerConfig.dimensions) {
-                if (d == dim) return true;
-            }
-        }
+        if (LayerConfig.covers(world)) return true;
         VitaGenesis.LOG.info(
-            "Not generating the deep layer of dimension {} (layer.dimensions = {})",
-            dim,
-            java.util.Arrays.toString(LayerConfig.dimensions));
+            "Not generating the deep layer of dimension {} (layer.dimensions = {}{})",
+            world.provider.dimensionId,
+            java.util.Arrays.toString(LayerConfig.dimensions),
+            LayerConfig.isFlat(world) ? ", flat world" : "");
         return false;
     }
 

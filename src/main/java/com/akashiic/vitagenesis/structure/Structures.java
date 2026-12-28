@@ -25,6 +25,7 @@ import com.akashiic.vitagenesis.CaveConfig;
 import com.akashiic.vitagenesis.StructureConfig;
 import com.akashiic.vitagenesis.VitaGenesis;
 import com.akashiic.vitagenesis.feature.CaveFeatures;
+import com.akashiic.vitagenesis.layer.LayerConfig;
 import com.akashiic.vitagenesis.overworld.OverworldGeneration;
 import com.akashiic.vitagenesis.overworld.terrain.OverworldTerrainGenerator;
 
@@ -211,7 +212,7 @@ public final class Structures {
         int dimension = world.provider.dimensionId;
         if (!SURFACE.containsKey(dimension)) {
             List<StructureKind> kinds = new ArrayList<>();
-            if (contains(StructureConfig.surfaceDimensions, dimension)) {
+            if (contains(StructureConfig.surfaceDimensions, dimension) && !LayerConfig.isFlat(world)) {
                 kinds.add(StructureKind.MANSION);
                 kinds.add(StructureKind.PILLAGER_OUTPOST);
                 kinds.add(StructureKind.VILLAGE);

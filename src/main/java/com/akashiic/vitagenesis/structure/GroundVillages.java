@@ -1,6 +1,7 @@
 package com.akashiic.vitagenesis.structure;
 
 import net.minecraft.block.Block;
+import net.minecraft.world.ChunkCoordIntPair;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.structure.MapGenVillage;
@@ -13,6 +14,9 @@ import net.minecraft.world.gen.structure.StructureStart;
 final class GroundVillages extends MapGenVillage {
 
     private final StartPlans plans;
+    /** The last layout: whoever asks for its houses asks for the village next. */
+    private StructureStart last;
+    private long lastKey;
 
     GroundVillages(World world) {
         this.worldObj = world;
@@ -33,8 +37,23 @@ final class GroundVillages extends MapGenVillage {
                 && this.worldObj.getWorldChunkManager()
                     .areBiomesViable((chunkX << 4) + 8, (chunkZ << 4) + 8, 0, villageSpawnBiomes);
         if (!place || Structures.newVillage(this.worldObj, chunkX, chunkZ)) return null;
-        this.plans.seed(this.rand, chunkX, chunkZ);
-        return super.getStructureStart(chunkX, chunkZ);
+        return this.layout(chunkX, chunkZ);
+    }
+
+    /** Whether 1.7.10 builds the village it lays out in a chunk: it leaves out one with fewer than three houses. */
+    boolean hasHouses(int chunkX, int chunkZ) {
+        return this.layout(chunkX, chunkZ)
+            .isSizeableStructure();
+    }
+
+    private StructureStart layout(int chunkX, int chunkZ) {
+        long key = ChunkCoordIntPair.chunkXZ2Int(chunkX, chunkZ);
+        if (this.last == null || this.lastKey != key) {
+            this.plans.seed(this.rand, chunkX, chunkZ);
+            this.last = super.getStructureStart(chunkX, chunkZ);
+            this.lastKey = key;
+        }
+        return this.last;
     }
 
     @Override
